@@ -1,0 +1,20 @@
+// Profile: every Settings button stays wired after the page re-draws (it re-draws every few seconds).
+const fs=require("fs");const FILE=process.argv[2]||"yolkee/static/index.html";const {JSDOM}=require("jsdom");
+const it=(i,t,st="ok",d="",listed=false)=>({id:i,title:t,detail:d,status:st,actions:st==="ok"?[]:[{action:"x",label:"Sign In",primary:true}],listed});
+const MOCK={"/api/identity":{fields:{name:"Yolkee",persona:"calm",color:"yellow"},memory:[]},"/api/identity/knowledge":{percent:40,topics:[]},"/api/profile":{phone:"",email:"",address_fields:{},addresses:{}},
+ "/api/setup":{items:[it("claude","Claude","ok","Max",true),it("codex","ChatGPT","signin"),it("apple","Apple Intelligence","signin"),it("tailscale","Private link"),it("mail","Mail"),it("browser","Browser"),it("screen","Screen"),it("voice","Voice"),it("autostart","Open at login"),it("power","Keep awake")],ai_off:[]},
+ "/api/ai":{providers:[{id:"openai",name:"OpenAI",configured:false},{id:"anthropic",name:"Anthropic",configured:true,model:"claude"}]},"/api/devices":{here:true,mac:"MacBook",devices:[{id:1,name:"iPhone · Safari",last_seen:1,current:false}]},"/api/perms":{files:true},"/api/voice/settings":{voices:[]},"/api/update":{configured:false}};
+const dom=new JSDOM(fs.readFileSync(FILE,"utf8"),{runScripts:"dangerously",pretendToBeVisual:true,url:"http://localhost/",beforeParse(w){w.EventSource=function(){};w.matchMedia=()=>({matches:false,addListener(){},addEventListener(){}});
+ w.fetch=async u=>{const p=new URL(u,"http://localhost/").pathname;if(p in MOCK)return {ok:true,status:200,json:async()=>MOCK[p]};return new Promise(()=>{});};}});
+const W=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{await W(1500);const w=dom.window,d=w.document;w.eval("S.online=true;S.st=S.st||{};S.st.ais=['claude','api:anthropic']");w.location.hash="#/yolkee";await W(200);await w.eval("loadYolkee()");await W(1500);
+ const top=()=>[...d.querySelectorAll(".sheet")].pop(), closeAll=async()=>{while(d.querySelector(".sheet")){d.querySelector(".scrim")?.click();await W(80);}};
+ for(let round=1;round<=3;round++){
+   if(round>1){w.eval("renderSettings()");await W(200);}
+   const ids=["addAi","defAi","macRow","showQr","allowAll","devRow","dailyRow","siriRow"];const res=[];
+   for(const id of ids){const els=d.querySelectorAll("#"+id);res.push(id+(els.length!==1?"(x"+els.length+")":"")+":"+(els.length?(els[0].onclick?"wired":"DEAD"):"missing"));}
+   const pv=[...d.querySelectorAll("[data-prov]")];res.push("providers:"+pv.map(x=>x.onclick?"wired":"DEAD").join(","));
+   const sw=[...d.querySelectorAll("[data-sw]")];res.push("switches:"+sw.filter(x=>x.onchange).length+"/"+sw.length);
+   d.querySelector("#addAi").click();await W(300);res.push("AddAI opens:"+(top()?.querySelector(".sheet-nav b")?.textContent||"NOTHING"));await closeAll();
+   console.log("render",round,res.join(" "));if(res.some(r=>/DEAD|missing|NOTHING/.test(r)))console.log("Error: a button stopped working on render",round);}
+ process.exit(0);})();

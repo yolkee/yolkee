@@ -1,0 +1,359 @@
+<meta charset="utf-8">
+<title>Yolkee</title>
+<style>
+/* Layout: Apple-style product page. Centered hero with Yolkee, then alternating full-width sections, one idea each. */
+:root{
+  --bg:#ffffff; --bg2:#f5f5f7; --card:#ffffff; --ink:#1d1d1f; --ink2:#6e6e73; --line:#d2d2d7;
+  --tint:#1f74ff; --face:#0b2350;
+  --green:#1f9d55; --orange:#1f74ff; --bubble:#e9e9eb; --me:#1f74ff;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --bg2:#111113; --card:#1c1c1e; --ink:#f5f5f7; --ink2:#a1a1a6; --line:#38383a;
+    --tint:#0a84ff; --green:#30d158; --orange:#0a84ff; --bubble:#26252a; --me:#0a84ff; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --bg2:#111113; --card:#1c1c1e; --ink:#f5f5f7; --ink2:#a1a1a6; --line:#38383a;
+  --tint:#0a84ff; --green:#30d158; --orange:#0a84ff; --bubble:#26252a; --me:#0a84ff; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:17px/1.47 var(--font);letter-spacing:-.022em;-webkit-font-smoothing:antialiased;padding-inline:20px}
+a{color:var(--tint);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--tint);outline-offset:3px;border-radius:6px}
+h1,h2,h3{margin:0;text-wrap:balance;letter-spacing:-.03em}
+p{margin:0}
+.wrap{max-width:980px;margin:0 auto}
+.band{margin-inline:-20px;padding-inline:20px}
+.band.alt{background:var(--bg2)}
+section{padding-block:88px}
+.eyebrow{font-size:17px;font-weight:600;color:var(--tint);letter-spacing:-.01em}
+.h2{font-size:clamp(34px,5.2vw,56px);line-height:1.07;font-weight:700;margin-top:6px}
+.lede{font-size:clamp(19px,2.2vw,24px);line-height:1.38;color:var(--ink2);max-width:36ch;margin-top:14px;letter-spacing:-.015em}
+.center{text-align:center}.center .lede{margin-inline:auto}
+code{font-family:var(--mono);font-size:.88em}
+
+/* nav */
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;margin-inline:-20px;padding:0 20px;background:color-mix(in srgb,var(--bg) 80%,transparent);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:24px;height:48px}
+nav .brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:19px;color:var(--ink)}
+nav .links{margin-left:auto;display:flex;gap:22px;font-size:13px}
+nav .links a{color:var(--ink);opacity:.8}
+nav .get{background:var(--tint);color:#fff;border-radius:980px;padding:4px 12px;font-size:13px;font-weight:500}
+nav .get:hover{text-decoration:none}
+
+/* ---------- Yolkee: one soft yellow bubble, two eyes ---------- */
+.yolkee{display:block;overflow:visible}
+.yolkee *{transform-box:view-box}
+.yolkee .whole{transform-origin:60px 104px;animation:ol-float 3.8s ease-in-out infinite}
+.yolkee .body{transform-origin:60px 104px;animation:ol-breathe 3.8s ease-in-out infinite}
+.yolkee .shadow{transform-origin:60px 108px;animation:ol-shadow 3.8s ease-in-out infinite}
+.yolkee .eyes{transition:transform .35s cubic-bezier(.2,.8,.2,1);animation:ol-look 10s ease-in-out infinite}
+.yolkee .eye{animation:ol-blink 5s infinite}
+.yolkee .eye.l{transform-origin:48.5px 62px}.yolkee .eye.r{transform-origin:71.5px 62px}
+.yolkee .squint,.yolkee .shut{opacity:0}
+.yolkee.typing .body{animation:ol-bounce .55s ease-in-out infinite}
+.yolkee.typing .eyes{animation:ol-scan 1.1s ease-in-out infinite}
+.yolkee.waiting .eyes{animation:none;transform:translate(-3px,4px)}
+.yolkee.waiting .whole{animation:ol-sway 2.2s ease-in-out infinite}
+.yolkee.happy .eyes,.yolkee.sleep .eyes{opacity:0}
+.yolkee.happy .squint,.yolkee.sleep .shut{opacity:1}
+.yolkee.happy .whole{animation:ol-hop 1s cubic-bezier(.3,.7,.4,1) 2}
+.yolkee.sleep .whole{animation:ol-breathe 5s ease-in-out infinite}
+.yolkee.oops .eye{animation:none;transform:scale(.7)}
+.yolkee.oops .whole{animation:ol-tilt 2.6s ease-in-out infinite}
+@keyframes ol-float{50%{transform:translateY(-3px)}}
+@keyframes ol-breathe{50%{transform:scale(1.025,.975)}}
+@keyframes ol-shadow{50%{transform:scaleX(.9);opacity:.7}}
+@keyframes ol-bounce{0%,100%{transform:scale(1,1)}40%{transform:scale(1.06,.93)}70%{transform:scale(.96,1.05) translateY(-3px)}}
+@keyframes ol-blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+@keyframes ol-look{0%,40%,100%{transform:translate(0,0)}47%,60%{transform:translate(3px,-1px)}67%,82%{transform:translate(-3px,0)}}
+@keyframes ol-scan{0%,100%{transform:translate(-3px,-1px)}50%{transform:translate(3px,-1px)}}
+@keyframes ol-hop{30%{transform:translateY(-10px) scale(.95,1.06)}60%{transform:translateY(0) scale(1.07,.93)}80%{transform:scale(1)}}
+@keyframes ol-tilt{50%{transform:rotate(-6deg)}}
+@keyframes ol-sway{50%{transform:rotate(3deg) translateY(-2px)}}
+
+/* hero */
+.hero{padding-block:64px 40px;text-align:center}
+.hero .yolkee{margin:0 auto}
+.hero h1{font-size:clamp(48px,8vw,96px);line-height:1.02;font-weight:700;margin-top:10px}
+.hero .lede{margin:16px auto 0;max-width:30ch}
+.ctas{display:flex;gap:22px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:26px}
+.btn{display:inline-block;background:var(--tint);color:#fff;border-radius:980px;padding:12px 24px;font-size:17px;font-weight:500}
+.btn:hover{text-decoration:none;filter:brightness(1.06)}
+.btn[aria-disabled="true"]{opacity:.55;cursor:default}
+.more{font-size:17px}
+
+/* phone */
+.stage{display:flex;justify-content:center;gap:28px;margin-top:56px;flex-wrap:wrap;align-items:flex-end}
+.phone{width:min(320px,100%);background:#1d1d1f;border-radius:52px;padding:12px;box-shadow:0 40px 80px -30px rgba(0,0,0,.35)}
+.screen{background:#fff;color:#000;border-radius:41px;overflow:hidden;font-size:14px;line-height:1.3;letter-spacing:-.01em;text-align:left}
+.island{width:96px;height:28px;background:#000;border-radius:16px;margin:10px auto 0}
+.p-nav{display:flex;flex-direction:column;align-items:center;padding:6px 0 8px;border-bottom:.5px solid #d8d8dc;position:relative}
+.p-nav b{font-size:14px}
+.p-nav small{font-size:10.5px;color:#8e8e93;display:flex;align-items:center;gap:4px}
+.p-nav small i{width:5px;height:5px;border-radius:50%;background:#1f74ff}
+.p-nav .back{position:absolute;left:12px;top:12px;color:#1f74ff;font-size:14px}
+.p-body{padding:10px 10px 4px;display:flex;flex-direction:column;gap:5px}
+.p-me{align-self:flex-end;background:#1f74ff;color:#fff;padding:7px 11px;border-radius:17px;border-bottom-right-radius:4px;max-width:80%}
+.p-they{display:flex;gap:5px;align-items:flex-end;max-width:90%}
+.p-they .b{background:#e9e9eb;padding:7px 11px;border-radius:17px;border-bottom-left-radius:4px}
+.p-card{margin-left:29px;border:.5px solid #d8d8dc;border-radius:12px;overflow:hidden;font-size:12px}
+.p-card .h{color:#1f74ff;font-weight:600;font-size:10px;letter-spacing:.03em;padding:7px 10px 3px}
+.p-card .r{padding:5px 10px;border-top:.5px solid #e5e5ea;display:flex;gap:8px}
+.p-card .r span{color:#8e8e93;width:42px}
+.p-card .a{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:.5px solid #e5e5ea;text-align:center;color:#1f74ff}
+.p-card .a div{padding:8px 0}.p-card .a div+div{border-left:.5px solid #e5e5ea}
+.p-card .a .s{font-weight:600}
+.dots{display:inline-flex;gap:3px;padding:3px 0}.dots i{width:6px;height:6px;border-radius:50%;background:#aeaeb2;animation:ty 1.3s infinite}
+.dots i:nth-child(2){animation-delay:.18s}.dots i:nth-child(3){animation-delay:.36s}
+@keyframes ty{0%,60%,100%{opacity:.4}30%{opacity:1}}
+.p-comp{display:flex;gap:6px;align-items:center;padding:8px 10px 10px;border-top:.5px solid #e5e5ea;margin-top:6px}
+.p-comp .ai{background:#efeff0;border-radius:12px;padding:4px 8px;font-size:11px;font-weight:600}
+.p-comp .f{flex:1;border:.5px solid #d8d8dc;border-radius:14px;padding:5px 10px;color:#aeaeb2;font-size:12.5px}
+.p-tabs{display:flex;justify-content:space-around;padding:6px 0 14px;border-top:.5px solid #e5e5ea;font-size:9px;color:#8e8e93;background:#f9f9f9}
+.p-tabs div{display:flex;flex-direction:column;align-items:center;gap:1px}
+.p-tabs .on{color:#1f74ff}
+.homescreen{width:min(220px,100%);aspect-ratio:9/16;max-width:100%;border-radius:36px;background:linear-gradient(170deg,#cfe6ff,#8fc2ff 55%,#4d8dff);padding:30px 20px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:16px 10px;align-content:start;box-shadow:0 40px 80px -30px rgba(0,0,0,.35)}
+.app{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:#fff;font-weight:500;text-shadow:0 1px 2px rgba(0,0,0,.2)}
+.app .ic{width:50px;height:50px;border-radius:12px;background:rgba(255,255,255,.35)}
+.app .ic.ol{background:#f2f8ff;display:grid;place-items:center;overflow:hidden}
+.caption{font-size:14px;color:var(--ink2);text-align:center;margin-top:12px}
+
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:44px}
+.step{background:var(--card);border-radius:20px;padding:24px 20px;min-width:0}
+.band.alt .step{background:var(--card)}
+.step .n{font-size:13px;font-weight:600;color:var(--ink2)}
+.step h3{font-size:21px;margin-top:6px;font-weight:600}
+.step p{font-size:15px;color:var(--ink2);margin-top:6px}
+
+/* AI grid */
+.ai-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:44px}
+.tier{background:var(--card);border-radius:22px;padding:26px 24px;min-width:0;border:.5px solid var(--line)}
+.tier .tag{font-size:13px;font-weight:600}
+.tier h3{font-size:24px;font-weight:700;margin-top:4px}
+.tier p{color:var(--ink2);font-size:15px;margin-top:8px}
+.tier ul{list-style:none;padding:0;margin:16px 0 0;font-size:15px}
+.tier li{padding:8px 0;border-top:.5px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.tier li span{color:var(--ink2);font-size:13px;text-align:right}
+
+/* control */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;margin-top:20px}
+.points{display:flex;flex-direction:column;gap:22px;margin-top:28px}
+.points b{display:block;font-size:19px;font-weight:600}
+.points span{color:var(--ink2);font-size:16px}
+.big-card{background:var(--card);border-radius:22px;border:.5px solid var(--line);overflow:hidden;font-size:15px;max-width:440px;justify-self:center;width:100%;box-shadow:0 20px 50px -25px rgba(0,0,0,.25)}
+.big-card .h{color:var(--orange);font-size:12px;font-weight:600;letter-spacing:.03em;padding:14px 18px 6px;text-transform:uppercase}
+.big-card .r{display:flex;gap:12px;padding:10px 18px;border-top:.5px solid var(--line)}
+.big-card .r span{color:var(--ink2);width:62px;flex:none}
+.big-card .bd{padding:12px 18px 14px;border-top:.5px solid var(--line);white-space:pre-line}
+.big-card .a{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:.5px solid var(--line);text-align:center;color:var(--tint);font-size:17px}
+.big-card .a div{padding:13px 0}.big-card .a div+div{border-left:.5px solid var(--line)}
+.big-card .a .no{color:#ff3b30}.big-card .a .s{font-weight:600}
+
+/* memory */
+.mem{background:var(--card);border-radius:22px;border:.5px solid var(--line);overflow:hidden;max-width:440px;width:100%;justify-self:center}
+.mem .t{padding:16px 18px 6px;font-size:13px;color:var(--ink2);text-transform:uppercase;letter-spacing:.02em}
+.mem .r{padding:12px 18px;border-top:.5px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.mem .r small{color:var(--ink2)}
+.mem .r.new{color:var(--green)}
+
+/* get */
+.get-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:44px;text-align:left}
+.get-grid .step h3{font-size:22px}
+.dl{margin-top:36px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.dl small{color:var(--ink2);font-size:14px}
+
+/* good to know */
+.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:40px}
+.fact{background:var(--card);border-radius:20px;padding:24px;min-width:0}
+.fact h3{font-size:19px;font-weight:600}
+.fact p,.fact li{color:var(--ink2);font-size:15px}
+.fact ul{margin:8px 0 0;padding-left:18px}
+.fact li{margin:3px 0}
+footer{padding-block:28px 48px;font-size:12px;color:var(--ink2);border-top:.5px solid var(--line);display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+
+@media (max-width:860px){
+  nav .links{display:none}
+  .flow,.ai-grid,.get-grid{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr 1fr}
+  .split,.facts{grid-template-columns:1fr;gap:36px}
+  section{padding-block:64px}
+}
+@media (max-width:520px){.flow{grid-template-columns:1fr}}
+</style>
+
+<nav><div class="wrap">
+  <a class="brand" href="#top" aria-label="Yolkee home"><span class="o-sm"></span>Yolkee</a>
+  <div class="links"><a href="#how">How it works</a><a href="#ai">Choose your AI</a><a href="#control">Privacy &amp; control</a><a href="#memory">Memory</a></div>
+  <a class="get" href="#get">Download</a>
+</div></nav>
+
+<div class="wrap" id="top">
+  <header class="hero">
+    <div class="o-hero"></div>
+    <h1>Meet Yolkee.</h1>
+    <p class="lede">A little yellow friend who lives on your Mac and gets things done for you, from your phone.</p>
+    <div class="ctas"><a class="btn" href="#get">Download for Mac</a><a class="more" href="#how">See how it works ›</a></div>
+    <div class="stage">
+      <div class="phone" aria-label="Yolkee on iPhone">
+        <div class="screen">
+          <div class="island"></div>
+          <div class="p-nav"><span class="back">‹ Chats</span><b>Boston trip</b><small><i></i>Yolkee is typing…</small></div>
+          <div class="p-body">
+            <div class="p-me">Hotels near Back Bay, Nov 20–22, under $300?</div>
+            <div class="p-they"><span class="o-av"></span><div class="b">Three good ones, all with free cancellation like you prefer. Hotel A is $279 a night.</div></div>
+            <div class="p-me">Email me the details for Hotel A</div>
+            <div class="p-they"><span class="o-av"></span><div class="b">Here it is. Tap Send when it looks right.</div></div>
+            <div class="p-card"><div class="h">EMAIL · NEEDS YOUR OK</div><div class="r"><span>To</span>you@example.com</div><div class="r"><span>Subject</span>Hotel A, Nov 20–22</div>
+              <div class="a"><div>Don't Send</div><div>Edit</div><div class="s">Send</div></div></div>
+            <div class="p-me">Any vegetarian spots nearby for Friday?</div>
+            <div class="p-they"><span class="o-av busy"></span><div class="b"><span class="dots"><i></i><i></i><i></i></span></div></div>
+          </div>
+          <div class="p-comp"><span class="ai">Claude ▾</span><span class="f">Message Yolkee</span></div>
+          <div class="p-tabs"><div class="on">●<br>Chats</div><div>◷<br>Activity</div><div>◉<br>Yolkee</div><div>⚙︎<br>Settings</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="homescreen" aria-label="Yolkee's icon on an iPhone home screen">
+          <div class="app"><div class="ic"></div>Photos</div><div class="app"><div class="ic"></div>Maps</div><div class="app"><div class="ic"></div>Notes</div>
+          <div class="app"><div class="ic"></div>Mail</div><div class="app"><div class="ic ol"><span class="o-icon"></span></div>Yolkee</div><div class="app"><div class="ic"></div>Music</div>
+        </div>
+        <p class="caption">Add Yolkee to your Home Screen.</p>
+      </div>
+    </div>
+  </header>
+</div>
+
+<div class="band alt" id="how"><div class="wrap"><section class="center">
+  <p class="eyebrow">How it works</p>
+  <h2 class="h2">Your phone asks.<br>Your Mac does.</h2>
+  <p class="lede">Yolkee runs on your own Mac, not someone else's cloud computer. Your phone is the remote.</p>
+  <div class="flow" style="text-align:left">
+    <div class="step"><p class="n">1</p><h3>You ask</h3><p>Type or talk on your iPhone, or on your Mac. Plain words work.</p></div>
+    <div class="step"><p class="n">2</p><h3>A private link</h3><p>Tailscale connects your phone and Mac securely, from anywhere. Free.</p></div>
+    <div class="step"><p class="n">3</p><h3>Yolkee works</h3><p>He finds files, searches the web, reads Mail and runs scripts on your Mac.</p></div>
+    <div class="step"><p class="n">4</p><h3>You decide</h3><p>See each step as it happens. Anything that leaves your Mac waits for your OK.</p></div>
+  </div>
+</section></div></div>
+
+<div class="wrap" id="ai"><section class="center">
+  <p class="eyebrow">Choose your AI</p>
+  <h2 class="h2">Bring the AI you like.</h2>
+  <p class="lede">Use a subscription you already pay for, a cloud API key, or a free model that runs on your Mac. Switch for any message.</p>
+  <div class="ai-grid" style="text-align:left">
+    <div class="tier"><p class="tag" style="color:var(--green)">Included in your plan</p><h3>Subscriptions</h3><p>Sign in once with a button. No API keys, no extra bills.</p>
+      <ul><li>Claude<span>Pro or Max</span></li><li>ChatGPT<span>Plus or Pro</span></li></ul></div>
+    <div class="tier"><p class="tag" style="color:var(--orange)">Pay per use</p><h3>Cloud API keys</h3><p>Paste a key, pick a model. Keys stay in your Mac's Keychain.</p>
+      <ul><li>OpenAI<span>GPT-6.1 Sol</span></li><li>Anthropic<span>Claude Sonnet 5.5</span></li><li>Google<span>Gemini 3.8 Flash</span></li><li>DeepSeek<span>V4</span></li><li>Kimi<span>K2.6</span></li><li>OpenRouter<span>hundreds of models</span></li></ul></div>
+    <div class="tier"><p class="tag" style="color:var(--ink2)">Free and private</p><h3>On your Mac</h3><p>Run an open model with Ollama. Nothing leaves your computer. Slower, but costs nothing.</p>
+      <ul><li>Ollama<span>any local model</span></li><li>Other<span>any OpenAI-compatible endpoint</span></li></ul></div>
+  </div>
+</section></div>
+
+<div class="band alt" id="control"><div class="wrap"><section>
+  <div class="split">
+    <div>
+      <p class="eyebrow">Privacy &amp; control</p>
+      <h2 class="h2">Yolkee asks first.</h2>
+      <div class="points">
+        <div><b>He can't send email on his own</b><span>Yolkee writes the draft. You see every word and tap Send. Change one letter and he has to ask again.</span></div>
+        <div><b>Your Mac, your data</b><span>Your files, chats and memory stay on your Mac. The phone link is private to your own devices.</span></div>
+        <div><b>No surprise bills</b><span>Subscriptions never quietly switch to paid API billing. API keys are used only when you choose them.</span></div>
+        <div><b>Only where you allow</b><span>He reads the folders you pick, writes only in his own folder, and stops the moment you tap Stop.</span></div>
+      </div>
+    </div>
+    <div class="big-card" aria-label="An email waiting for approval">
+      <div class="h">✉︎ Email · needs your OK</div>
+      <div class="r"><span>To</span>prof.wang@example.edu</div>
+      <div class="r"><span>Subject</span>Re: Group meeting</div>
+      <div class="bd">Hi Professor Wang,
+
+Wednesday afternoon works for me. I'll bring the latest results.
+
+Best,
+Alex</div>
+      <div class="a"><div class="no">Don't Send</div><div>Edit</div><div class="s">Send</div></div>
+    </div>
+  </div>
+</section></div></div>
+
+<div class="wrap" id="memory"><section>
+  <div class="split">
+    <div class="mem" aria-label="What Yolkee remembers">
+      <div class="t">What Yolkee knows about you</div>
+      <div class="r">Your name is Alex<small>Oct 11</small></div>
+      <div class="r">Works in research, lives downtown<small>Oct 11</small></div>
+      <div class="r">Prefers hotels with free cancellation<small>Oct 11</small></div>
+      <div class="r new">Vegetarian<small>just now</small></div>
+    </div>
+    <div>
+      <p class="eyebrow">Memory &amp; soul</p>
+      <h2 class="h2">He remembers you.</h2>
+      <p class="lede">Mention you're vegetarian once and Yolkee remembers. See everything he knows, and swipe to make him forget.</p>
+      <p class="lede" style="font-size:19px">Give him a name and a personality, and write his Soul in plain words: how he talks, and what he must never do.</p>
+    </div>
+  </div>
+</section></div>
+
+<div class="band alt" id="get"><div class="wrap"><section class="center">
+  <div class="o-get"></div>
+  <p class="eyebrow" style="margin-top:8px">Get Yolkee</p>
+  <h2 class="h2">Three steps. No Terminal.</h2>
+  <div class="get-grid">
+    <div class="step"><p class="n">1</p><h3>Drag to Applications</h3><p>Unzip the download and drag Yolkee into your Applications folder.</p></div>
+    <div class="step"><p class="n">2</p><h3>Open him</h3><p>The first time, macOS asks you to confirm in System Settings → Privacy &amp; Security → <b>Open Anyway</b>. Yolkee then sets himself up in about a minute.</p></div>
+    <div class="step"><p class="n">3</p><h3>Tap the buttons</h3><p>Say hi, connect an AI in Settings, then scan the QR code with your iPhone and add Yolkee to your Home Screen.</p></div>
+  </div>
+  <div class="dl"><a class="btn" id="dl" href="#get" aria-disabled="true">Download link coming soon</a><small>Version 0.4 · macOS 11 or later · Apple silicon and Intel</small></div>
+</section></div></div>
+
+<div class="wrap"><section>
+  <h2 class="h2" style="font-size:clamp(28px,4vw,40px)">Good to know.</h2>
+  <div class="facts">
+    <div class="fact"><h3>Your Mac needs to be awake</h3><p>Yolkee works on your Mac, so he can't help while it sleeps or the lid is closed. Keep it plugged in with the lid open; the screen can turn off.</p></div>
+    <div class="fact"><h3>Things Yolkee does today</h3><ul><li>Find and sort files</li><li>Search and compare (hotels, products)</li><li>Read Mail and draft replies</li><li>Run scripts, make reports and charts</li><li>Talk by voice, privately on your Mac</li></ul></div>
+    <div class="fact"><h3>Coming later</h3><ul><li>Filling in web forms, stopping before you pay</li><li>Booking up to the payment page</li><li>Phone calls on your behalf (needs a paid voice service)</li></ul></div>
+    <div class="fact"><h3>Where things stand</h3><p>A personal project in early testing. Chat, approvals, memory, voice and every AI option pass 24 automated tests, and the Claude path has run on a real Mac. The Mac app's first launch is next to verify.</p></div>
+  </div>
+</section>
+<footer><span>Yolkee · 2026</span><span>Runs on your Mac. Works with the AI you choose.</span></footer>
+</div>
+
+<script>
+function yolkee(size=40, state="idle"){
+  const id="o"+Math.random().toString(36).slice(2,8);
+  return `<svg class="yolkee ${state}" width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true">
+  <defs>
+    <radialGradient id="${id}b" cx=".36" cy=".28" r=".9"><stop offset="0" stop-color="#9fd0ff"/><stop offset=".42" stop-color="#4c94ff"/><stop offset=".85" stop-color="#2a68f2"/><stop offset="1" stop-color="#2258e0"/></radialGradient>
+    <filter id="${id}z" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="5" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency="2.6" numOctaves="1" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .14 -.04" result="s"/>
+      <feComposite in="s" in2="d" operator="in" result="s2"/>
+      <feMerge><feMergeNode in="d"/><feMergeNode in="s2"/></feMerge>
+    </filter>
+  </defs>
+  <ellipse class="shadow" cx="60" cy="109" rx="34" ry="3.6" fill="rgba(34,88,224,.18)"/>
+  <g class="whole"><g class="body">
+    <path d="M60 20 C89 20 107 43 107 69 C107 93 87 105 60 105 C33 105 13 93 13 69 C13 43 31 20 60 20 Z" fill="url(#${id}b)" filter="url(#${id}z)"/>
+    <g class="eyes"><ellipse class="eye l" cx="48.5" cy="62" rx="4.6" ry="7.2" fill="#0e1424"/><ellipse class="eye r" cx="71.5" cy="62" rx="4.6" ry="7.2" fill="#0e1424"/></g>
+    <path class="squint" d="M43 63 Q48.5 56.5 54 63 M66 63 Q71.5 56.5 77 63" stroke="#0e1424" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+    <path class="shut" d="M43 61 Q48.5 65.5 54 61 M66 61 Q71.5 65.5 77 61" stroke="#0e1424" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  </g></g></svg>`;
+}
+
+document.querySelector(".o-hero").innerHTML=yolkee(170,"happy");
+document.querySelector(".o-sm").innerHTML=yolkee(26);
+document.querySelector(".o-get").innerHTML=yolkee(96,"idle");
+document.querySelectorAll(".o-av").forEach(e=>e.innerHTML=yolkee(24,e.classList.contains("busy")?"typing":"idle"));
+document.querySelectorAll(".o-icon").forEach(e=>e.innerHTML=yolkee(46));
+document.querySelector(".o-get").style.display="flex";document.querySelector(".o-get").style.justifyContent="center";
+</script>

@@ -1,0 +1,14 @@
+{
+  "manifestVersion": 1,
+  "pluginApi": 1,
+  "id": "weekend-planner",
+  "name": "Weekend Planner",
+  "version": "1.0.0",
+  "author": "Yolkee",
+  "description": "On Friday afternoon, a short plan for your weekend around what's already on your calendar.",
+  "capabilities": ["web", "your-data", "notify"],
+  "contributes": {
+    "asks": [{"label": "Plan My Weekend", "prompt": "Plan my weekend: look at my calendar for Saturday and Sunday, the weather where I am, and what I enjoy. Suggest 3 things that fit around what's already planned, each with a time. Add nothing to my calendar until I pick."}],
+    "routines": [{"id": "friday", "label": "Your weekend", "days": ["fri"], "time": "16:30", "prompt": "It's Friday afternoon. Look at my calendar for this weekend, the weather where I am, and what I enjoy, and suggest 3 things that fit around what's already planned, each with a time. Keep it to a few lines. Add nothing until I pick."}]
+  }
+}

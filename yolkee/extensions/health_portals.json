@@ -1,0 +1,33 @@
+[
+ {
+  "name": "MyChart",
+  "url": "",
+  "note": "Your hospital's MyChart address",
+  "icon": "mychart.org"
+ },
+ {
+  "name": "Mass General Brigham",
+  "url": "https://patientgateway.massgeneralbrigham.org/",
+  "icon": "massgeneralbrigham.org"
+ },
+ {
+  "name": "Kaiser Permanente",
+  "url": "https://healthy.kaiserpermanente.org/",
+  "icon": "kaiserpermanente.org"
+ },
+ {
+  "name": "One Medical",
+  "url": "https://app.onemedical.com/",
+  "icon": "onemedical.com"
+ },
+ {
+  "name": "Quest Diagnostics",
+  "url": "https://myquest.questdiagnostics.com/",
+  "icon": "questdiagnostics.com"
+ },
+ {
+  "name": "Labcorp",
+  "url": "https://patient.labcorp.com/",
+  "icon": "labcorp.com"
+ }
+]

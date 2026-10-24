@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Builds
+dist/
+build/
+*.dmg
+*.zip
+
+# Never commit these
+.env
+*.pem
+*.key
+UPDATE_FEED
+.DS_Store
+
+# Your own data never goes in the repo (Developer mode's attachments, databases, logs, exports)
+.yolkee-dev/
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.jsonl
+*.xlsx
+*.p12
+*.mobileprovision
+latest.json
+uploads/
+.env.*
+!.env.example
+
+# installed by CI (npm install in .github/workflows/ci.yml), never committed
+node_modules/

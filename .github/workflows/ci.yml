@@ -1,0 +1,67 @@
+# Runs on every pull request. Nothing here can publish, sign or read secrets: the job only has read access, and
+# pull requests from forks get no secrets at all. First-time contributors' runs wait for a maintainer's approval
+# (Settings → Actions → "Require approval for all outside collaborators").
+name: CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt "pytest>=8,<9"
+      - run: python -m pytest -q
+
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-save --ignore-scripts jsdom@24.1.3 acorn@8.12.1 eslint-scope@8.2.0 fake-indexeddb@6.0.0   # undef_check.js needs acorn + eslint-scope, offline.js fake-indexeddb
+      - run: bash tests/ui/run_all.sh
+
+  # The exact libraries (and checksums) people's Macs will install really exist for Apple silicon and Intel.
+  locked-libraries:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: 'python -m pip install --only-binary=:all: --require-hashes -r requirements.lock --target "$RUNNER_TEMP/sp"'
+
+  # Sensitive files, new web addresses and hiding tricks need a maintainer's careful review. This job fails until a
+  # maintainer has read those parts and added the "security-reviewed" label (only people with write access can).
+  # The label counts only on the run its adding started: any later push (or a close and reopen) runs the guard
+  # again, so a reviewed change can't be swapped for another. To pass again, remove the label and add it back.
+  # The guard and its lists run from the BASE branch, so a pull request can't loosen the rules that judge it.
+  guard:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Look for sensitive changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          REVIEWED: ${{ github.event.action == 'labeled' && github.event.label.name == 'security-reviewed' }}
+        run: |
+          rules="$RUNNER_TEMP/guard-rules"
+          mkdir -p "$rules"
+          git archive "$BASE" scripts/guard.py security | tar -x -C "$rules"
+          if GUARD_REPO="$GITHUB_WORKSPACE" python3 "$rules/scripts/guard.py" "$BASE" "$HEAD"; then exit 0; fi
+          if [ "$REVIEWED" = "true" ]; then echo "A maintainer marked this security-reviewed."; exit 0; fi
+          echo "::error::This change touches sensitive areas. A maintainer must review them and add the security-reviewed label."
+          exit 1

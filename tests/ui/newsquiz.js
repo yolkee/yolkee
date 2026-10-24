@@ -1,0 +1,32 @@
+// News: a card quiz (topics → sources for those topics → style → language) that sets your briefing and feeds.
+process.on("unhandledRejection",e=>{console.log("REJ",e&&e.message,(e&&e.stack||"").split("\n").slice(1,3).join(" | "));});
+const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
+const html=fs.readFileSync(process.argv[2]||"yolkee/static/index.html","utf8");const errs=[];
+const vc=new VirtualConsole();vc.on("jsdomError",e=>{const m=e.detail?.message||e.message;if(/Not implemented|navigation/.test(m))return;errs.push(m.slice(0,150));});
+const R={"/api/ping":{ok:true,authed:true},"/api/state":{ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[]},"/api/chats":{chats:[{id:5,title:"Dinner plans",updated_at:Date.now()/1000-600,last_prompt:"Book a table",pending:0,active:0}]},"/api/tabs":{order:[]},"/api/feed":{items:[]},"/api/news":{items:[],sources:[],suggested:[],prefs:{topics:[],quiz_at:0}},"/api/briefing":{topics:["Biotech"],items:[{id:"b1",topic:"Biotech",title:"New gene therapy approved",summary:"The FDA approved…",why:"You work on gene editing",url:"https://www.statnews.com/x",source:"STAT News",date:"2026-10-18"}],date:"2026-10-18"},"/api/feed/read":{paragraphs:["Story text."],url:"https://www.statnews.com/x"},"/api/prefs/news":{prefs:{}},"/api/briefing/topics":{ok:true},"/api/news/sources":{sources:[]},"/api/approvals":{approvals:[]},"/api/identity":{fields:{name:"Yolkee",persona:"calm",color:"yellow"}}};
+const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/news",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
+ beforeParse(w){Object.defineProperty(w.navigator,"userAgent",{value:"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"});
+  w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
+  w.fetch=async(u,o)=>{if(o&&o.body!==undefined)(w.__p=w.__p||[]).push([String(u).split("?")[0],o.body]);const p=String(u).split("?")[0];return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>JSON.parse(JSON.stringify(R[p]||{}))};};
+  w.EventSource=class{close(){}addEventListener(){}};}});
+const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
+(async()=>{await W(2500);const d=dom.window.document,w=dom.window;const top=()=>[...d.querySelectorAll(".sheet")].pop(),card=()=>top().querySelector(".fq-card");
+ const v=d.querySelector("#v-news");ok(v.querySelector("#nwQuiz")&&/What do you like to read/.test(v.textContent),"News starts with a quiz card");
+ v.querySelector("#nwQuiz").click();await W(400);
+ ok(/want to know about/.test(card().textContent)&&top().querySelectorAll(".fq-tile").length===14,"card 1: topics");
+ top().querySelector('[data-v="Biotech"]').click();top().querySelector('[data-v="AI"]').click();top().querySelector("[data-next]").click();await W(350);
+ ok(!top().querySelector('[data-v="STAT News"]')&&/How do you like it/.test(card().textContent),"no sources step: straight to style");
+ top().querySelector('[data-v="Short summaries"]').click();await W(350);top().querySelector('[data-v="Both"]').click();await W(350);
+ ok(/When should your news come/.test(card().textContent),"card 4: when your news comes");top().querySelector('[data-v="Morning & evening"]').click();await W(350);
+ ok(top().querySelector(".fq-result")&&/Biotech/.test(top().textContent),"your reading profile");top().querySelector("[data-save]").click();await W(800);
+ const P=w.__p||[],pr=P.find(p=>p[0]==="/api/prefs/news"),bt=P.find(p=>p[0]==="/api/briefing/topics"),src=P.filter(p=>p[0]==="/api/news/sources");
+ ok(pr&&JSON.parse(pr[1]).topics.join()==="Biotech,AI"&&JSON.parse(pr[1]).depth==="Short summaries"&&JSON.parse(pr[1]).lang==="Both","saved as your news preferences");
+ ok(bt&&JSON.parse(bt[1]).build&&JSON.parse(bt[1]).topics.includes("Biotech"),"Yolkee's briefing now researches your topics");
+ ok(src.length===0,"no feeds added: Yolkee researches your topics itself");
+ const nv=d.querySelector("#v-news");ok(!/From your sources|Top stories|Add Source|From The Guardian/.test(nv.textContent),"no feeds that can't open");
+ w.eval('document.querySelectorAll("#layer .navbtn.l").forEach(b=>b.click())');await W(300);w.eval("loadBriefing()");await W(500);
+ const bc=d.querySelector('.br2-card[data-bopen="0"]');ok(bc&&/New gene therapy/.test(bc.textContent)&&/You work on gene editing/.test(bc.textContent),"briefing: clean cards with why it matters");
+ bc.click();await W(500);const rs=[...d.querySelectorAll(".sheet")].pop();ok(rs&&rs.querySelector("[data-explain]")&&/Story text/.test(rs.textContent),"tap any story: read it here, ✨ Explain this for me");
+ rs.querySelector("[data-explain]").click();await W(700);
+ ok((w.__p||[]).some(p=>p[0]==="/api/tasks"&&/Explain this news story/.test(p[1])&&/why it matters to me/.test(p[1])),"✨ Explain: Yolkee reads it and explains why it matters to you, in chat");
+ console.log(errs.length?"FAILED "+JSON.stringify(errs):"all good");process.exit(0);})();

@@ -1,0 +1,14 @@
+{
+  "manifestVersion": 1,
+  "pluginApi": 1,
+  "id": "weekly-review",
+  "name": "Weekly Review",
+  "version": "1.0.0",
+  "author": "Yolkee",
+  "description": "Sunday evening: how your week went (goals, money, people you heard from) and the 3 things that matter next week.",
+  "capabilities": ["your-data", "notify"],
+  "contributes": {
+    "asks": [{"label": "Review My Week", "prompt": "Review my week in a few short sentences: my goals (which ones I kept), spending compared to usual, people I heard from or owe a reply, and the 3 things that matter most next week."}],
+    "routines": [{"id": "sunday", "label": "Your week", "days": ["sun"], "time": "19:00", "prompt": "It's Sunday evening. In a few short sentences: how my week went (goals kept, spending compared to usual, people I owe a reply), and the 3 things that matter most next week."}]
+  }
+}

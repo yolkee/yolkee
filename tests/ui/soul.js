@@ -1,0 +1,35 @@
+process.on("unhandledRejection",()=>{});
+const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
+const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];
+const vc=new VirtualConsole();vc.on("jsdomError",e=>{const m=e.detail?.message||e.message;if(/Not implemented|navigation/.test(m))return;errs.push(m.slice(0,150));});
+let mem=[{text:"Likes aisle seats",date:""},{text:"Vegetarian",date:""}];const posts=[];
+const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/yolkee",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
+ beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
+  w.localStorage.setItem("yolkee.ctauto","1");
+  w.fetch=async(u,o)=>{const p=String(u);let b={};if(o&&o.method&&o.method!=="GET")posts.push(o.method+" "+p);
+    if(p.startsWith("/api/ping"))b={ok:true,authed:true};else if(p.startsWith("/api/state"))b={ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[]};
+    else if(p.startsWith("/api/identity/knowledge"))b={percent:50,topics:[]};
+    else if(p.startsWith("/api/identity/soul"))b={ok:true};
+    else if(p.startsWith("/api/identity"))b={fields:{name:"Yolkee",persona:"calm",color:"yellow"},soul:"# Soul\n\nHi.\n\n## Talk\n- Short",memory:mem};
+    else if(p.startsWith("/api/memory")){mem=[...mem,{text:"New",date:""}];b={ok:true,memory:mem};}
+    else if(p.startsWith("/api/profile"))b={phone:"",email:"",address_fields:{},addresses:{},vault:[{key:"k",label:"Passport",hint:"••"}],suggested:[],doc:""};
+    else if(p.startsWith("/api/connectors"))b={apps:[]};
+    return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>b,blob:async()=>new w.Blob([])};};
+  w.EventSource=class{close(){}addEventListener(){}};}});
+const W=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{await W(2500);const d=dom.window.document;
+  console.log("tiles:",[...d.querySelectorAll(".by-act span")].map(x=>x.textContent).join(","));
+  console.log("private section:",/>Private</.test(d.querySelector("#v-yolkee").innerHTML)?"Error: still there":"gone");
+  d.querySelector("#soulTop").click();await W(300);
+  console.log("soul view:",d.querySelectorAll(".pg-sec").length?"ok":"Error: no sections");
+  d.querySelector(".sheet .navbtn.r").click();await W(200);
+  console.log("soul text:",d.querySelector("#soulTxt")?.value.slice(0,6));
+  d.querySelector(".sheet .navbtn.r").click();await W(300);
+  console.log("back to view:",d.querySelectorAll(".pg-sec").length?"ok":"Error: still editing");
+  d.querySelector(".sheet .navbtn.l").click();await W(200);
+  d.querySelector("#memTop").click();await W(300);
+  console.log("memory rows:",d.querySelectorAll("[data-mi]").length);
+  [...d.querySelectorAll(".sheet")].pop().querySelector(".navbtn.r").click();await W(200);
+  const sh=[...d.querySelectorAll(".sheet")].pop();sh.querySelector("#mTxt").value="New";sh.querySelector(".navbtn.r").click();await W(300);
+  console.log("after add:",d.querySelectorAll("[data-mi]").length,"calls:",posts.join(" | "));
+  console.log("errors:",errs);process.exit(0);})();

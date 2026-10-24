@@ -1,0 +1,102 @@
+[
+ {
+  "name": "Amazon",
+  "site": "amazon.com",
+  "login": "https://www.amazon.com/gp/css/homepage.html"
+ },
+ {
+  "name": "Starbucks",
+  "site": "starbucks.com",
+  "login": "https://www.starbucks.com/account/signin"
+ },
+ {
+  "name": "Uber Eats",
+  "site": "ubereats.com",
+  "login": "https://www.ubereats.com/login-redirect/"
+ },
+ {
+  "name": "DoorDash",
+  "site": "doordash.com",
+  "login": "https://www.doordash.com/consumer/login/"
+ },
+ {
+  "name": "Instacart",
+  "site": "instacart.com",
+  "login": "https://www.instacart.com/login"
+ },
+ {
+  "name": "Uber",
+  "site": "uber.com",
+  "login": "https://auth.uber.com/"
+ },
+ {
+  "name": "Lyft",
+  "site": "lyft.com",
+  "login": "https://account.lyft.com/"
+ },
+ {
+  "name": "Target",
+  "site": "target.com",
+  "login": "https://www.target.com/login"
+ },
+ {
+  "name": "Walmart",
+  "site": "walmart.com",
+  "login": "https://www.walmart.com/account/login"
+ },
+ {
+  "name": "Costco",
+  "site": "costco.com",
+  "login": "https://www.costco.com/LogonForm"
+ },
+ {
+  "name": "Airbnb",
+  "site": "airbnb.com",
+  "login": "https://www.airbnb.com/login"
+ },
+ {
+  "name": "Booking",
+  "site": "booking.com",
+  "login": "https://account.booking.com/sign-in"
+ },
+ {
+  "name": "Expedia",
+  "site": "expedia.com",
+  "login": "https://www.expedia.com/login"
+ },
+ {
+  "name": "Delta",
+  "site": "delta.com",
+  "login": "https://www.delta.com/login/loginPage"
+ },
+ {
+  "name": "United",
+  "site": "united.com",
+  "login": "https://www.united.com/"
+ },
+ {
+  "name": "Chipotle",
+  "site": "chipotle.com",
+  "login": "https://www.chipotle.com/"
+ },
+ {
+  "name": "CVS",
+  "site": "cvs.com",
+  "login": "https://www.cvs.com/account/login"
+ },
+ {
+  "name": "Netflix",
+  "site": "netflix.com",
+  "login": "https://www.netflix.com/login"
+ },
+ {
+  "name": "Spotify",
+  "site": "spotify.com",
+  "login": "https://accounts.spotify.com/login"
+ },
+ {
+  "name": "Apple",
+  "site": "apple.com",
+  "login": "https://account.apple.com/"
+ }
+]

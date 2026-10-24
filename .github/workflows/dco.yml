@@ -1,0 +1,31 @@
+# Every commit in a pull request carries a Developer Certificate of Origin sign-off (https://developercertificate.org):
+# the "Signed-off-by: Name <email>" line that `git commit -s` adds. It says you wrote the change (or may share it)
+# and that it's offered under the project's license. Nothing else to sign.
+name: DCO
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  dco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Every commit is signed off
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if ! git log -1 --format=%B "$c" | grep -qE '^Signed-off-by: .+ <.+>'; then
+              echo "::error::Commit $(git log -1 --format='%h %s' "$c") has no Signed-off-by line."
+              missing=1
+            fi
+          done
+          if [ "$missing" = 1 ]; then
+            echo "Add it with: git commit --amend -s (one commit) or git rebase --signoff $BASE (all of them), then push again."
+            exit 1
+          fi

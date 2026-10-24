@@ -1,0 +1,178 @@
+[
+ {
+  "id": "notion",
+  "site": "www.notion.com",
+  "name": "Notion",
+  "color": "#191919",
+  "auth": "oauth",
+  "what": "Pages, notes and databases",
+  "urls": [
+   "https://mcp.notion.com/mcp",
+   "https://mcp.notion.com/sse"
+  ]
+ },
+ {
+  "id": "github",
+  "site": "github.com",
+  "name": "GitHub",
+  "color": "#24292f",
+  "auth": "token",
+  "what": "Repos, issues and pull requests",
+  "urls": [
+   "https://api.githubcopilot.com/mcp/"
+  ],
+  "token_page": "https://github.com/settings/personal-access-tokens/new"
+ },
+ {
+  "id": "linear",
+  "site": "linear.app",
+  "name": "Linear",
+  "color": "#5e6ad2",
+  "auth": "oauth",
+  "what": "Issues and projects",
+  "urls": [
+   "https://mcp.linear.app/mcp",
+   "https://mcp.linear.app/sse"
+  ]
+ },
+ {
+  "id": "atlassian",
+  "site": "www.atlassian.com",
+  "name": "Jira",
+  "color": "#0c66e4",
+  "auth": "oauth",
+  "what": "Jira and Confluence",
+  "urls": [
+   "https://mcp.atlassian.com/v1/mcp",
+   "https://mcp.atlassian.com/v1/sse"
+  ]
+ },
+ {
+  "id": "asana",
+  "site": "asana.com",
+  "name": "Asana",
+  "color": "#f06a6a",
+  "auth": "oauth",
+  "what": "Tasks and projects",
+  "urls": [
+   "https://mcp.asana.com/mcp",
+   "https://mcp.asana.com/sse"
+  ]
+ },
+ {
+  "id": "figma",
+  "site": "www.figma.com",
+  "name": "Figma",
+  "color": "#a259ff",
+  "auth": "oauth",
+  "what": "Designs and comments",
+  "urls": [
+   "https://mcp.figma.com/mcp"
+  ]
+ },
+ {
+  "id": "stripe",
+  "site": "stripe.com",
+  "name": "Stripe",
+  "color": "#635bff",
+  "auth": "oauth",
+  "what": "Payments and customers",
+  "urls": [
+   "https://mcp.stripe.com",
+   "https://mcp.stripe.com/mcp"
+  ]
+ },
+ {
+  "id": "paypal",
+  "site": "www.paypal.com",
+  "name": "PayPal",
+  "color": "#003087",
+  "auth": "oauth",
+  "what": "Invoices and orders",
+  "urls": [
+   "https://mcp.paypal.com/mcp",
+   "https://mcp.paypal.com/sse"
+  ]
+ },
+ {
+  "id": "square",
+  "site": "squareup.com",
+  "name": "Square",
+  "color": "#3e4348",
+  "auth": "oauth",
+  "what": "Sales, orders and items",
+  "urls": [
+   "https://mcp.squareup.com/mcp",
+   "https://mcp.squareup.com/sse"
+  ]
+ },
+ {
+  "id": "intercom",
+  "site": "www.intercom.com",
+  "name": "Intercom",
+  "color": "#1f8ded",
+  "auth": "oauth",
+  "what": "Customer conversations",
+  "urls": [
+   "https://mcp.intercom.com/mcp",
+   "https://mcp.intercom.com/sse"
+  ]
+ },
+ {
+  "id": "webflow",
+  "site": "webflow.com",
+  "name": "Webflow",
+  "color": "#146ef5",
+  "auth": "oauth",
+  "what": "Websites and CMS",
+  "urls": [
+   "https://mcp.webflow.com/mcp",
+   "https://mcp.webflow.com/sse"
+  ]
+ },
+ {
+  "id": "vercel",
+  "site": "vercel.com",
+  "name": "Vercel",
+  "color": "#111111",
+  "auth": "oauth",
+  "what": "Sites and deployments",
+  "urls": [
+   "https://mcp.vercel.com",
+   "https://mcp.vercel.com/mcp"
+  ]
+ },
+ {
+  "id": "sentry",
+  "site": "sentry.io",
+  "name": "Sentry",
+  "color": "#362d59",
+  "auth": "oauth",
+  "what": "Errors and performance",
+  "urls": [
+   "https://mcp.sentry.dev/mcp",
+   "https://mcp.sentry.dev/sse"
+  ]
+ },
+ {
+  "id": "deepwiki",
+  "site": "deepwiki.com",
+  "name": "DeepWiki",
+  "color": "#2f7d6d",
+  "auth": "none",
+  "what": "Ask about any public GitHub repo",
+  "urls": [
+   "https://mcp.deepwiki.com/mcp",
+   "https://mcp.deepwiki.com/sse"
+  ]
+ },
+ {
+  "id": "zapier",
+  "site": "zapier.com",
+  "name": "Zapier",
+  "color": "#ff4f00",
+  "auth": "link",
+  "what": "Gmail, Slack, Sheets and 7,000+ apps",
+  "help_page": "https://mcp.zapier.com/"
+ }
+]

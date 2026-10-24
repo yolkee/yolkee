@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Yolkee",
+  "version": "1.14",
+  "description": "Lets your Yolkee assistant do web tasks in your own Chrome, in its own assistant tabs. It never touches your other tabs, and it never reads passwords or cookies.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "alarms",
+    "debugger",
+    "identity",
+    "identity.email",
+    "scripting",
+    "storage",
+    "tabGroups",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "ws://127.0.0.1/*",
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "128": "icon.png"
+  }
+}

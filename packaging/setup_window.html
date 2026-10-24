@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>
+:root{--bg:#f6f8fb;--ink:#0b1220;--sub:#5b6577;--track:#e6eaf0;--tint:#1f74ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1118;--ink:#f2f5fa;--sub:#98a2b3;--track:#1f2633}}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;
+  -webkit-user-select:none;cursor:default;overflow:hidden}
+.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 34px 30px;box-sizing:border-box;text-align:center}
+.stage{position:relative;width:170px;height:170px;margin-bottom:6px}
+.yolkee{width:170px;height:170px;animation:bob 2.6s ease-in-out infinite}
+.shadow{position:absolute;left:50%;bottom:6px;width:90px;height:12px;margin-left:-45px;border-radius:50%;background:rgba(30,80,200,.16);filter:blur(3px);animation:shadow 2.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-10px) scale(.98,1.02)}}
+@keyframes shadow{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.8);opacity:.6}}
+.eye{transform-box:fill-box;transform-origin:center;animation:blink 4.2s infinite}
+@keyframes blink{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.1)}}
+.happy .eyes{display:none}.squint{display:none}.happy .squint{display:inline}
+.happy .yolkee{animation:hop .6s ease-out 2}
+@keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-22px) scale(1.03,.97)}}
+.spark{position:absolute;width:8px;height:8px;border-radius:50%;background:#9fd0ff;opacity:0;animation:float 3.6s ease-in-out infinite}
+.spark:nth-child(1){left:10px;top:40px;animation-delay:.2s}.spark:nth-child(2){right:6px;top:70px;animation-delay:1.4s;width:6px;height:6px}
+.spark:nth-child(3){left:30px;top:120px;animation-delay:2.4s;width:5px;height:5px}
+@keyframes float{0%{opacity:0;transform:translateY(10px)}30%{opacity:.9}100%{opacity:0;transform:translateY(-30px)}}
+h1{font:700 24px/1.2 -apple-system,"SF Pro Display",sans-serif;margin:8px 0 4px;letter-spacing:-.3px}
+.line{color:var(--sub);height:22px;transition:opacity .35s}
+.bar{width:100%;height:6px;border-radius:3px;background:var(--track);margin:22px 0 10px;overflow:hidden}
+.fill{height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#6fb2ff,#1f74ff);transition:width .5s ease}
+.foot{font-size:12px;color:var(--sub)}
+</style></head><body>
+<div class="wrap" id="w">
+  <div class="stage"><i class="spark"></i><i class="spark"></i><i class="spark"></i>
+    <svg class="yolkee" viewBox="0 0 120 120"><defs>
+      <radialGradient id="g" cx="36%" cy="28%" r="90%"><stop offset="0" stop-color="#fff0b8"/><stop offset=".45" stop-color="#ffd84d"/><stop offset=".8" stop-color="#ffc21b"/><stop offset="1" stop-color="#f2a800"/></radialGradient>
+      <filter id="f" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.8"/></filter></defs>
+      <path filter="url(#f)" fill="url(#g)" d="M60 20 C89 20 107 43 107 69 C107 93 87 105 60 105 C33 105 13 93 13 69 C13 43 31 20 60 20 Z"/>
+      <g class="eyes"><ellipse class="eye" cx="48.5" cy="62" rx="4.6" ry="7.2" fill="#0e1424"/><ellipse class="eye" cx="71.5" cy="62" rx="4.6" ry="7.2" fill="#0e1424"/></g>
+      <path class="squint" d="M43 63 Q48.5 56.5 54 63 M66 63 Q71.5 56.5 77 63" stroke="#0e1424" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+    </svg><div class="shadow"></div></div>
+  <h1 id="t">Getting Yolkee ready</h1>
+  <div class="line" id="l">Saying hello to your Mac…</div>
+  <div class="bar"><div class="fill" id="b"></div></div>
+  <div class="foot" id="ft">About a minute. Only the first time.</div>
+</div>
+<script>
+const LINES=["Fluffing up Yolkee…","Unpacking his tiny suitcase…","Learning where things live…","Stretching before work…",
+  "Making a cozy spot on your Mac…","Practicing a friendly wave…","Polishing the blue…","Almost there…"];
+let target=3, shown=0, li=0, done=false;
+const $=id=>document.getElementById(id);
+function tick(){ if(shown<target){shown+=Math.max(.15,(target-shown)*.08);} else if(!done&&shown<97){shown+=.04;target=Math.max(target,shown);}
+  $("b").style.width=Math.min(shown,100)+"%"; }
+setInterval(tick,120);
+setInterval(()=>{ if(done)return; const l=$("l"); l.style.opacity=0; setTimeout(()=>{li=(li+1)%LINES.length;l.textContent=LINES[li];l.style.opacity=1;},350); },3200);
+window.update=function(s){ // "percent|title|detail"
+  if(s.indexOf("quit")===0) return;
+  const [p,title,detail]=s.split("|");
+  const n=parseFloat(p); if(!isNaN(n)) target=Math.max(target,n);
+  if(title) $("t").textContent=title;
+  if(detail) $("ft").textContent=detail;
+  if(n>=100){done=true;shown=target=100;$("b").style.width="100%";$("w").classList.add("happy");$("l").textContent="Say hi in the window that's opening.";}
+};
+</script></body></html>

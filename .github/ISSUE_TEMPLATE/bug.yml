@@ -1,0 +1,25 @@
+name: Something isn't working
+description: "Tell us what went wrong. (In the app, Profile → Report a Problem fills this in for you.)"
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Please don't include passwords, codes, email contents or anything private. Security problems: report them privately (Security tab → Report a vulnerability), not here."
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happened?"
+      description: "And what did you expect?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "How can we see it?"
+      description: "The steps, if you know them."
+  - type: textarea
+    id: details
+    attributes:
+      label: "Details"
+      description: "Yolkee version, macOS, iPhone or Mac, which AI. (The app's report adds these, already scrubbed.)"
+      render: text

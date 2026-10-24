@@ -1,0 +1,202 @@
+"""Signed-in devices, Face ID, screen view and controlling the Mac. Part of the web app (web.py), as a mixin of WebFrontend."""
+from .common import (  # shared with every part of the web app (yolkee/api/common.py)
+    COOKIE, LOCK_IDLE, SESSION_MAX_AGE, asyncio, device_name, json, secrets, subprocess,
+    switches, time, web,
+)
+
+
+class DeviceRoutes:
+    # ------------------------------------------------------------------ devices
+    def mac_name(self) -> str:
+        if not self._mac_name:
+            import subprocess
+            try:
+                self._mac_name = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True, text=True,
+                                                timeout=3).stdout.strip()
+            except Exception:
+                pass
+            self._mac_name = self._mac_name or "Your Mac"
+        return self._mac_name
+
+    async def devices(self, request: web.Request) -> web.Response:
+        from hashlib import sha256
+        mine = sha256(request.cookies.get(COOKIE, "").encode()).hexdigest()
+        out = []
+        for r in self.core.db.list_sessions():
+            if time.time() - r["created_at"] > SESSION_MAX_AGE:
+                continue
+            out.append({"id": r["token_hash"][:16], "name": r["name"] or device_name(r["user_agent"] or ""),
+                        "last_seen": r["last_seen"], "created_at": r["created_at"],
+                        "current": r["token_hash"] == mine, "faceid": bool(r["passkey"])})
+        push = len(self.push.devices()) if self.push else 0
+        return web.json_response({"devices": out, "mac": self.mac_name(), "here": self.on_mac(request),
+                                  "notifications": push})
+
+    async def drop_device(self, request: web.Request) -> web.Response:
+        body = await request.json() if request.can_read_body else {}
+        err = await self._face_check(request, body)              # removing a device needs Face ID once it's on
+        if err:
+            return web.json_response({"error": err, "face": True}, status=403)
+        n = self.core.db.drop_session_hash(request.match_info["did"])
+        return web.json_response({"ok": bool(n)})
+
+    # ------------------------------------------------------------------ Face ID (passkeys)
+    def _rp(self, request: web.Request) -> tuple[str, set[str]]:
+        host = request.host
+        rp_id = host.split(":")[0]
+        origins = {f"https://{host}"}
+        if rp_id in ("localhost", "127.0.0.1"):
+            origins.add(f"http://{host}")
+        return rp_id, origins
+
+    def _take_challenge(self, request: web.Request) -> str:
+        tok = request.cookies.get(COOKIE, "")
+        ch, exp = self.challenges.pop(tok, ("", 0))
+        if not ch or exp < time.time():
+            raise ValueError("That took too long. Try again.")
+        return ch
+
+    async def passkey_challenge(self, request: web.Request) -> web.Response:
+        tok = request.cookies.get(COOKIE, "")
+        ch = secrets.token_urlsafe(32)
+        self.challenges[tok] = (ch, time.time() + 120)
+        row = self.core.db.session(tok)
+        cred = json.loads(row["passkey"]) if row and row["passkey"] else None
+        rp_id, _ = self._rp(request)
+        from hashlib import sha256
+        return web.json_response({"challenge": ch, "rp_id": rp_id, "user_id": sha256(tok.encode()).hexdigest()[:16],
+                                  "cred_id": cred["id"] if cred else None})
+
+    async def passkey_register(self, request: web.Request) -> web.Response:
+        from .. import webauthn
+        body = await request.json()
+        if any(r["passkey"] for r in self.core.db.list_sessions()):
+            row = self.core.db.session(request.cookies.get(COOKIE, ""))
+            if not (row and row["passkey"]):               # adding Face ID elsewhere needs the existing Face ID device
+                return web.json_response({"error": "Face ID is already on another device. Turn it off there first."},
+                                         status=403)
+        rp_id, origins = self._rp(request)
+        try:
+            cred = webauthn.verify_registration(str(body.get("clientDataJSON", "")), str(body.get("attestationObject", "")),
+                                                self._take_challenge(request), rp_id, origins)
+        except ValueError as e:
+            return web.json_response({"error": f"Couldn't turn on Face ID: {e}"}, status=400)
+        tok = request.cookies.get(COOKIE, "")
+        self.core.db.update_session(tok, passkey=json.dumps(cred), unlocked_until=time.time() + LOCK_IDLE)
+        return web.json_response({"ok": True})
+
+    async def passkey_unlock(self, request: web.Request) -> web.Response:
+        from .. import webauthn
+        body = await request.json()
+        tok = request.cookies.get(COOKIE, "")
+        row = self.core.db.session(tok)
+        if not row or not row["passkey"]:
+            return web.json_response({"ok": True})
+        cred = json.loads(row["passkey"])
+        rp_id, origins = self._rp(request)
+        try:
+            count = webauthn.verify_assertion(cred, str(body.get("id", "")), str(body.get("clientDataJSON", "")),
+                                              str(body.get("authenticatorData", "")), str(body.get("signature", "")),
+                                              self._take_challenge(request), rp_id, origins)
+        except ValueError as e:
+            return web.json_response({"error": f"Couldn't unlock: {e}"}, status=400)
+        cred["count"] = count
+        self.core.db.update_session(tok, passkey=json.dumps(cred), unlocked_until=time.time() + LOCK_IDLE)
+        return web.json_response({"ok": True})
+
+    async def passkey_remove(self, request: web.Request) -> web.Response:
+        body = await request.json() if request.can_read_body else {}
+        err = await self._face_check(request, body)              # turning Face ID off needs Face ID
+        if err:
+            return web.json_response({"error": err, "face": True}, status=403)
+        self.core.db.update_session(request.cookies.get(COOKIE, ""), passkey=None, unlocked_until=None)
+        return web.json_response({"ok": True})
+
+
+    # ------------------------------------------------------------------ screen view
+    async def mac_status(self, request: web.Request) -> web.Response:
+        """What the phone shows above the screen: lid, screen, lock, power, last used, and why it might be black."""
+        from .. import macstate, remote, screen
+
+        def build():
+            st = macstate.read()
+            on = bool(switches.get("screen")) and screen.allowed()
+            return {**st, "name": self.mac_name(), "screen_view": on, "keep_awake": bool(switches.get("keep_awake")),
+                    "issues": macstate.diagnose(st, on, remote.trusted())}
+        return web.json_response(await self._swr("macstatus", build, 8))
+
+    async def screen_shot(self, request: web.Request) -> web.Response:
+        from .. import screen
+        if not switches.get("screen"):
+            return web.json_response({"error": "Screen View is off."}, status=403)
+        from .. import remote
+        fast = remote.control.active(request.cookies.get(COOKIE, ""))
+        if await asyncio.to_thread(screen.wake):         # the display was asleep: give it a moment to light up
+            await asyncio.sleep(1.2)
+        try:
+            data = await asyncio.to_thread(remote.frame) if fast else await asyncio.to_thread(screen.capture)
+        except Exception as e:
+            if fast:
+                try:
+                    data = await asyncio.to_thread(screen.capture)
+                except Exception as e2:
+                    return web.json_response({"error": str(e2) or "Couldn't capture the screen."}, status=500)
+            else:
+                return web.json_response({"error": str(e) or "Couldn't capture the screen."}, status=500)
+        try:
+            if await asyncio.to_thread(screen.is_dark, data):        # still black after waking: say why
+                lid = await asyncio.to_thread(screen.lid_closed)
+                return web.json_response({"error": "Lid closed" if lid else "Screen off", "dark": True, "lid": lid}, status=409)
+        except Exception:
+            pass
+        return web.Response(body=data, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    # ------------------------------------------------------------------ control the Mac from your phone
+    async def control_state(self, request: web.Request) -> web.Response:
+        from .. import remote
+        me = request.cookies.get(COOKIE, "")
+        return web.json_response({"active": remote.control.active(me), "busy": remote.control.active() and not remote.control.active(me),
+                                  "left": remote.control.remaining()})
+
+    async def control_start(self, request: web.Request) -> web.Response:
+        from .. import remote
+        if self.on_mac(request):
+            return web.json_response({"error": "You're on this Mac already."}, status=400)
+        if not switches.get("screen"):
+            return web.json_response({"error": "Turn on Screen View first.", "need": "screen"}, status=400)
+        b = await request.json() if request.can_read_body else {}
+        err = await self._face_check(request, b, required=True)
+        if err:
+            return web.json_response({"error": err if "Face ID" in err else "Controlling your Mac needs Face ID Lock on this iPhone.",
+                                      "face": True}, status=403)
+        if not await asyncio.to_thread(remote.trusted):
+            await asyncio.to_thread(remote.ask)
+            return web.json_response({"error": "On your Mac, turn on Yolkee in System Settings → Privacy & Security → "
+                                               "Accessibility (it just opened there), then try again.", "need": "accessibility"}, status=400)
+        ua = request.headers.get("User-Agent", "")
+        device = "Your iPad" if "iPad" in ua else "Your iPhone" if "iPhone" in ua else "Your phone"
+        try:
+            await asyncio.to_thread(remote.control.start, request.cookies.get(COOKIE, ""), device)
+        except remote.RemoteError as e:
+            return web.json_response({"error": str(e)}, status=409)
+        return web.json_response({"ok": True, "left": remote.control.remaining()})
+
+    async def control_input(self, request: web.Request) -> web.Response:
+        from .. import remote
+        if not remote.control.active(request.cookies.get(COOKIE, "")):
+            return web.json_response({"error": "Control ended. Tap Take Control again.", "ended": True}, status=409)
+        b = await request.json()
+        events = b.get("events") if isinstance(b.get("events"), list) else [b]
+        try:
+            for ev in events[:20]:
+                await asyncio.to_thread(remote.handle, ev)
+        except (remote.RemoteError, KeyError, TypeError, ValueError) as e:
+            return web.json_response({"error": str(e) or "That didn't work."}, status=400)
+        remote.control.touch()
+        return web.json_response({"ok": True, "left": remote.control.remaining()})
+
+    async def control_end(self, request: web.Request) -> web.Response:
+        from .. import remote
+        if remote.control.active(request.cookies.get(COOKIE, "")):
+            await asyncio.to_thread(remote.control.end, "by phone")
+        return web.json_response({"ok": True})

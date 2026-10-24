@@ -1,0 +1,97 @@
+# Web addresses Yolkee's code may contact or link to. A pull request that adds a new one needs the
+# maintainer's "security-reviewed" label: a new address is how stolen data would leave someone's Mac.
+# Hosts in yolkee/extensions/*.json are checked separately (they must be https and are reviewed there).
+# A line is one exact host. `*.example.com` also allows example.com's subdomains: use it only for a company's own sites.
+api.anthropic.com
+api.openai.com
+api.deepseek.com
+api.moonshot.ai
+openrouter.ai
+generativelanguage.googleapis.com
+api.open-meteo.com
+geocoding-api.open-meteo.com
+nominatim.openstreetmap.org
+content.guardianapis.com
+html.duckduckgo.com
+duckduckgo.com
+production.plaid.com
+sandbox.plaid.com
+cdn.plaid.com
+t3.gstatic.com
+ollama.com
+github.com
+# links people open themselves (help pages, sign-up pages, maps)
+aistudio.google.com
+console.anthropic.com
+platform.openai.com
+platform.deepseek.com
+platform.moonshot.ai
+dashboard.plaid.com
+open-platform.theguardian.com
+chatgpt.com
+claude.ai
+lmstudio.ai
+login.tailscale.com
+tailscale.com
+maps.apple.com
+wa.me
+x.com
+www.threads.net
+developercertificate.org
+www.apache.org
+# examples in documentation and tests
+example.com
+example.org
+api.example.com
+yoursite.com
+you.github.io
+*.whoop.com
+*.ouraring.com
+*.withings.com
+*.withings.net
+takeout.google.com
+# health insurers (sign-in pages, read only)
+*.myuhc.com
+*.aetna.com
+*.cigna.com
+*.bcbs.com
+*.anthem.com
+*.humana.com
+*.kaiserpermanente.org
+*.hioscar.com
+*.harvardpilgrim.org
+tuftshealthplan.com
+*.massgeneralbrighamhealthplan.org
+*.ambetterhealth.com
+*.medicare.gov
+*.deltadental.com
+*.vsp.com
+www.google.com
+feeds.bbci.co.uk
+feeds.npr.org
+news.ycombinator.com
+www.nature.com
+www.technologyreview.com
+www.statnews.com
+www.linkedin.com
+www.reddit.com
+www.youtube.com
+www.instagram.com
+www.facebook.com
+# News quiz: feeds of the sources you pick (only fetched if you choose them)
+*.nytimes.com
+*.theguardian.com
+*.economist.com
+*.theverge.com
+techcrunch.com
+*.science.org
+endpts.com
+*.fiercebiotech.com
+*.cnbc.com
+insideclimatenews.org
+*.espn.com
+variety.com
+*.eater.com
+*.cntraveler.com
+agentskills.io
+docs.ag-ui.com

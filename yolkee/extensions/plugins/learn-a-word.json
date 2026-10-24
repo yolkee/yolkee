@@ -1,0 +1,14 @@
+{
+  "manifestVersion": 1,
+  "pluginApi": 1,
+  "id": "learn-a-word",
+  "name": "A Word a Day",
+  "version": "1.0.0",
+  "author": "Yolkee",
+  "description": "Every morning, one useful word with its meaning and a sentence. Web only: it never reads your things.",
+  "capabilities": ["web"],
+  "contributes": {
+    "asks": [{"label": "A New Word", "prompt": "Teach me one useful English word I probably don't use yet: its meaning in a few words, how to say it, and one natural sentence."}],
+    "routines": [{"id": "morning", "label": "Today's word", "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "time": "08:00", "prompt": "Teach me one useful English word I probably don't use yet: its meaning in a few words, how to say it, and one natural sentence. Nothing else."}]
+  }
+}

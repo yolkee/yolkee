@@ -1,0 +1,11 @@
+name: An idea
+description: "Something Yolkee could do better, or a new thing it could do."
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: "What would help?"
+      description: "What you'd like and why. A real example is the most useful."
+    validations:
+      required: true

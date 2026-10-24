@@ -1,0 +1,344 @@
+/* ---------- composer ---------- */
+const input=$("#input");
+// While Yolkee works on this chat and the field is empty, the field's one button is Stop (where Send will be);
+// typing turns it back into Send (the message waits its turn), and stopping never clears what you've written.
+function runningHere(){if(tab()!=="chat")return null;const t=(S.msgs||[]).find(m=>m.id>0&&["running","queued"].includes(m.status));return t?t.id:null;}
+function grow(){input.style.height="auto";input.style.height=Math.min(input.scrollHeight,140)+"px";const has=!!input.value.trim()||S.atts.length>0;$("#send").hidden=!has;$("#send").disabled=S.atts.some(a=>!a.id);
+  const run=!has&&!input.disabled&&runningHere();$("#stopRun").hidden=!run;$("#mic").hidden=has||!!run;}
+$("#stopRun").onclick=async()=>{const id=runningHere();if(!id)return grow();try{navigator.vibrate?.(8);}catch{}
+  try{toast((await post(`/api/tasks/${id}/stop`)).message);}catch(e){toast(e.message);}};
+input.addEventListener("input",grow);
+input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){e.preventDefault();submit();}});
+$("#send").onclick=submit;
+/* ---------- this device: location & notifications ---------- */
+const IS_PHONE=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+const store0={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}};
+const store={get:store0.get,set:(k,v)=>{store0.set(k,v);if(typeof PREF_KEYS!=="undefined"&&PREF_KEYS.includes(k))prefSync();}};   // a setting changed: kept on the Mac too
+const LOC={
+  last:null,
+  on:()=>store.get("yolkee.loc")==="1"&&!!navigator.geolocation,
+  get(maxAge=300000,timeout=5000){return new Promise(res=>navigator.geolocation.getCurrentPosition(
+    p=>{LOC.last={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};res(LOC.last);},
+    e=>res({error:e}),{maximumAge:maxAge,timeout,enableHighAccuracy:false}));},
+  async now(){if(!LOC.on())return null;if(LOC.last&&Date.now()-LOC.last.t<300000)return LOC.last;const r=await LOC.get();return r.error?null:r;},
+  async set(on,box){const o=$("#out-loc");
+    if(!on){store.set("yolkee.loc",null);LOC.last=null;if(o){o.className="out";o.textContent="";}return false;}
+    if(o){o.className="out warn";o.textContent="";}
+    const r=await LOC.get(0,15000);
+    if(r.error){if(box)box.checked=false;if(o){o.className="out bad";o.textContent=r.error.code===1?(IS_PHONE?"Location is blocked. Open the iPhone Settings app → Privacy & Security → Location Services → Safari Websites → While Using, then try again.":(S.here||["127.0.0.1","localhost"].includes(location.hostname)?"Location is off for Chrome. Turn it on in System Settings → Privacy & Security → Location Services → Google Chrome, then try again.":"Location is blocked for this site in your browser settings.")):"Couldn't get your location. Try again with Wi-Fi on.";}
+      if(!o)toast(r.error.code===1?(IS_PHONE?"Location is off. Settings app → Privacy & Security → Location Services → Safari Websites.":"Location is off for this browser."):"Couldn't get your location.");return false;}
+    store.set("yolkee.loc","1");if(o){o.className="out";o.textContent="";}return true;}
+};
+document.addEventListener("focusin",e=>{if(e.target.id==="input"&&LOC.on()&&!(LOC.last&&Date.now()-LOC.last.t<240000))LOC.get();}); // warm up while typing
+const PUSH={
+  ok:()=>!!navigator.serviceWorker&&"PushManager" in window&&"Notification" in window,
+  why:()=>IS_PHONE&&!navigator.standalone?"Open Yolkee from your Home Screen to turn on":"Not available in this browser",
+  async sub(){const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription();},
+  async refresh(){if(!PUSH.ok()){S.pushOn=false;return;}try{S.pushOn=Notification.permission==="granted"&&!!(await PUSH.sub());}catch{S.pushOn=false;}},
+  async set(on,box){const o=$("#out-push");const say=(c,t)=>{if(o){o.className="out "+c;o.textContent=t;}};
+    try{
+      if(!on){const s=await PUSH.sub();if(s){await post("/api/push/unsubscribe",{endpoint:s.endpoint});await s.unsubscribe();}S.pushOn=false;say("","");return;}
+      const perm=await Notification.requestPermission();    // must run straight from the tap
+      if(perm!=="granted"){if(box)box.checked=false;say("bad",IS_PHONE?"Notifications are blocked. Open the iPhone Settings app → Notifications → Yolkee → Allow Notifications.":"Notifications are blocked for this site in your browser settings.");return;}
+      say("warn","");
+      const {key}=await api("/api/push/key");const reg=await navigator.serviceWorker.ready;
+      const raw=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-key.length%4)%4)),c=>c.charCodeAt(0));
+      const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
+      await post("/api/push/subscribe",{subscription:sub.toJSON(),device:IS_PHONE?"iPhone":navigator.platform||"Browser"});
+      S.pushOn=true;say("","");
+    }catch(e){if(box)box.checked=!on;say("bad","Couldn't turn on notifications: "+e.message);}
+  }
+};
+
+const FACE={  // Face ID / Touch ID lock with a passkey made in the Secure Enclave
+  ok:()=>!!window.PublicKeyCredential&&location.protocol==="https:"&&!["127.0.0.1","localhost"].includes(location.hostname),
+  label:()=>IS_IOS?"Face ID Lock":"Touch ID Lock",
+  on:()=>!!(S.dev?.devices||[]).find(d=>d.current&&d.faceid),
+  b2u:b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),
+  u2b:s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0)),
+  async set(on,box){const o=$("#out-face");const say=(c,t)=>{if(o){o.className="out "+c;o.textContent=t;}};
+    try{
+      if(!on){await withFace(f=>api("/api/passkey",{method:"DELETE",body:JSON.stringify(f)}));say("","");S.setup=null;loadSettings();return;}
+      const c=await post("/api/passkey/challenge");
+      const cred=await navigator.credentials.create({publicKey:{challenge:new TextEncoder().encode(c.challenge),
+        rp:{name:"Yolkee",id:c.rp_id},user:{id:new TextEncoder().encode(c.user_id),name:"Yolkee on "+deviceLabel(),displayName:"Yolkee"},
+        pubKeyCredParams:[{type:"public-key",alg:-7}],timeout:60000,attestation:"none",
+        authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"}}});
+      await post("/api/passkey/register",{clientDataJSON:FACE.b2u(cred.response.clientDataJSON),attestationObject:FACE.b2u(cred.response.attestationObject)});
+      say("","");S.setup=null;setTimeout(loadSettings,900);
+    }catch(e){if(box)box.checked=!on;say("bad",e.name==="NotAllowedError"?"Cancelled.":e.message);}
+  }
+};
+// The challenge is fetched ahead (when the lock shows): a tap then goes straight to Face ID, because iOS only
+// shows Face ID at once while the tap is fresh; waiting on the network first makes it ask "Continue?" too
+FACE.pre=null;FACE.prefetch=async()=>{try{FACE.pre={c:await post("/api/passkey/challenge"),t:Date.now()};}catch{FACE.pre=null;}};
+FACE.assertion=async()=>{const p=FACE.pre;FACE.pre=null;const c=p&&Date.now()-p.t<90000?p.c:await post("/api/passkey/challenge");
+  if(!c.cred_id) throw new Error("Do this on the iPhone that has Face ID Lock.");
+  const a=await navigator.credentials.get({publicKey:{challenge:new TextEncoder().encode(c.challenge),rpId:c.rp_id,timeout:60000,
+    userVerification:"required",allowCredentials:[{type:"public-key",id:FACE.u2b(c.cred_id)}]}});
+  return {id:FACE.b2u(a.rawId),clientDataJSON:FACE.b2u(a.response.clientDataJSON),authenticatorData:FACE.b2u(a.response.authenticatorData),signature:FACE.b2u(a.response.signature)};};
+async function lockShown(){   // the lock appears: get ready, then try Face ID by itself (iOS may want a tap first)
+  clearInterval(lockShown.t);await FACE.prefetch();lockShown.t=setInterval(()=>{if(S.locked)FACE.prefetch();else clearInterval(lockShown.t);},80000);
+  if(!lockShown.tried&&!document.hidden){lockShown.tried=true;unlockFaceID(true);}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.locked){lockShown.tried=false;lockShown();}});
+async function unlockFaceID(auto){
+  $("#lockErr").textContent="";const b=$("#unlockBtn");b.classList.add("busy");setTimeout(()=>b.classList.remove("busy"),1600);
+  try{await post("/api/passkey/unlock",await FACE.assertion());
+    S.locked=false;lockShown.tried=false;clearInterval(lockShown.t);await loadState();connectStream();route();loadTabOrder();
+  }catch(e){if(auto){FACE.prefetch();return;}$("#lockErr").textContent=e.name==="NotAllowedError"?"Try again.":e.message;FACE.prefetch();}
+}
+
+/* ---------- photos & files ---------- */
+async function shrink(file){ // big phone photos → ≤2400px JPEG before upload (keeps PNG / non-images as they are)
+  if(!/^image\/(jpeg|heic|heif)$/i.test(file.type)||file.size<1.5e6) return file;
+  try{const bmp=await createImageBitmap(file);const k=Math.min(1,2400/Math.max(bmp.width,bmp.height));
+    const c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.9));if(!blob)return file;
+    return new File([blob],(file.name||"photo").replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"});}catch{return file;}
+}
+function paintAtts(){const box=$("#atts");box.hidden=!S.atts.length;
+  box.innerHTML=S.atts.map((a,i)=>`<div class="att ${a.id?"":"busy"}">${a.preview?`<img src="${a.preview}" alt="">`:esc((a.name.split(".").pop()||"").toUpperCase())}<button class="x" data-rm="${i}" aria-label="Remove">×</button></div>`).join("");
+  box.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{S.atts.splice(+b.dataset.rm,1);paintAtts();});grow();}
+async function addFiles(list){
+  for(const f0 of [...list].slice(0,10-S.atts.length)){
+    const item={name:f0.name||"photo.jpg",preview:f0.type.startsWith("image/")?URL.createObjectURL(f0):"",id:null};
+    S.atts.push(item);paintAtts();
+    try{const f=await shrink(f0);
+      const r=await fetch("/api/upload",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","X-Filename":encodeURIComponent(f.name||item.name),"Content-Type":f.type||"application/octet-stream"},body:f});
+      const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Upload failed");item.id=j.id;item.name=j.name;
+    }catch(e){S.atts.splice(S.atts.indexOf(item),1);toast(e.message);}
+    paintAtts();
+  }
+}
+S.atts=[];
+$("#attach").onclick=()=>$("#filePick").click();
+$("#filePick").onchange=e=>{addFiles(e.target.files);e.target.value="";};
+input.addEventListener("paste",e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();addFiles(fs);}});
+const comp=$("#composer");
+document.addEventListener("dragover",e=>{if(tab()==="chat"&&e.dataTransfer?.types?.includes("Files")){e.preventDefault();comp.classList.add("drop");}});
+document.addEventListener("dragleave",e=>{if(!e.relatedTarget)comp.classList.remove("drop");});
+document.addEventListener("drop",e=>{if(tab()!=="chat"||!e.dataTransfer?.files?.length)return;e.preventDefault();comp.classList.remove("drop");addFiles(e.dataTransfer.files);});
+const NEEDS_LOC=/\b(near ?(me|by|here)|nearby|around (me|here)|close to me|where am i|my location|weather|directions?|how (do i|to) get)\b|\u9644\u8fd1|\u5468\u8fb9|\u5468\u56f4|\u8fd9\u91cc|\u8fd9\u513f|\u6211\u5728\u54ea|\u6211\u7684\u4f4d\u7f6e|\u5929\u6c14|\u6700\u8fd1\u7684|\u600e\u4e48\u53bb|\u5bfc\u822a/i;
+function askLocation(){   // first time a message needs your location: ask right there, not in Settings
+  return new Promise(res=>actionSheet({title:"Share your location?",message:`To find places near you.`,
+    actions:[{label:"Allow",fn:async()=>res(await LOC.set(true))},{label:"Not Now",style:"cancel",fn:()=>{store.set("yolkee.locask",String(Date.now()));res(false);}}]}));
+}
+// One-tap asks (shortcuts, Reply, Follow Up…) send a long prompt; the chat shows only its short name, the prompt folds under it
+function autoLabel(p){p=String(p||"").trim();if(p.length<=70)return "";
+  let t=p.split(/\n|(?<=[a-z)"]{2}[.?!:])\s/)[0].replace(/\s*\(.*$/,"").replace(/[:.,;]+$/,"").trim();
+  if(t.length>44)t=t.slice(0,42).replace(/\s+\S*$/,"")+"…";return t;}
+function askChat(prompt,label){nav("#/chat");setTimeout(()=>submit(prompt,false,label),300);}   // a new chat with Yolkee about this
+async function submit(spoken,isVoice,label){
+  let prompt=(typeof spoken==="string"?spoken:input.value).trim(); if(!prompt&&!S.atts.length) return;
+  label=label||(typeof spoken==="string"&&!isVoice?autoLabel(prompt):"");
+  if(S.report?.ask&&!S.chatId){S.report.ask=false;label=prompt||"A screenshot";prompt=reportPrompt(prompt||"(see the screenshot)");}   // Report a Problem: your words, Yolkee writes it up
+  if(S.voiceAsk){S.voiceAsk=false;                     // "yes" to setting up voice: do it right here
+    if(/^(yes|yeah|yep|sure|ok(ay)?|please|go ahead|do it|\u597d|\u597d\u7684|\u53ef\u4ee5|\u884c|\u55ef)\b/i.test(prompt)){if(typeof spoken!=="string"){input.value="";grow();}
+      S.msgs=[...(S.msgs||[]),{id:-Date.now(),prompt,status:"done",result:"On it. Setting up voice on your Mac now; it takes about a minute. Then just hold the button and talk to me.",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000,local:true}];
+      renderChat();flip("voice",true).catch(()=>{});return;}}
+  if(!S.online){if(S.atts.length)return toast("Photos and files need your Mac. Send them when it's back.");
+    if(!prompt)return;OFF.queue(prompt);if(typeof spoken!=="string"){input.value="";grow();}return;}
+  if(S.sending) return;                              // a second tap while sending does nothing (no duplicates)
+  if(S.devTo&&S.devm?.on){if(!prompt)return;const to=S.devTo;S.sending=true;   // Developer: the change goes to your Mac's developer, its progress shows here
+    try{const {chat}=await withFace(f=>post("/api/dev/tasks",{text:prompt,from_chat:S.chatId||undefined,to_dev:to.dev||undefined,attachments:S.atts.map(a=>a.id),...f}));
+      if(typeof spoken!=="string")input.value="";S.atts=[];paintAtts();grow();S.devTo=null;SND.play("sent");
+      if(!S.chatId){DV.seg="running";nav("#/dev/"+chat);}   // from Home: you land in the request's own conversation
+      else if(tab()!=="chat")nav("#/chat/"+S.chatId);else await loadChat();}   // asked from another page: you land in the chat, where it's working
+    catch(e){toast(e.message);}finally{S.sending=false;devLock();}return;}
+  {const m=location.hash.match(/^#\/dev\/(\d+)/);if(m&&S.devm?.on){   // a request's own page: the field at the bottom answers it (words, pictures or both)
+    if(S.atts.some(a=>!a.id))return toast("Still uploading…");   // still working: it joins this request and goes on right after
+    S.sending=true;try{await post("/api/tasks",{prompt:prompt||"(see the picture)",chat_id:+m[1],attachments:S.atts.map(a=>a.id)});
+      if(typeof spoken!=="string")input.value="";S.atts=[];paintAtts();grow();input.blur();SND.play("sent");if(DV.live)toast("✓ Added: it does this right after",true);devDetail(+m[1]);}
+    catch(e){toast(e.message);}finally{S.sending=false;}return;}}
+  if(location.hash==="#/dev"&&S.devm?.on){S.sending=true;   // the Developer tab: the field at the bottom tells your AI what to change
+    try{if(S.atts.some(a=>!a.id))return toast("Still uploading…");
+      const {chat}=await post("/api/dev/tasks",{text:prompt||"(see the picture)",attachments:S.atts.map(a=>a.id)});
+      if(typeof spoken!=="string")input.value="";S.atts=[];paintAtts();grow();input.blur();SND.play("sent");DV.seg="running";
+      if(chat)nav("#/dev/"+chat);else loadDev();}   // you land in the request's own chat and watch it work
+    catch(e){toast(e.message);}finally{S.sending=false;}return;}
+  if((typeof spoken!=="string"||isVoice)&&prompt&&!label&&!S.atts.length){   // typed or said on a page: Yolkee knows which page
+    if(tab()==="shopping"){if(typeof spoken!=="string"){input.value="";grow();}return shopGuide(prompt);}   // Shopping: what you need → guided picks
+    const p=pageAsk(tab(),prompt);if(p){label=prompt;prompt=p;}}
+  if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}   // asked from Inbox or elsewhere: it happens in a new chat
+  if(navigator.geolocation&&!LOC.on()&&NEEDS_LOC.test(prompt)&&Date.now()-(+store.get("yolkee.locask")||0)>864e5) await askLocation();
+  if(S.atts.some(a=>!a.id)) return toast("Still uploading…");
+  S.sending=true; $("#send").disabled=true;
+  const atts=S.atts.map(a=>a.id);
+  // show it right away: your message and Yolkee starting, before the Mac has even answered
+  const temp={id:-Date.now(),prompt,label,status:"running",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000};
+  S.msgs=[...(S.msgs||[]),temp]; if(typeof spoken!=="string")input.value=""; S.atts=[];paintAtts();grow();$("#hint").hidden=true;
+  renderChat(); paint();
+  try{
+    const location=await Promise.race([LOC.now(),new Promise(r=>setTimeout(()=>r(null),1200))]).catch(()=>null);
+    SND.play("sent");
+    const made=await post("/api/tasks",{prompt,chat_id:S.chatId||undefined,new_chat:!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||undefined});
+    if(!S.chatId&&made.chat_id){setChat(made.chat_id);history.replaceState(null,"","#/chat/"+made.chat_id);}
+    if(isVoice&&made?.id)S.voiceTasks.add(made.id);
+    await loadChat();loadSideChats();
+  }catch(e){S.msgs=S.msgs.filter(x=>x!==temp);renderChat();toast("Couldn't send: "+e.message);if(typeof spoken!=="string"&&!input.value)input.value=prompt;}
+  finally{S.sending=false;$("#send").disabled=!input.value.trim();}
+}
+
+/* ---------- voice ---------- */
+let rec=null,chunks=[],timer=null,t0=0,stream=null,cancelRec=false;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function hint(t){const h=$("#hint");h.hidden=!t;h.innerHTML=t||"";
+  const fx=t&&fixFor(String(t).replace(/<[^>]+>/g,""));if(fx){const b=document.createElement("button");b.className="linkbtn";b.style.marginLeft="8px";b.textContent=fx.label;b.onclick=()=>{hint("");fx.fn();};h.appendChild(b);}}
+/* voice first: the big button talks to Yolkee and sends; the keyboard button switches to typing */
+S.mode="text"; S.voiceTasks=new Set();
+function setMode(){}   // one composer now: always a text box, the mic sits where Send appears
+const SILENT="data:audio/mp4;base64,AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAAhmcmVlAAAAAG1kYXQ=";
+S.audio=new Audio(); S.audio.preload="auto";
+function unlockAudio(){try{if(!S.audioReady){S.audio.src=SILENT;S.audio.play().catch(()=>{});S.audioReady=true;}}catch{}}
+function stopVoice(){try{S.audio.pause();}catch{}try{speechSynthesis.cancel();}catch{}document.querySelectorAll(".listen.on").forEach(b=>b.classList.remove("on"));}
+async function speakNatural(text,persona){   // the Mac makes the voice (a free voice built into the Mac)
+  const r=await fetch("/api/speak",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({text,persona})});
+  if(!r.ok) throw new Error("voice");
+  const url=URL.createObjectURL(await r.blob());
+  if(S.audioUrl)URL.revokeObjectURL(S.audioUrl); S.audioUrl=url;
+  S.audio.src=url; S.audio.onended=()=>document.querySelectorAll(".listen.on").forEach(b=>b.classList.remove("on"));
+  await S.audio.play();
+}
+
+/* ---------- sounds: made right here (no files), one set per device, or off ---------- */
+const SND={
+  sets:{soft:"Soft",bubbly:"Bubbly",chime:"Chime",off:"Off"},
+  get set(){const v=store.get("yolkee.sounds");return v&&this.sets[v]?v:"soft";}, set set(v){store.set("yolkee.sounds",v);},
+  ctx:null, last:0,
+  unlock(){try{this.ctx=this.ctx||new (window.AudioContext||window.webkitAudioContext)();if(this.ctx.state==="suspended")this.ctx.resume();this.idle(300);}catch{}},
+  // a running sound engine makes the browser show a speaker in the title bar: switch it off when nothing's playing
+  idle(ms){clearTimeout(this.sleepT);this.sleepT=setTimeout(()=>{try{this.ctx&&this.ctx.state==="running"&&this.ctx.suspend();}catch{}},ms);},
+  // each moment has its own little tune: in (something for you), done (reply ready), sent, ask (needs your OK), oops
+  tunes:{in:[[784,0],[1047,.09]],done:[[659,0],[831,.08],[988,.16]],sent:[[1175,0]],ask:[[880,0],[880,.16]],oops:[[523,0],[392,.12]]},
+  play(kind,force){const set=force||this.set; if(set==="off"||document.hidden&&!force) return;
+    if(!force&&Date.now()-this.last<400) return; this.last=Date.now();
+    try{this.unlock();const c=this.ctx;if(!c)return;const t0=c.currentTime+.01,g=c.createGain();g.gain.value=.0001;g.connect(c.destination);
+      for(const [f,at] of this.tunes[kind]||[]){
+        const o=c.createOscillator(),e=c.createGain();o.connect(e);e.connect(g);
+        if(set==="soft"){o.type="sine";o.frequency.value=f;e.gain.setValueAtTime(.0001,t0+at);e.gain.exponentialRampToValueAtTime(.22,t0+at+.015);e.gain.exponentialRampToValueAtTime(.0001,t0+at+.32);}
+        else if(set==="bubbly"){o.type="sine";o.frequency.setValueAtTime(f*.6,t0+at);o.frequency.exponentialRampToValueAtTime(f*1.15,t0+at+.07);e.gain.setValueAtTime(.0001,t0+at);e.gain.exponentialRampToValueAtTime(.28,t0+at+.01);e.gain.exponentialRampToValueAtTime(.0001,t0+at+.14);}
+        else {o.type="triangle";o.frequency.value=f*1.5;e.gain.setValueAtTime(.0001,t0+at);e.gain.exponentialRampToValueAtTime(.2,t0+at+.005);e.gain.exponentialRampToValueAtTime(.0001,t0+at+.9);
+          const h=c.createOscillator(),he=c.createGain();h.type="sine";h.frequency.value=f*3.01;h.connect(he);he.connect(g);he.gain.setValueAtTime(.0001,t0+at);he.gain.exponentialRampToValueAtTime(.06,t0+at+.005);he.gain.exponentialRampToValueAtTime(.0001,t0+at+.5);h.start(t0+at);h.stop(t0+at+.6);}
+        o.start(t0+at);o.stop(t0+at+(set==="chime"?1:.4));}
+      g.gain.setValueAtTime(1,t0);
+      this.idle(1600);
+    }catch{}}
+};
+addEventListener("touchstart",()=>SND.unlock(),{once:true,passive:true});addEventListener("click",()=>SND.unlock(),{once:true});
+function unlockSpeech(){unlockAudio();try{if(window.speechSynthesis&&!S.speechReady){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u);S.speechReady=true;}}catch{}}
+function speak(text){
+  if(!text)return;
+  const persona=S.speakAs||S.st?.agent?.persona||"calm";
+  try{S.audio.pause();}catch{} try{speechSynthesis.cancel();}catch{}
+  speakNatural(text,persona).then(()=>{S.speakAs=null;}).catch(()=>speakLocal(text));
+}
+function speakLocal(text){if(!window.SpeechSynthesisUtterance||!window.speechSynthesis)return;
+  if(!window.speechSynthesis||!text)return;
+  const clean=text.replace(/https?:\/\/\S+/g,"").replace(/[*_#`>|]/g,"").replace(/\n+/g,". ").slice(0,900);
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean);
+  u.lang=/[\u3040-\u30ff]/.test(clean)?"ja-JP":/[\uac00-\ud7af]/.test(clean)?"ko-KR":/[\u4e00-\u9fff]/.test(clean)?"zh-CN":/[\u0400-\u04ff]/.test(clean)?"ru-RU":"en-US";
+  const v=(PERSONAS[S.speakAs]||persona()).v; u.rate=v[0]; u.pitch=v[1]; S.speakAs=null;
+  const vs=speechSynthesis.getVoices().filter(x=>x.lang.replace("_","-").startsWith(u.lang.slice(0,2)));
+  const pick=vs.find(x=>/premium|enhanced|siri/i.test(x.name))||vs.find(x=>x.localService)||vs[0]; if(pick)u.voice=pick;
+  u.onend=()=>{document.querySelectorAll(".listen.on").forEach(b=>b.classList.remove("on"));};
+  speechSynthesis.speak(u);
+}
+/* voice or keyboard: the mic switches to "Tap to Talk" (remembered); the keyboard icon switches back */
+let MIC=null, micIdle=null;
+async function getMic(){   // one live microphone while you talk to Yolkee; let go after a quiet minute
+  clearTimeout(micIdle);
+  if(MIC&&MIC.getAudioTracks().some(t=>t.readyState==="live"&&t.enabled&&!t.muted))return MIC;
+  micDrop();
+  MIC=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});return MIC;}
+function micDrop(){try{MIC?.getTracks().forEach(t=>t.stop());}catch{}MIC=null;}
+function micRest(){if(!MIC)return;clearTimeout(micIdle);micIdle=setTimeout(micDrop,60*1000);}
+// a recording goes to the Mac as plain bytes: the iPhone app's link loses a Blob body, and the Mac heard silence
+async function audioBytes(blob){try{return blob.arrayBuffer?await blob.arrayBuffer():blob;}catch{return blob;}}
+const canVoice=()=>!!(S.st?.voice&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder)||!!SR;
+function setInMode(m){S.inMode=m;store.set("yolkee.inmode",m);const v=m==="voice";
+  $("#field").hidden=v;$("#hold").hidden=!v;$("#toKeys").hidden=!v;}
+$("#mic").onclick=()=>{
+  if(!canVoice())return actionSheet({title:"Voice is off",actions:[{label:"Turn On",fn:()=>flip("voice",true)},{label:"Cancel",style:"cancel"}]});
+  input.blur();setInMode("voice");
+  if(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder)getMic().then(()=>micRest()).catch(()=>toast("Allow the microphone to talk to "+name(),false,{label:"Type Instead",fn:()=>setInMode("text")}));};
+$("#toKeys").onclick=()=>{setInMode("text");setTimeout(()=>input.focus(),50);};
+async function record(opts={}){
+  try{stream=await getMic();}catch{toast(`Allow the microphone to talk to ${name()}.`);return false;}
+  const type=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported?.(t))||"";
+  rec=new MediaRecorder(stream,type?{mimeType:type}:undefined);chunks=[];cancelRec=false;
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  rec.onstop=async()=>{micRest();clearInterval(timer);stopWave();opts.done?.();
+    if(cancelRec)return;
+    const held=(Date.now()-t0)/1000;
+    if(held<0.45)return toast("Say something, then tap ↑");
+    const blob=new Blob(chunks,{type:rec.mimeType||type||"audio/webm"});
+    if(blob.size<1200){micDrop();return voiceReply("Hmm, your microphone didn't give me any sound. Could you try once more?","🎙");}
+    // a voice message goes to Yolkee like a text: the Mac hears it and answers; you see your voice note and the answer
+    if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}
+    const secs=Math.max(1,Math.round((Date.now()-t0)/1000));
+    const temp={id:-Date.now(),prompt:"🎙",voice:true,secs,status:"running",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000};
+    S.msgs=[...(S.msgs||[]),temp];renderChat();hint("");SND.play?.("sent");
+    try{const r=await fetch(`/api/tasks/voice?secs=${secs}`+(S.chatId?`&chat_id=${S.chatId}`:""),{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":blob.type},body:await audioBytes(blob)});
+      const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Couldn't send");
+      S.voiceSecs=S.voiceSecs||{};S.voiceSecs[j.id]=secs;
+      if(!S.chatId&&j.chat_id){setChat(j.chat_id);history.replaceState(null,"","#/chat/"+j.chat_id);}
+      S.voiceTasks.add(j.id);await loadChat();loadSideChats();}
+    catch(e){S.msgs=(S.msgs||[]).filter(x=>x!==temp);voiceReply("Sorry, that didn't reach me. Could you say it again?","🎙");}};
+  rec.onerror=()=>{try{rec.stop();}catch{}opts.done?.();toast("The microphone stopped. Try again.");};
+  if(/webm/.test(rec.mimeType||type))rec.start(250);else rec.start();t0=Date.now();   // iPhone (mp4): one whole file, never slices
+
+  timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000),tx=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;$("#recTime").textContent=tx;opts.tick?.(tx);if(s>=120)rec.stop();},250);
+  return true;
+}
+$("#recStop").onclick=()=>{if(rec&&rec.state!=="inactive"){try{navigator.vibrate?.(8);}catch{}rec.stop();}};
+$("#recCancel").onclick=()=>{cancelRec=true;rec&&rec.state!=="inactive"&&rec.stop();};
+if(store.get("yolkee.inmode")==="voice")setInMode("voice");
+const VOICE_SORRY=["Sorry, I didn't quite catch that. Could you say it again?","Hmm, I missed that one. Mind saying it once more?","I didn't get that, sorry. Could you repeat it?"];
+function voiceReply(text,me){   // Yolkee answers in the conversation, like a person would; you stay right here
+  if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}
+  S.msgs=[...(S.msgs||[]),{id:-Date.now(),prompt:me||"🎙",voice:(me||"🎙")==="🎙",status:"done",result:text,steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000,local:true}];
+  renderChat();hint("");try{Promise.resolve(speak(text)).catch(()=>{});}catch{}}
+function voiceMiss(why){
+  if(why&&/voice is off/i.test(why)){S.voiceAsk=true;return voiceReply("I can't listen to voice messages yet: it needs a quick one-time setup on your Mac, and then it stays free and private. Want me to set it up? Just say yes, or type to me for now.");}
+  voiceReply(why&&!/catch|hear|understand/i.test(why)?`Sorry, something went wrong on my side. Could you try that again?`:VOICE_SORRY[Math.floor(Math.random()*VOICE_SORRY.length)]);}
+/* Voice, one simple way: tap "Tap to Talk" → it listens right away (red dot, your voice moves the waveform)
+   → tap ↑ to send, or ✕ to throw it away. Nothing to hold, nothing to remember. */
+let waveRaf=null,waveCtx=null,WAVE_TRACK=null;
+function drawWave(stream){   // the bars follow your voice, so you can see it's hearing you
+  const cv=$("#recWave");if(!cv)return;const g=cv.getContext&&cv.getContext("2d");if(!g)return;
+  try{waveCtx=waveCtx||new (window.AudioContext||window.webkitAudioContext)();waveCtx.resume?.();}catch{return;}
+  let an;try{const tr=stream.getAudioTracks()[0].clone();WAVE_TRACK=tr;const src=waveCtx.createMediaStreamSource(new MediaStream([tr]));an=waveCtx.createAnalyser();an.fftSize=256;src.connect(an);}catch{return;}
+  const buf=new Uint8Array(an.fftSize),N=28,hist=new Array(N).fill(.06),col=getComputedStyle(document.documentElement).getPropertyValue("--tint")||"#ff9f0a";
+  const tick=()=>{an.getByteTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v-128));hist.push(Math.max(.06,Math.min(1,m/50)));hist.shift();
+    const W=cv.width,H=cv.height,bw=W/N;g.clearRect(0,0,W,H);g.fillStyle=col.trim();
+    hist.forEach((h,k)=>{const bh=Math.max(3,h*H);g.beginPath();(g.roundRect?g.roundRect(k*bw+bw*.25,(H-bh)/2,bw*.5,bh,2):g.rect(k*bw+bw*.25,(H-bh)/2,bw*.5,bh));g.fill();});
+    waveRaf=requestAnimationFrame(tick);};
+  tick();}
+function stopWave(){cancelAnimationFrame(waveRaf);waveRaf=null;try{WAVE_TRACK?.stop();}catch{}WAVE_TRACK=null;}
+function voiceBar(on){$("#rec").hidden=!on;$("#hold").hidden=on||S.inMode!=="voice";$("#toKeys").hidden=on||S.inMode!=="voice";$("#attach").hidden=on;
+  if(on){$("#field").hidden=true;$("#recTime").textContent="0:00";}else{setInMode(S.inMode||"text");stopWave();}}
+async function startVoice(){
+  if(rec&&rec.state==="recording")return;
+  const canRec=!!(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
+  if(!canRec){if(SR){S.voiceSend=true;dictate();}else toast("Voice isn't available here.",false,{label:"Type Instead",fn:()=>setInMode("text")});return;}
+  unlockSpeech();stopVoice();try{navigator.vibrate?.(8);}catch{}
+  voiceBar(true);                                  // the bar shows at once; the mic catches up in a blink
+  const ok=await record({done:()=>voiceBar(false)});
+  if(!ok){voiceBar(false);return;}
+  drawWave(stream);
+}
+$("#hold").onclick=()=>startVoice();
+// "Hey Siri, talk to Yolkee" (or the Action button): the iPhone app opens the chat, already listening
+window.__yolkeeTalk=(n=0)=>{window.__yolkeeTalkPending=false;
+  if(!S.authed||S.locked)return n<20&&setTimeout(()=>window.__yolkeeTalk(n+1),300);
+  if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}
+  input.blur();setInMode("voice");startVoice();};
+if(window.__yolkeeTalkPending)window.__yolkeeTalk();
+$("#hold").addEventListener("contextmenu",e=>e.preventDefault());
+let sr=null;
+function dictate(){if(sr){sr.stop();return;}sr=new SR();sr.lang=navigator.language||"en-US";sr.interimResults=true;const base=input.value?input.value+" ":"";
+  sr.onresult=e=>{let s="";for(const r of e.results)s+=r[0].transcript;input.value=base+s;grow();if(S.voiceSend)hint(esc(s));};
+  sr.onend=()=>{sr=null;$("#mic").style.color="";hint("");
+    if(S.voiceSend&&input.value.trim()){const t=input.value.trim();input.value="";grow();submit(t,true);}};
+  sr.start();$("#mic").style.color="var(--red)";hint("");}
+

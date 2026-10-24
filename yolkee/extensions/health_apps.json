@@ -1,0 +1,33 @@
+[
+ {
+  "name": "Oura",
+  "url": "https://cloud.ouraring.com/",
+  "note": "Sleep, readiness, heart rate",
+  "icon": "ouraring.com"
+ },
+ {
+  "name": "WHOOP",
+  "url": "https://app.whoop.com/",
+  "note": "Recovery, strain, sleep",
+  "icon": "whoop.com"
+ },
+ {
+  "name": "Garmin Connect",
+  "url": "https://connect.garmin.com/",
+  "note": "Activity, sleep, heart rate",
+  "icon": "garmin.com"
+ },
+ {
+  "name": "Withings",
+  "url": "https://healthmate.withings.com/",
+  "note": "Weight, blood pressure, sleep",
+  "icon": "withings.com"
+ },
+ {
+  "name": "Fitbit",
+  "url": "",
+  "export": "https://takeout.google.com/",
+  "note": "Add your Google Takeout export",
+  "icon": "fitbit.com"
+ }
+]
