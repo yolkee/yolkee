@@ -230,10 +230,6 @@ packaging/         builds Yolkee.app and the disk image
 tests/             pytest with fake AI tools: python3 -m pytest -q
 ```
 
-<a href="https://github.com/yolkee/yolkee/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=yolkee/yolkee" alt="Yolkee contributors" />
-</a>
-
 ## License
 
 Free and open source under [Apache-2.0](LICENSE): use it, change it, share it and build on it, including
