@@ -133,18 +133,31 @@ def build() -> Path:
             "NSCameraUsageDescription": "Yolkee uses the camera when you take a photo for a chat.",
             "NSHumanReadableCopyright": "Yolkee · personal project",
         }, f)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import notarize                                      # a Developer ID, when there is one: before zipping
+    signed = sys.platform == "darwin" and notarize.sign_app(app)
     (DIST / "How to install.txt").write_text(
         "Yolkee for Mac\n\n"
         "1. Drag Yolkee into your Applications folder.\n"
-        "2. Open it. The first time, macOS says it can't verify the developer: click Done, open\n"
-        "   System Settings → Privacy & Security, scroll down and click “Open Anyway” next to Yolkee.\n"
-        "   Yolkee then sets itself up (about a minute, once).\n"
+        + ("2. Open it. Yolkee sets itself up (about a minute, once).\n" if signed else
+           "2. Open it. The first time, macOS says it can't verify the developer: click Done, open\n"
+           "   System Settings → Privacy & Security, scroll down and click “Open Anyway” next to Yolkee.\n"
+           "   Yolkee then sets itself up (about a minute, once).\n") +
         "3. The Setup screen opens. Tap the buttons from top to bottom.\n\n"
         "Yolkee keeps running in the background. Open the app any time to see your chats.\n")
     print("3/3 zip")
     out = DIST / "Yolkee-mac.zip"
     out.unlink(missing_ok=True)
-    subprocess.run(["zip", "-qry", out.name, "Yolkee.app", "How to install.txt"], cwd=DIST, check=True)
+    if sys.platform == "darwin":                         # ditto keeps the signatures (a script's lives in its attributes)
+        stage = DIST / ".zip"
+        shutil.rmtree(stage, ignore_errors=True)
+        stage.mkdir()
+        subprocess.run(["/usr/bin/ditto", str(app), str(stage / "Yolkee.app")], check=True)
+        shutil.copy2(DIST / "How to install.txt", stage)
+        subprocess.run(["/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", str(stage), str(out)], check=True)
+        shutil.rmtree(stage, ignore_errors=True)
+    else:
+        subprocess.run(["zip", "-qry", out.name, "Yolkee.app", "How to install.txt"], cwd=DIST, check=True)
     # The update feed: upload latest.json next to Yolkee-mac.zip. Every copy of Yolkee checks it.
     import hashlib
     import json

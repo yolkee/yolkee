@@ -143,7 +143,10 @@ def ds_store(dest: Path) -> None:
 def stage(tmp: Path) -> Path:
     src = tmp / "src"
     src.mkdir()
-    shutil.copytree(DIST / "Yolkee.app", src / "Yolkee.app", symlinks=True)
+    if sys.platform == "darwin":                         # ditto keeps the signatures (a script's lives in its attributes)
+        subprocess.run(["/usr/bin/ditto", str(DIST / "Yolkee.app"), str(src / "Yolkee.app")], check=True)
+    else:
+        shutil.copytree(DIST / "Yolkee.app", src / "Yolkee.app", symlinks=True)
     os.symlink("/Applications", src / "Applications")
     (src / ".background").mkdir()
     background(src / ".background" / BG)
@@ -167,6 +170,9 @@ def build() -> Path:
         if sys.platform == "darwin":
             subprocess.run(["hdiutil", "create", "-volname", VOL, "-srcfolder", str(src), "-fs", "HFS+",
                             "-format", "UDZO", "-imagekey", "zlib-level=9", "-ov", str(out)], check=True)
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import notarize                              # with a Developer ID: signed, notarized, stapled
+            notarize.notarize_dmg(out)
             return out
         newfs, hfs, dmg = tool("YOLKEE_NEWFS", "newfs_hfs"), tool("YOLKEE_HFSPLUS", "hfsplus"), tool("YOLKEE_DMG", "dmg")
         size = sum(f.stat().st_size for f in src.rglob("*") if f.is_file() and not f.is_symlink())
