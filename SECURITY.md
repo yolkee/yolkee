@@ -222,7 +222,7 @@ pass the Mac's security headers on.
 
 ## Known limits
 
-- The app is ad-hoc signed, not notarized by Apple.
+- Releases are signed with a Developer ID and notarized by Apple. A build you make yourself without one is ad-hoc signed.
 - Prompt injection can't be ruled out completely (section 2). Approvals are the real protection, so read them.
 - Anyone who can use your unlocked Mac can use Yolkee on it.
 - Your AI provider sees what you send it. Pick one you trust, or use a local model.

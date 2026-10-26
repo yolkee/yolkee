@@ -171,8 +171,7 @@ phone numbers and card numbers for stand-ins before anything leaves the Mac. Mor
 
 1. **[Download Yolkee.dmg](https://github.com/yolkee/yolkee/releases/latest/download/Yolkee.dmg)**, open it and drag
    Yolkee into **Applications**.
-2. Open Yolkee. Until releases are notarized, macOS asks the first time: **System Settings → Privacy & Security →
-   Open Anyway**.
+2. Open Yolkee. It's signed and notarized by Apple, so it opens like any other app.
 3. A short setup: your name, your AI, Mac permissions, mail and calendars. To add your iPhone, scan the QR code,
    then Share → Add to Home Screen.
 

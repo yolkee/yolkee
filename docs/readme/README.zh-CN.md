@@ -150,7 +150,7 @@ Yolkee 会看你的 Mac 能跑什么，一键装好本地模型。本地模型�
 [Tailscale](https://tailscale.com)（免费），让手机私密地连到你的 Mac。
 
 1. **[下载 Yolkee.dmg](https://github.com/yolkee/yolkee/releases/latest/download/Yolkee.dmg)**，打开后把 Yolkee 拖进**应用程序**。
-2. 打开 Yolkee。在正式版完成 Apple 公证之前，第一次打开时 macOS 会拦一下：**系统设置 → 隐私与安全性 → 仍要打开**。
+2. 打开 Yolkee。它已经过 Apple 签名和公证，和其他 app 一样直接打开。
 3. 简短设置：名字、AI、Mac 权限、邮件和日历。添加 iPhone：扫二维码，然后分享 → 添加到主屏幕。
 
 **从源码运行：**
