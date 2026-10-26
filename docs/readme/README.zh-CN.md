@@ -1,13 +1,13 @@
 <h1 align="center">
-  <a href="https://yolkee.dev"><img src="../../yolkee/static/icon-192.png" alt="Yolkee" width="64" valign="middle" /></a> Yolkee
+  <a href="https://yolkee.dev"><img src="../assets/readme/logo.png" alt="Yolkee" width="72" valign="middle" /></a> Yolkee
 </h1>
 
 <p align="center">
-  <a href="https://github.com/yolkee/yolkee"><img src="https://img.shields.io/github/stars/yolkee/yolkee?style=flat&amp;label=%E2%98%85&amp;color=F5A623" alt="GitHub stars" /></a>
-  <a href="https://github.com/yolkee/yolkee/releases"><img src="https://img.shields.io/github/v/release/yolkee/yolkee?style=flat&amp;color=F5A623&amp;label=release" alt="最新版本" /></a>
-  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-F5A623?style=flat" alt="许可证：Apache-2.0" /></a>
-  <img src="https://img.shields.io/badge/macOS%20%C2%B7%20iPhone-4493F8?style=flat" alt="macOS 与 iPhone" />
-  <img src="https://img.shields.io/badge/telemetry-none-2EA44F?style=flat" alt="无遥测" />
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-ff6f8e?labelColor=1b2440&style=flat" alt="License: Apache-2.0" /></a>
+  <img src="https://img.shields.io/badge/runs%20on-macOS-ffa45e?logo=apple&logoColor=white&labelColor=1b2440&style=flat" alt="Runs on macOS" />
+  <img src="https://img.shields.io/badge/answers%20on-iPhone-72d39a?logo=apple&logoColor=white&labelColor=1b2440&style=flat" alt="Answers on iPhone" />
+  <img src="https://img.shields.io/badge/data-stays%20home-5eaefc?labelColor=1b2440&style=flat" alt="Your data stays home" />
+  <img src="https://img.shields.io/badge/telemetry-none-a283ff?labelColor=1b2440&style=flat" alt="No telemetry" />
 </p>
 
 <p align="center">
