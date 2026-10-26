@@ -36,7 +36,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  hold().click();await W(150);d.querySelector("#recStop").click();await W(300);ok(sent()===n,"too short: nothing sent (a gentle hint instead)");
  ok(gum===1,"microphone opened once for "+recs+" recordings");
  w.__tiny=true;const s0=sent();hold().click();await W(800);d.querySelector("#recStop").click();await W(500);w.__tiny=false;
- {const last=[...d.querySelectorAll("#msgs .they")].pop();ok(sent()===s0&&last&&/microphone didn.t give me any sound/.test(last.textContent),"no sound from the mic: Yolkee says so (and the mic starts fresh next time)");}
+ {const last=[...d.querySelectorAll("#msgs .they")].pop();ok(sent()===s0&&last&&/didn.t hear anything/.test(last.textContent),"no sound from the mic: Yolkee says so (and the mic starts fresh next time)");}
  ok(w.localStorage.getItem("yolkee.inmode")==="voice","voice mode remembered");
  d.querySelector("#toKeys").click();await W(100);ok(!d.querySelector("#field").hidden&&hold().hidden,"keyboard switches back");
  // "Hey Siri, talk to Yolkee": the app opens the chat, already listening

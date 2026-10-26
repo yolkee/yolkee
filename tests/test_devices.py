@@ -125,6 +125,20 @@ def test_pairing_devices_and_face_id(tmp_path):
             c = await (await home.post("/api/passkey/challenge", headers=H, json={})).json()
             assert (await home.post("/api/passkey/unlock", headers=H, json=other.get(c["challenge"]))).status == 400
             assert (await home.get("/api/chats")).status == 423
+            # the iPhone app: after a passkey unlock it keeps a key behind Face ID; next time one Face ID is enough
+            assert (await home.post("/api/passkey/facekey", headers=H, json={})).status == 423      # only when unlocked
+            c = await (await home.post("/api/passkey/challenge", headers=H, json={})).json()
+            assert (await home.post("/api/passkey/unlock", headers=H, json=face.get(c["challenge"]))).status == 200
+            key = (await (await home.post("/api/passkey/facekey", headers=H, json={})).json())["secret"]
+            assert key not in json.dumps(dict(core.db.session(tok)))                                  # only its hash is kept
+            core.db.update_session(tok, unlocked_until=0)
+            assert (await home.post("/api/passkey/faceunlock", headers=H, json={"secret": "guess"})).status == 403
+            assert (await home.post("/api/passkey/faceunlock", headers=H, json={"secret": key})).status == 200
+            assert (await home.get("/api/chats")).status == 200
+            core.db.update_session(tok, unlocked_until=0)
+            for _ in range(5):                                                                        # guessing drops it
+                await home.post("/api/passkey/faceunlock", headers=H, json={"secret": "nope"})
+            assert (await home.post("/api/passkey/faceunlock", headers=H, json={"secret": key})).status == 403
     asyncio.run(go())
 
 

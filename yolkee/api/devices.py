@@ -104,6 +104,42 @@ class DeviceRoutes:
         self.core.db.update_session(tok, passkey=json.dumps(cred), unlocked_until=time.time() + LOCK_IDLE)
         return web.json_response({"ok": True})
 
+    # one Face ID in the iPhone app: after a passkey unlock, the app keeps a key behind Face ID (iOS Keychain); next
+    # time it sends that key instead of a passkey sheet. Only its hash is kept here, tied to this sign-in.
+    async def passkey_facekey(self, request: web.Request) -> web.Response:
+        import hashlib
+        import secrets as _s
+        tok = request.cookies.get(COOKIE, "")
+        row = self.core.db.session(tok)
+        if not row or not row["passkey"]:
+            return web.json_response({"error": "Face ID isn't on for this device."}, status=400)
+        cred = json.loads(row["passkey"])
+        key = _s.token_urlsafe(32)
+        cred.update(face=hashlib.sha256(key.encode()).hexdigest(), face_misses=0)
+        self.core.db.update_session(tok, passkey=json.dumps(cred))
+        return web.json_response({"secret": key})
+
+    async def passkey_faceunlock(self, request: web.Request) -> web.Response:
+        import hashlib
+        import hmac
+        body = await request.json()
+        tok = request.cookies.get(COOKIE, "")
+        row = self.core.db.session(tok)
+        if not row or not row["passkey"]:
+            return web.json_response({"ok": True})
+        cred = json.loads(row["passkey"])
+        want = cred.get("face") or ""
+        got = hashlib.sha256(str(body.get("secret", "")).encode()).hexdigest()
+        if not want or not hmac.compare_digest(want, got):
+            cred["face_misses"] = cred.get("face_misses", 0) + 1
+            if cred["face_misses"] >= 5:                        # guessing: the key is dropped, a passkey is needed again
+                cred.pop("face", None)
+            self.core.db.update_session(tok, passkey=json.dumps(cred))
+            return web.json_response({"error": "Use your passkey this time."}, status=403)
+        cred["face_misses"] = 0
+        self.core.db.update_session(tok, passkey=json.dumps(cred), unlocked_until=time.time() + LOCK_IDLE)
+        return web.json_response({"ok": True})
+
     async def passkey_remove(self, request: web.Request) -> web.Response:
         body = await request.json() if request.can_read_body else {}
         err = await self._face_check(request, body)              # turning Face ID off needs Face ID

@@ -42,12 +42,12 @@ async function packAI(id,btn){   // ✨ Yolkee writes the packing list; then the
 }
 function tripSheet(id){
   const T=TRV||{upcoming:[],past:[]}, t=[...T.upcoming,...T.past].find(x=>x.id===id); if(!t)return;
-  const byDay={};t.items.forEach(i=>{const d=(i.when||"").slice(0,10)||"Any time";(byDay[d]=byDay[d]||[]).push(i);});
+  const byDay={};(t.items||[]).forEach(i=>{const d=(i.when||"").slice(0,10)||"Any time";(byDay[d]=byDay[d]||[]).push(i);});
   sheet({title:"",left:"Done",right:"Edit",onRight:()=>{setTimeout(()=>tripEdit(t),300);},
     body:`<div class="pg"><div class="pg-top"><div class="pg-eye">${esc(tripDates(t))}</div><h1 class="pg-title" style="margin:2px 0 0">${esc(t.title)}</h1></div>
-      ${Object.entries(byDay).map(([d,L])=>`<div class="section" style="margin:0">${secH(d==="Any time"?d:new Date(d+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"}))}<div class="list">${L.map(i=>`<div class="row">${tripIc(i.kind)}<span class="txt"><b>${esc(i.title)}</b><small>${esc([i.when.length>10?new Date(i.when).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"",i.where,i.conf?"Conf. "+i.conf:""].filter(Boolean).join(" · "))}</small></span></div>`).join("")}</div></div>`).join("")||`<p class="mh-note">Nothing booked yet.</p>`}
+      ${Object.entries(byDay).map(([d,L])=>`<div class="section" style="margin:0">${secH(d==="Any time"?d:new Date(d+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"}))}<div class="list">${L.map(i=>`<div class="row">${tripIc(i.kind)}<span class="txt"><b>${esc(i.title)}</b><small>${esc([(i.when||"").length>10?new Date(i.when).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"",i.where,i.conf?"Conf. "+i.conf:""].filter(Boolean).join(" · "))}</small></span></div>`).join("")}</div></div>`).join("")||`<p class="mh-note">Nothing booked yet.</p>`}
       ${t.notes?`<div class="section" style="margin:0">${secH("Notes")}<p class="mh-note">${esc(t.notes)}</p></div>`:""}
-      <div class="section" style="margin:0">${secH("Packing")}<div class="list"><button class="row tap" id="pkAI"><span class="g-ic" style="background:#5e5ce6">${I(AA_SPARK)}</span><span class="txt"><b style="color:var(--tint)">${t.packing.length?"Add what I'm missing":"Make my packing list"}</b></span></button>${t.packing.map((x,i)=>`<button class="row tap gstep ${x.done?"on":""}" data-pk="${i}"><span class="gchk">${x.done?I('<path d="M5 12.5l4.5 4.5L19 7"/>'):""}</span><span class="txt"><b>${esc(x.text)}</b></span></button>`).join("")}
+      <div class="section" style="margin:0">${secH("Packing")}<div class="list"><button class="row tap" id="pkAI"><span class="g-ic" style="background:#5e5ce6">${I(AA_SPARK)}</span><span class="txt"><b style="color:var(--tint)">${(t.packing||[]).length?"Add what I'm missing":"Make my packing list"}</b></span></button>${(t.packing||[]).map((x,i)=>`<button class="row tap gstep ${x.done?"on":""}" data-pk="${i}"><span class="gchk">${x.done?I('<path d="M5 12.5l4.5 4.5L19 7"/>'):""}</span><span class="txt"><b>${esc(x.text)}</b></span></button>`).join("")}
         <div class="row"><input class="inp" id="pkNew" placeholder="Add something to pack" style="border:0;background:none;padding:0;width:100%;font-size:17px"></div></div></div>
       <button class="hs-go" id="tAsk" style="margin-top:22px">Ask ${esc(name())}</button>
       <button class="rm-go" id="tDel">Delete Trip</button></div>`,
@@ -55,7 +55,7 @@ function tripSheet(id){
       el.querySelectorAll("[data-pk]").forEach(b=>b.onclick=async()=>{try{TRV={...TRV,...await post(`/api/travel/${id}/pack`,{index:+b.dataset.pk})};b.classList.toggle("on");b.querySelector(".gchk").innerHTML=b.classList.contains("on")?I('<path d="M5 12.5l4.5 4.5L19 7"/>'):"";}catch(e){toast(e.message);}});
       el.querySelector("#pkAI").onclick=e=>{close();packAI(id,null);};
       const inp=el.querySelector("#pkNew");inp.onkeydown=async e=>{if(e.key!=="Enter"||!inp.value.trim())return;try{TRV={...TRV,...await post(`/api/travel/${id}/pack`,{add:inp.value.trim()})};close();setTimeout(()=>tripSheet(id),280);}catch(err){toast(err.message);}};
-      el.querySelector("#tAsk").onclick=()=>{close();nav("#/chat");setTimeout(()=>submit(`About my trip to ${t.place||t.title} (${tripDates(t)}): the weather, what to pack, anything I should know or book. Use what's already booked: ${t.items.map(i=>i.title).join("; ")||"nothing yet"}.`),200);};
+      el.querySelector("#tAsk").onclick=()=>{close();askChat(`About my trip to ${t.place||t.title} (${tripDates(t)}): the weather, what to pack, anything I should know or book. Use what's already booked: ${t.items.map(i=>i.title).join("; ")||"nothing yet"}.`,`Trip to ${t.place||t.title}`);};
       el.querySelector("#tDel").onclick=()=>askRemove("trip",id,t.title,()=>{close();loadTravel();});}});
 }
 function tripEdit(t){
@@ -240,7 +240,7 @@ function goalEdit(g){   // a clean, calm card: name it (or tap an idea), choose 
   let times=new Set(o.times||(o.remind?[o.remind]:[])), days=new Set(o.days&&o.days.length?o.days:[0,1,2,3,4,5,6]), on=times.size>0;
   const mode=()=>days.size===7?"all":(days.size===5&&[0,1,2,3,4].every(d=>days.has(d)))?"wd":"custom";
   let dmode=mode();
-  const sum=()=>{if(!on||!times.size)return "No reminders. Check in whenever you like.";const t=[...times].sort().map(hm12);
+  const sum=()=>{if(!on||!times.size)return "No reminders";const t=[...times].sort().map(hm12);
     const dd=dmode==="all"?"every day":dmode==="wd"?"on weekdays":[0,1,2,3,4,5,6].filter(d=>days.has(d)).map(d=>["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][d]).join(", ");
     return `${esc(name())} will nudge you at ${t.length>1?t.slice(0,-1).join(", ")+" and "+t.at(-1):t[0]}, ${dd}.`;};
   const draw=el=>{const t=el.querySelector("#geT").value, [col,ic]=GOAL_ICON(t||"goal");
@@ -350,7 +350,7 @@ async function loadNotes(){
     ${d.items.length?Object.entries(groups).map(([g,list],gi)=>`<div class="section">${secH(g,gi===0?"notes":"")}<div class="list ed-list" data-edl="notes">${list.map(it=>edRow(`note|${esc(it.id)}|${esc(it.title)}`,`<button class="row tap" data-nb="${esc(it.id)}">
       <span class="nb-ic">${it.kind==="meeting"?mic:pen}</span><span class="txt"><b>${esc(it.title)}</b><small>${esc(it.preview||"")}</small></span>
       <span class="val">${it.kind==="meeting"?`${it.minutes} min`:new Date(it.ts*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</span></button>`)).join("")}</div></div>`).join("")
-    :`<div class="nb-empty"><b>No notes yet</b><span>Record a meeting and ${esc(name())} writes it up, with action items.</span></div>`}
+    :`<div class="nb-empty"><b>No notes yet</b><span>Record a meeting to get notes</span></div>`}
     <div class="section">${secH("Recordings")}<div class="list"><div class="row"><span class="txt"><b>Keep Recordings</b></span><label class="switch"><input type="checkbox" id="nbKeep" ${d.keep_audio?"checked":""}><span></span></label></div></div></div>
     <div style="height:24px"></div>`;
   $("#nbKeep").onchange=async e=>{try{await post("/api/switch",{name:"keep_audio",on:e.target.checked});memDrop("/api/notebook");loadNotes();}catch(err){toast(err.message);}};
@@ -361,7 +361,7 @@ async function loadNotes(){
 async function noteDetail(id){
   let n; try{n=await api("/api/notebook/"+encodeURIComponent(id));}catch(e){toast(e.message);return;}
   const when=fmtWhen(n.ts);
-  const askDelete=()=>actionSheet({message:n.kind==="meeting"?"Delete this meeting's notes, transcript and recording from your Mac? (Apple Notes keeps its copy.)":"Delete this note? (Apple Notes keeps its copy.)",
+  const askDelete=()=>actionSheet({message:n.kind==="meeting"?"Delete this meeting? Apple Notes keeps a copy.":"Delete this note? (Apple Notes keeps its copy.)",
       actions:[{label:"Delete",style:"destructive",fn:async()=>{try{await del("/api/notebook/"+encodeURIComponent(id));memDrop("/api/notebook");loadNotes();toast("Deleted");}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});
   if(n.kind==="note"){sheet({title:"",left:"Done",right:"Delete",body:`<div class="nb-doc"><small>${esc(when)}</small><h2>${esc(n.title)}</h2><div class="nb-text">${esc(n.text).replace(/\n/g,"<br>")}</div></div>`,onRight:()=>{askDelete();}});return;}
   const N=n.notes||{}, done=new Set(n.done||[]), t=x=>`<button class="mt-t" data-at="${x}">${mclock(x)}</button>`;
@@ -371,12 +371,12 @@ async function noteDetail(id){
     :(N.summary||[]).length?`<ul class="nb-ul">${N.summary.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:"";
   const list=(h,a)=>a&&a.length?`<h3 class="mt-h">${h}</h3><ul class="nb-ul">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";
   const segs=(n.segments||[]).map(x=>`<button class="mt-seg" data-at="${x.at}"><em>${mclock(x.at)}</em><span>${esc(x.text)}</span></button>`).join("");
-  const total=Math.max(n.minutes*60,(n.audio.at(-1)?.at||0)+(n.chunk_sec||30));
+  const total=Math.max(n.minutes*60,((n.audio||[]).at(-1)?.at||0)+(n.chunk_sec||30));
   sheet({title:"",left:"Done",right:"Delete",body:`<div class="nb-doc mt">
       <small>${esc(when)} · ${n.minutes} min${n.attendees?.length?` · ${esc(n.attendees.map(a=>a.replace(/\s*<.*$/,"")).slice(0,4).join(", "))}`:""}</small>
       <h2>${esc(writing?"Writing your notes…":n.title)}</h2>
       ${N.tldr?`<div class="mt-tldr">${esc(N.tldr)}</div>`:""}
-      ${n.audio.length?`<div class="mt-player"><button id="mtPlay" aria-label="Play">${I('<path d="M7 5l12 7-12 7z"/>')}</button><div class="mt-bar"><i id="mtFill"></i></div><span id="mtNow">0:00</span><span class="mt-tot">${mclock(total)}</span></div><audio id="mtAudio" preload="none"></audio>`:""}
+      ${(n.audio||[]).length?`<div class="mt-player"><button id="mtPlay" aria-label="Play">${I('<path d="M7 5l12 7-12 7z"/>')}</button><div class="mt-bar"><i id="mtFill"></i></div><span id="mtNow">0:00</span><span class="mt-tot">${mclock(total)}</span></div><audio id="mtAudio" preload="none"></audio>`:""}
       ${acts?`<h3 class="mt-h">To do</h3><div class="mt-todos">${acts}</div>`:""}
       ${topics?`<h3 class="mt-h">Notes</h3>${topics}`:""}
       ${list("Decisions",N.decisions)}${list("Open questions",N.open_questions)}
@@ -394,7 +394,7 @@ async function noteDetail(id){
       const load=(i,off=0)=>{k=i;au.src=`/api/notebook/${encodeURIComponent(id)}/audio/${encodeURIComponent(n.audio[i].name)}`;
         au.onloadedmetadata=()=>{try{au.currentTime=off;}catch{}};au.play().then(()=>{playing=true;icon();}).catch(()=>{});};
       const playAt=sec=>{let i=0;n.audio.forEach((a,j)=>{if(a.at<=sec)i=j;});load(i,Math.max(0,sec-n.audio[i].at));};
-      au.onended=()=>{if(k+1<n.audio.length)load(k+1);else{playing=false;icon();}};
+      au.onended=()=>{if(k+1<(n.audio||[]).length)load(k+1);else{playing=false;icon();}};
       au.ontimeupdate=()=>{const now=n.audio[k].at+au.currentTime;sh.querySelector("#mtNow").textContent=mclock(now);sh.querySelector("#mtFill").style.width=Math.min(100,now/total*100)+"%";
         sh.querySelectorAll(".mt-seg").forEach(b=>{const a=+b.dataset.at;b.classList.toggle("now",a<=now&&now<a+(n.chunk_sec||30));});};
       pb.onclick=()=>{if(playing){au.pause();playing=false;icon();}else if(au.src){au.play();playing=true;icon();}else load(0);};
@@ -465,11 +465,15 @@ function bindNeedsYou(box){
 const GO_MAX=5;
 const goToday=ts=>ts*1000>=new Date().setHours(0,0,0,0);   // only today's news: what waits on you or is working stays however old
 const goMail=()=>(S.important||[]).filter(m=>(m.src||"email")==="email"&&(m.pinned||goToday(m.ts||0)));   // today's emails that need you (and ones you pinned)
+// Going On is what Yolkee found for you (mail that needs you, a new charge, Developer news). What's waiting in
+// Chat isn't repeated here: the Chat tab's badge and the line under Yolkee's name say it, where you answer it
 function goingOn(){
-  const C=S.chats||[], D=[...devWork(),...devNews()], dev=i=>({dev:i,rank:i.status==="need_me"?0:i.status==="running"?1:2,ts:i.updated||0}), chat=c=>({c,rank:c.pending?0:c.active?1:2,ts:c.updated_at||0});
-  return [...C.filter(c=>c.pending||c.active||unreadOf(c)).map(chat),...D.map(dev)].filter(x=>x.rank<2||goToday(x.ts)).sort((a,b)=>a.rank-b.rank||b.ts-a.ts);}
+  const D=[...devWork(),...devNews()], dev=i=>({dev:i,rank:i.status==="need_me"?0:i.status==="running"?1:2,ts:i.updated||0});
+  return D.map(dev).filter(x=>x.rank<2||goToday(x.ts)).sort((a,b)=>a.rank-b.rank||b.ts-a.ts);}
 function goRow(x){
-  if(x.mail){const m=x.mail,who=who0(m.from)||"Email";   // tap: the whole email, with Reply
+  if(x.mail){const m=x.mail,who=who0(m.from)||"Email",rc=REPLIES.open(String(m.id));   // tap: the whole email, with Reply
+    if(rc){const c=(S.chats||[]).find(y=>y.id===rc)||{};   // a reply is on its way: tap goes to it
+      return `<a class="row tap go-row" href="#/chat/${rc}" data-go="${rc}"><span class="fy-i">${I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>')}</span><span class="txt"><b>${esc(who)}</b><small class="${c.pending?"go-you":"go-work"}">${c.pending?"Reply ready for your OK":c.active!==0?"Writing your reply…":"Reply in Chat"}</small></span>${CHEV}</a>`;}
     return `<div class="swipe" data-mailsw="${esc(m.id)}"><a class="row tap front go-row go-mail" href="javascript:void 0" data-gomail="${esc(m.id)}"><span class="fy-i">${I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>')}</span><span class="txt"><b>${esc(who)}</b><small class="go-you">${esc(m.why||m.subject||"Needs you")}</small></span>${CHEV}</a><button class="del">Done</button></div>`;}
   if(x.tx){const t=x.tx;   // tap: this charge and the month so far
     return `<div class="swipe" data-txsw="${esc(t.id)}"><a class="row tap front go-row go-tx" href="javascript:void 0" data-gotx="${esc(t.id)}"><span class="fy-i" style="--fc:var(--green)">${I('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>')}</span><span class="txt"><b>${esc(t.name)}</b><small>${usd(t.amount)}${t.category?" · "+esc(t.category):""}</small></span>${CHEV}</a><button class="del">Done</button></div>`;}
@@ -512,6 +516,7 @@ function knowInvite(){if(store.get("yolkee.knowLater")===ymd(new Date()))return;
     if(on!==FY_KNOW){FY_KNOW=on;bindForYou();}}).catch(()=>{});}
 function bindHello(el){
   if(el.querySelector("#helloH")) loadHome();
+  try{bindLetter();}catch{}
   loadBriefs();devCheck();loadImportant();
   loadChats().then(()=>paint()).catch(()=>{});
   const me=el.querySelector("#helloMe"); if(me){let n=0;me.onclick=()=>{const H=homeNow(),L=CHIRPS[H.slot];
@@ -521,7 +526,7 @@ function bindHello(el){
   knowInvite();
   if(el.querySelector("#forYou")){bindForYou();loadForYou();}
   if(el.querySelector("#homeNews"))loadHomeNews();
-  {const g=el.querySelector("#askGrid");if(g){bindAsk(g);askLoad();}bindAskMore();}
+
   el.querySelectorAll("[data-p]:not(.ask-t)").forEach(b=>b.onclick=()=>{const p=b.dataset.p;
     if(p==="Take a note: ")return noteChooser();
     if(p==="__meal__")return quickMeal();
@@ -752,13 +757,13 @@ async function mrecStop(){if(!MREC.on)return;
 async function meetingSheet(){
   if(!MREC.on) return recordNow();
   const segHTML=()=>MREC.segs.length?MREC.segs.map(x=>`<div class="rc-seg"><em>${mclock(x.at)}</em><span>${esc(x.text)}</span></div>`).join("")
-    :`<div class="rc-wait">${yolkee(44,"typing")}<span>Listening… the words show up here as you talk.</span></div>`;
+    :`<div class="rc-wait">${yolkee(44,"typing")}<span>Listening…</span></div>`;
   sheet({title:"",left:"Hide",body:`<div class="rc-rec">
       <div class="rc-top"><span class="rc-dot ${MREC.paused?"":"live"}"></span><b id="mrecTime">${mrecTime()}</b><span class="rc-st" id="rcSt">${MREC.paused?"Paused":"Recording"}</span></div>
       <canvas class="rc-wave" id="rcWave" height="56"></canvas>
       <div class="seg rc-tabs"><button data-pane="tr" class="${MREC.pane==="tr"?"on":""}">Transcript</button><button data-pane="my" class="${MREC.pane==="my"?"on":""}">My notes</button></div>
       <div class="rc-pane" id="rcTr" ${MREC.pane==="tr"?"":"hidden"}>${segHTML()}</div>
-      <div class="rc-pane" id="rcMy" ${MREC.pane==="my"?"":"hidden"}><textarea id="rcJots" placeholder="Jot anything: names, numbers, what matters. Your notes become the backbone of the summary.">${esc(MREC.jots)}</textarea></div>
+      <div class="rc-pane" id="rcMy" ${MREC.pane==="my"?"":"hidden"}><textarea id="rcJots" placeholder="Names, numbers, key points">${esc(MREC.jots)}</textarea></div>
       <div class="rc-bar"><button class="rc-b" id="mrPause" aria-label="${MREC.paused?"Resume":"Pause"}">${MREC.paused?I('<path d="M7 5l12 7-12 7z"/>'):I('<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>')}<small>${MREC.paused?"Resume":"Pause"}</small></button>
         <button class="rc-stop" id="mrStop" aria-label="Stop"><i></i></button>
         <button class="rc-b" id="mrMark" aria-label="Mark this moment">${I('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>')}<small>Mark${MREC.marks.length?` · ${MREC.marks.length}`:""}</small></button></div>

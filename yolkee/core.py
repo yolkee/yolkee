@@ -649,12 +649,10 @@ class Core:
     def system_task(self, prompt: str, chat: str = "Calendar", result: str = "A few calendar changes are ready for your OK.") -> int:
         """A standing job Yolkee does on its own (keeping the calendar tidy, watching for odd charges): it shows up
         as a conversation with its questions waiting for your answer."""
-        key = chat.lower() + "_chat"
-        cid = int(self.db.get_setting(key) or 0)
-        if not cid or not self.db.get_chat(cid):
-            cid = self.db.create_chat(chat)
-            self.db.set_setting(key, str(cid))
+        from . import reach
+        cid = reach.main_chat(self.db)                    # in your one conversation, labelled (Calendar, Finance…)
         tid = self.db.create_task(0, prompt, None, "yolkee", None, cid)
+        self.db.update_task(tid, label=chat)
         self.db.update_task(tid, status="awaiting_approval", result=result)
         return tid
 

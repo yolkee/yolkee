@@ -120,7 +120,12 @@ def _list_events(start: str, end: str, query: str = "") -> list[dict]:
         if query and query.lower() not in (title + " " + str(ev.location() or "")).lower():
             continue
         cal = ev.calendar()
+        notes = str(ev.notes() or "") if ev.hasNotes() else ""
+        url = str(ev.URL().absoluteString()) if ev.URL() else ""
+        from . import links
+        jn = links.join(str(ev.location() or ""), url, notes)    # the Zoom / Meet / Teams link, wherever the invite put it
         out.append({"id": str(ev.eventIdentifier() or ""), "title": title, "start": _iso(ev.startDate()), "end": _iso(ev.endDate()),
+                    "join": jn, "notes": notes[:600],
                     "all_day": bool(ev.isAllDay()), "location": str(ev.location() or ""),
                     "calendar": str(cal.title() if cal else ""), "color": _hex(cal),
                     "repeats": bool(ev.hasRecurrenceRules()), "invited": _invited(ev), "attendees": _people(ev),

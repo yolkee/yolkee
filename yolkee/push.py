@@ -109,9 +109,10 @@ class Push:
         sig = b64u(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
         return f"vapid t={header}.{claims}.{sig}, k={self.public_key}"
 
-    async def send(self, title: str, body: str, url: str = "/", tag: str = "") -> int:
+    async def send(self, title: str, body: str, url: str = "/", tag: str = "", badge: int | None = None) -> int:
         import aiohttp
-        payload = json.dumps({"title": title, "body": body[:180], "url": url, "tag": tag}).encode()
+        payload = json.dumps({"title": title, "body": body[:180], "url": url, "tag": tag,
+                              **({"badge": badge} if badge is not None else {})}).encode()
         sent, gone = 0, []
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as http:
             for s in self.devices():

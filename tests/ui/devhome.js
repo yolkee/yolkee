@@ -21,7 +21,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
 (async()=>{await W(3000);const d=dom.window.document,w=dom.window;w.eval("S.devm={on:true};devLock()");
  const btn=d.querySelector("#devBtn"),inp=d.querySelector("#input");
  ok(!w.eval("S.chatId"),"home: a fresh chat, nothing sent yet");
- ok(btn&&!btn.hidden,"Developer mode on: the </> button is there too");
+ ok(btn&&btn.hidden,"Developer mode on: no </> button by the field (it stays full width; Developer is in the drawer)");
  btn.click();ok(btn.classList.contains("on")&&/developer/i.test(inp.placeholder),"tap it: the message goes to the developer");
  inp.value="Make the buttons bigger";inp.dispatchEvent(new w.Event("input"));w.eval("submit()");await W(900);
  const p=posts.find(x=>x[0]==="/api/dev/tasks");

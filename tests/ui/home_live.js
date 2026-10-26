@@ -43,9 +43,9 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  const ab=d.querySelector(".arr");ok(ab&&/evening brief is ready/.test(ab.textContent)&&/Calm evening/.test(ab.textContent),"new brief → a banner with its first line");
  ab.click();await W(1200);ok(w.location.hash==="#/chat/9","tap → the Briefs chat");
  ok(!d.querySelector('.me[data-tid="1"]')&&/Three meetings/.test(d.querySelector("#v-chat").textContent),"the brief is a message from Yolkee, no bubble from you");
- // Ask tiles: the chat shows the short name; the long prompt folds under it
- w.location.hash="#/chat";await W(900);
- const cu=[...d.querySelectorAll("#askGrid .ask-t")].find(b=>/Catch Me Up/.test(b.textContent));cu.click();await W(900);
+ // shortcuts (above Chat's field): the chat shows the short name; the long prompt folds under it
+ w.location.hash="#/chat/main";await W(900);
+ const cu=[...d.querySelectorAll("#askRow .ask-c")].find(b=>/Catch Me Up/.test(b.textContent));cu.click();await W(900);
  ok(calls.some(c=>/\/api\/tasks .*"label":"Catch Me Up"/.test(c)),"the ask is sent with its short name");
  const me=d.querySelector(".me.me-fold");ok(me&&/Catch Me Up/.test(me.querySelector(".mf-l").textContent)&&me.querySelector(".mf-p").hidden,"chat shows 'Catch Me Up', the prompt folded");
  me.querySelector(".mf-x").click();ok(!me.querySelector(".mf-p").hidden&&/what needs me today/.test(me.textContent),"tap the arrow: the full prompt opens");

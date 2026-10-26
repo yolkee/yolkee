@@ -28,6 +28,8 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data && e.data.text() }; }
+  const n = typeof m.badge === "number" ? m.badge : null;   // the +1 on the app icon
+  if (self.navigator && self.navigator.setAppBadge) { try { n ? self.navigator.setAppBadge(n) : n === 0 ? self.navigator.clearAppBadge() : self.navigator.setAppBadge(); } catch {} }
   e.waitUntil(self.registration.showNotification(m.title || "Yolkee", {
     body: m.body || "", tag: m.tag || undefined, data: { url: m.url || "/" }, icon: "/icon-192.png", badge: "/icon-192.png",
   }));
@@ -35,6 +37,7 @@ self.addEventListener("push", e => {
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  if (new URL(url).origin !== self.location.origin) { e.waitUntil(self.clients.openWindow(url)); return; }   // a meeting link: Zoom, Meet…
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
     for (const c of list) { if ("focus" in c) { c.navigate(url).catch(() => {}); return c.focus(); } }
     return self.clients.openWindow(url);

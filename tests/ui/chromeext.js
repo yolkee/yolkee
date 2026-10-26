@@ -8,7 +8,7 @@ const chrome={storage:{session:{get:async()=>({}),set:async()=>{}}},
   windows:{create:async o=>{const t={id:++tid,url:"about:blank",windowId:9};tabs[t.id]=t;return {id:9,tabs:[t]};},get:async id=>{if(id!==9)throw new Error("no");return {id,type:"normal",state:globalThis.wstate||"normal"};},update:async(id,o)=>{(globalThis.wups=globalThis.wups||[]).push([id,o]);if(o&&o.state)globalThis.wstate=o.state;return {};},getLastFocused:async()=>({id:1,focused:true}),onFocusChanged:{addListener(){}},WINDOW_ID_NONE:-1},
   tabs:{query:async q=>q.groupId!=null?(q.groupId===42?[{id:77}]:[]):Object.values(tabs).filter(t=>t.windowId===q.windowId),create:async o=>{const t={id:++tid,url:o.url,windowId:o.windowId};tabs[t.id]=t;return t;},
     update:async(id,o)=>{Object.assign(tabs[id],o);return tabs[id];},get:async id=>tabs[id],remove:async id=>{delete tabs[id];},group:async o=>{(globalThis.gcalls=globalThis.gcalls||[]).push(o);return o.groupId||3;},move:async()=>{},onRemoved:{addListener(){}},onCreated:{addListener(f){onCreated=f;}}},
-  tabGroups:{update:async()=>{},query:async()=>globalThis.groups||[]},debugger:{attach:async t=>dbg.push(["attach",t.tabId]),sendCommand:async(t,m)=>{dbg.push([m,t.tabId]);return {result:{value:1}};},detach:async()=>{},onDetach:{addListener(){}}},
+  tabGroups:{update:async()=>{},query:async()=>globalThis.groups||[]},debugger:{attach:async t=>dbg.push(["attach",t.tabId]),sendCommand:async(t,m)=>{dbg.push([m,t.tabId]);return {result:{value:1}};},detach:async()=>{},onDetach:{addListener(){}},onEvent:{addListener(f){globalThis.onEv=f;}}},
   alarms:{create(){},onAlarm:{addListener(){}}},scripting:{executeScript:async o=>{inj.push(o.files?"files:"+o.files.join():"func:"+o.args[0]);return o.files?[{}]:[{result:{v:"complete"}}];}},runtime:{onStartup:{addListener(){}},onInstalled:{addListener(){}}},
   identity:{getProfileUserInfo:async()=>({email:"me@example.com"})}};
 class WebSocket{constructor(u){this.url=u;this.readyState=0;this.closed=false;sock=this;setTimeout(()=>{this.readyState=1;this.onopen&&this.onopen();},5);}send(s){sent.push(JSON.parse(s));}close(){this.closed=true;this.readyState=3;}}
@@ -48,5 +48,14 @@ const ask=async m=>{const n=sent.length;await sock.onmessage({data:JSON.stringif
  ok(ng.ok&&!globalThis.gcalls.some(c=>c.createProperties)&&globalThis.gcalls.some(c=>c.groupId===41&&c.tabIds.includes(ng.result.tab)),"after a restart its tabs go back into the one group it had");
  ok(globalThis.gcalls.some(c=>c.groupId===41&&c.tabIds.join()==="77"),"…and a leftover second group is folded into it");
  globalThis.groups=[];
+ // the live view: pictures as the page changes, only from its own tabs, each one acknowledged at once
+ const lv=await ask({id:14,cmd:"live",tab:a.result.tab,on:true,quality:60,maxWidth:1600,maxHeight:1200});
+ ok(lv.ok&&dbg.some(d=>d[0]==="Page.startScreencast"&&d[1]===a.result.tab),"the live view starts Chrome's screencast on its own tab");
+ const n1=sent.length;globalThis.onEv({tabId:a.result.tab},"Page.screencastFrame",{data:"QUJD",sessionId:1,metadata:{deviceWidth:1280,deviceHeight:800}});await W(5);
+ ok(sent.slice(n1).some(x=>x.ev==="frame"&&x.tab===a.result.tab&&x.data==="QUJD")&&dbg.some(d=>d[0]==="Page.screencastFrameAck"),"each picture goes to Yolkee (and is acknowledged)");
+ const n2=sent.length;globalThis.onEv({tabId:5},"Page.screencastFrame",{data:"QkFOSw==",sessionId:2,metadata:{}});await W(5);
+ ok(!sent.slice(n2).some(x=>x.ev==="frame"),"never a picture of your own tabs");
+ const lx=await ask({id:15,cmd:"live",tab:5,on:true});ok(!lx.ok,"…and it can't be started on them");
+ await ask({id:16,cmd:"live",tab:a.result.tab,on:false});ok(dbg.some(d=>d[0]==="Page.stopScreencast"),"stops when you stop watching");
  const e=await ask({id:5,cmd:"close",tab:a.result.tab});ok(e.ok&&!tabs[a.result.tab],"closes its tab when the task is done");
  console.log(errs.length?"\nFAILED: "+errs.join(" | "):"\nall good");process.exit(0);})();

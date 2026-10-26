@@ -21,7 +21,7 @@ async function loadChat(){
     }else S.chat=null;
     const prev=S.msgs; S.msgs=[...(S.chat?.messages||[]),...OFF.mine(S.chatId)];
     const justDone=S.msgs.find(m=>m.status==="done"&&prev.find(p=>p.id===m.id&&p.status==="running"));
-    if(justDone)SND.play("done"); else if(S.msgs.find(m=>m.status==="failed"&&prev.find(p=>p.id===m.id&&p.status==="running")))SND.play("oops");
+    if(justDone)SND.play("in"); else if(S.msgs.find(m=>m.status==="failed"&&prev.find(p=>p.id===m.id&&p.status==="running")))SND.play("oops");   // a reply lands like a text coming in
     renderChat(justDone?.id); paint();
   }catch(e){toast(e.message);}
 }
@@ -30,24 +30,28 @@ function renderChat(happyId){
   try{grow();}catch{}                                // Send, Stop or the mic, for what's going on now
   if(happyId&&S.voiceTasks.has(happyId)){S.voiceTasks.delete(happyId);const t=S.msgs.find(m=>m.id===happyId);if(t)speak(t.result);}
   const el=$("#msgs");
-  $("#composer").hidden = tab()==="group" || !S.st?.onboarded;
-  document.body.classList.toggle("chatdock",!$("#composer").hidden);   // chat first: the field at the bottom, everything else just above it
+  compSync(!S.st?.onboarded);   // chat first: the field at the bottom, everything else just above it
   if(!S.msgs.length&&S.chatId&&(S.chatErr||!S.chat)){   // a chat that hasn't arrived yet: never the home screen in its place
     el.innerHTML=`<div class="empty" style="padding-top:18vh">${yolkee(64,S.chatErr?"oops":"typing")}<br>${S.chatErr?`Couldn't reach your Mac.<br><button class="linkbtn" id="chatRetry">Try Again</button>`:"Opening…"}</div>`;
     const r=$("#chatRetry"); if(r) r.onclick=()=>{S.chatErr=false;renderChat();loadChat();}; return; }
+  if(!S.msgs.length&&inChat()){ el.innerHTML=chatEmptyHTML(); bindChatEmpty(el); return; }   // Chat with nothing said yet
   if(!S.msgs.length){ el.innerHTML=hello(); bindHello(el); return; }
   let last=0;
   const doc=document.documentElement, wasNear=innerHeight+scrollY>=doc.scrollHeight-160;   // were you at the end?
   const seen=S.seenTurns&&S.seenChat===S.chatId?S.seenTurns:null, now=new Set();
-  el.innerHTML=S.msgs.map(t=>{
-    const tk=t.id+":"+t.status+":"+(t.approvals||[]).map(a=>a.status).join(","); now.add(tk);
-    return `<div class="turn ${seen&&!seen.has(tk)?"fresh":""}">${turnHTML(t)}</div>`;}).join("");
+  const job=jobOf(S.chatId);document.body.classList.toggle("taskchat",!!job);   // a task's own chat looks like a task, not a conversation
+  el.innerHTML=(job?taskHead(job):"")+S.msgs.map(t=>{   // like texting: a new message slides in once; when the reply comes, only the reply does (yours stays put)
+    const tk=t.id+":"+t.status+":"+(t.approvals||[]).map(a=>a.status).join(","); now.add(tk); now.add("#"+t.id);
+    return `<div class="turn ${!seen||seen.has(tk)?"":seen.has("#"+t.id)?"fresh-r":"fresh"}">${turnHTML(t)}</div>`;}).join("");
   S.seenTurns=now; S.seenChat=S.chatId;
+  try{taskPaneSync();}catch{}
+  if(job)bindTaskHead(el,job);
   function turnHTML(t){
-    const gap=t.created_at-last>3600; last=t.created_at;
+    const gap=t.created_at-last>900; last=t.created_at;
     const stamp=gap?`<div class="stamp">${new Date(t.created_at*1000).toDateString()===new Date().toDateString()?"Today":new Date(t.created_at*1000).toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"})} <span>${new Date(t.created_at*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</span></div>`:"";
     const lp=(S.localPics||{})[t.id], atts=(t.attachments||[]).length?t.attachments:lp?[{name:"meal.jpg",url:lp.url}]:[];
     const pics=atts.map(a=>/\.(png|jpe?g|gif|webp|heic|heif)$/i.test(a.name)?`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" alt="${esc(a.name)}" loading="lazy"></a>`:`<a class="file" href="${a.url}" target="_blank" rel="noopener"><span class="ext">${esc((a.name.split(".").pop()||"").slice(0,4).toUpperCase())}</span><span class="nm">${esc(a.name)}</span></a>`).join("");
+    if(t.source==="job")return stamp+`<div class="tk-run">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}<span>${esc(t.label||"Task")} · ${esc(new Date(t.created_at*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))}</span></div>`+reply(t, t.id===happyId);   // a task's own run: not a message from you
     const hideText=(pics&&t.prompt==="Take a look at this.")||t.source==="yolkee";   // Yolkee wrote first (a brief): no bubble from you
     return stamp+(pics?`<div class="me-pics">${pics}</div>${lp?`<div class="pic-acts"><button class="pic-save ${lp.saved?"done":""}" data-psave="${t.id}">${lp.saved?I('<path d="M5 12.5l4.5 4.5L19 7"/>')+"Saved":I('<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>')+"Save"}</button></div>`:""}`:"")+(hideText?"":t.voice?`<div class="me me-voice" data-tid="${t.id}"><span class="mv-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>${(S.voiceSecs||{})[t.id]||t.secs?`0:${String((S.voiceSecs||{})[t.id]||t.secs).padStart(2,"0")}`:"Voice"}</span></div>`:t.label?`<div class="me me-fold" data-tid="${t.id}"><span class="mf-l">${esc(t.label)}<button class="mf-x" aria-label="Show the full ask" aria-expanded="false"><svg viewBox="0 0 12 12" width="11" height="11"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span><span class="mf-p" hidden>${esc(t.prompt)}</span></div>`:`<div class="me${t.source==="dev-link"?" me-dev":""}" data-tid="${t.id}">${esc(t.prompt.replace(/^\((Texted from Messages|Asked by voice through Siri)\.[^)]*\)\s*/,""))}</div>`)+`<div class="me-actions" id="ma-${t.id}" hidden><button data-retry="${t.id}">Try Again</button><button data-deltask="${t.id}" style="color:var(--red)">Delete</button></div>`+reply(t, t.id===happyId);
   }
@@ -187,6 +191,8 @@ function noDraft(text,aps){const drafts=(aps||[]).filter(a=>a.kind==="send_messa
   const keep=String(text).split(/\n{2,}/).filter(p=>{const q=n(p.replace(/^(draft|reply|here'?s (the|a|my) (draft|reply))\s*:?\s*/i,""));
     if(q.length<12)return !/^(draft|reply)\s*:?$/i.test(n(p));return !D.some(d=>d.includes(q)||q.includes(d.slice(0,Math.min(60,d.length))));});
   return keep.join("\n\n").trim()||"Here's a reply for you to check.";}
+// above Send and Place Order: your OK covers exactly what's on the card, nothing else
+const trustLine=k=>`<div class="trust">${I('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>')}<span>${k==="buy"?"Places exactly this order":"Sends exactly this"}</span></div>`;
 function reply(t, happy){
   if(t.status==="waiting")return `<div class="live off-q"><span>Sends when your Mac is back</span><button data-askphone="${t.offq}">Ask iPhone</button></div>`;
   if(t.phone)return `<div class="they"><div class="bubble" style="white-space:pre-wrap">${linkify(t.result||"")}</div></div><div class="off-by">Answered on this iPhone</div>`;
@@ -197,14 +203,14 @@ function reply(t, happy){
     const last=steps[steps.length-1];
     return `<div class="they">${av("typing")}<div class="bubble" style="padding:0"><div class="dots3"><i></i><i></i><i></i></div></div></div>
       <div class="live"><span>${t.status==="queued"?"Waiting…":last?esc(last.text):""}</span><button data-stop="${t.id}">Stop</button></div>`
-      +(S.held?.[t.id]||(t.approvals||[]).some(x=>x.status==="pending"&&x.kind==="takeover"&&S.chrome?.ready&&S.chrome?.use)||steps.some(s=>/^(Open|Click|Type|Read the page|Scroll|Choose|Go back|Search|Press|Look at the page|Ask you to (sign in|approve|add a card|take over))/i.test(s.text)||/browser|chrome|https?:\/\/|\b[\w-]+\.(com|co|org|net|io|app|ai|gov|edu|us|uk)\b/i.test(s.text))?`<button class="live-web ${S.liveBig!==false?"big":""} ${S.held?.[t.id]?"yours":""}" data-liveweb data-task="${t.id}" aria-label="Smaller or bigger"><img alt="" ${S.liveShots?.[t.id]?`src="${S.liveShots[t.id]}"`:""}><span>${S.held?.[t.id]?"Yours":"Live"}</span><em>${S.held?.[t.id]?"Tap and type on the page":"On your Mac"}</em></button>${lwCtl(t)}`:"")
+      +(webTask(t)&&tpWide()?(tpHas(t.id)?tpCard(t):""):webTask(t)?`<button class="live-web ${S.liveBig!==false?"big":""} ${S.held?.[t.id]?"yours":""}" data-liveweb data-task="${t.id}" aria-label="Smaller or bigger"><img alt="" ${S.liveShots?.[t.id]?`src="${S.liveShots[t.id]}"`:""}><span>${S.held?.[t.id]?"Yours":"Live"}</span><em>${S.held?.[t.id]?"Tap and type on the page":"On your Mac"}</em></button>${lwCtl(t)}`:"")
       +(t.approvals||[]).filter(x=>x.status==="pending").map(x=>card(x,t.mail_from)).join("");   // asks that can't wait (sign in, approve order)
   }
   let h="";
   if(t.status==="failed"||t.status==="cancelled"){
     h=`<div class="they">${av(t.status==="cancelled"?"idle":"oops")}<div class="bubble failbox"><span class="why">${t.status==="cancelled"?"Okay, I stopped.":esc(t.error_text||"I couldn't finish this.")}</span>${t.error_detail&&t.status!=="cancelled"?`<details class="detail"><summary>Details</summary>${esc(t.error_detail.slice(0,300))}</details>`:""}</div></div>
       <div class="chips"><button class="chip fill" data-retry="${t.id}">Try Again</button>
-      ${other&&["QUOTA_EXHAUSTED","AUTH_REQUIRED","CLI_NOT_FOUND","API_KEY_LOGIN","API_AUTH","API_QUOTA","API_MODEL","NETWORK"].includes(t.error_code)?`<button class="chip" data-retry="${t.id}" data-ai="${other}">${/^api:/.test(other)?`Try ${esc(aiLabel(other))} (Pay Per Use)`:"Try Another Way"}</button>`:""}
+      ${other&&["QUOTA_EXHAUSTED","AUTH_REQUIRED","CLI_NOT_FOUND","API_KEY_LOGIN","API_AUTH","API_QUOTA","API_MODEL","NETWORK"].includes(t.error_code)?`<button class="chip" data-retry="${t.id}" data-ai="${other}">${/^api:/.test(other)?`Try ${esc(aiLabel(other))} (Paid)`:"Try Another Way"}</button>`:""}
       ${t.can_continue?`<button class="chip" data-cont="${t.id}">Keep Going</button>`:""}
       ${["AUTH_REQUIRED","CLI_NOT_FOUND","NO_BACKEND","API_KEY_LOGIN","API_AUTH","API_MODEL"].includes(t.error_code)?'<a class="chip" href="javascript:void 0" onclick="addAiSheet()">Fix the AI</a>':""}</div>`;
   } else {
@@ -214,6 +220,9 @@ function reply(t, happy){
       return /\.(png|jpe?g|gif|webp)$/i.test(f.name)?`<a href="${url}" target="_blank" rel="noopener"><img class="thumb" src="${url}" alt="${esc(f.name)}" loading="lazy"></a>`
         :`<a class="file" href="${url}" target="_blank" rel="noopener"><span class="ext">${esc((f.name.split(".").pop()||"").slice(0,4).toUpperCase())}</span><span class="nm">${esc(f.name)}<br><small>${size(f.size)}</small></span></a>`;}).join("")}</div></div>`;
     h+=cardsHTML(pc.cards,S.msgs.length&&S.msgs[S.msgs.length-1].id===t.id,t.id);
+    // "Sent." over a card that already says "Sent": just the card (one thing, said once)
+    const bare=/^(sent|done|all done|ok(ay)?|it'?s sent|sent it|booked|ordered)[.!]*$/i.test(String(pc.text||"").trim());
+    if(bare&&!(t.files||[]).length&&!pc.cards.length&&t.approvals.some(a=>a.status!=="superseded"&&a.status!=="pending"))h="";
   }
   h+=t.approvals.filter(a=>a.status!=="superseded").map(a=>card(a,t.mail_from)).join("");
   const canListen=t.status==="done"&&t.result;
@@ -233,12 +242,12 @@ function card(a,from){
     const tag=done?` · ${a.status==="rejected"?"No":a.status==="failed"?"Didn't work":a.status==="unsure"?"Not Sure It Went":"Done"}`:"";
     const res=done&&a.result?`<div class="body" style="color:var(--label2)">${esc(a.result)}</div>`:"";
     const wrap=(title,body,acts)=>`<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="${a.kind}">${head}${title}${tag}</div><div class="body" style="white-space:normal">${body}</div>${res}${done?"":acts}</div>`;
-    if(a.kind==="friend_pair") return wrap(`Connect with ${nm}?`,`${nm} wants your Yolkees to plan things for you two.${p.rekey?" <b>Their Yolkee has a new key</b> (new Mac?). Only accept if you expected that.":""}<div class="ct-src">Safety code ${esc(p.code)}. It should match on their phone.</div>`,
+    if(a.kind==="friend_pair") return wrap(`Connect with ${nm}?`,`${nm} wants to connect.${p.rekey?" <b>Their Yolkee has a new key</b>. Accept only if expected.":""}<div class="ct-src">Safety code ${esc(p.code)}. It should match on their phone.</div>`,
       `<div class="acts"><button class="no" data-act="reject">Not Now</button><button class="go" data-act="approve">Connect</button></div>`);
-    if(a.kind==="friend_free") return wrap(`${nm} wants to find a time`,`For ${esc((p.req?.what||"plans").toLowerCase())}, ${esc(p.req?.start||"")} to ${esc(p.req?.end||"")}. Share when you're free? Only the times go, not what you're doing.`,
+    if(a.kind==="friend_free") return wrap(`${nm} wants to find a time`,`For ${esc((p.req?.what||"plans").toLowerCase())}, ${esc(p.req?.start||"")} to ${esc(p.req?.end||"")}. Share when you're free? Only times are shared.`,
       `<div class="acts"><button class="no" data-act="reject">Not Now</button><button data-act="always">Always</button><button class="go" data-act="approve">Share</button></div>`);
     if(a.kind==="friend_share") return wrap(p.what==="taste"?`${nm} wants to pick a place you'd both like`:`${nm}'s agent wants a few gift hints`,
-      p.what==="taste"?`Share what you like to eat${p.about?` (for ${esc(p.about.toLowerCase())})`:""}? Only your food likes, dislikes and allergies go.`:`Share a few things you like? It stays a surprise.`,
+      p.what==="taste"?`Share what you like to eat${p.about?` (for ${esc(p.about.toLowerCase())})`:""}? Only food likes and allergies.`:`Share a few likes?`,
       `<div class="acts"><button class="no" data-act="reject">Not Now</button><button data-act="always">Always</button><button class="go" data-act="approve">Share</button></div>`);
     if(a.kind==="friend_slots") return wrap(`${esc(p.what||"Plans")} with ${nm}: pick a time`,(p.slots||[]).length?`<div class="slot-list">${p.slots.map((x,i)=>`<button class="pill-btn slot" data-act="pick" data-slot="${i}" ${done?"disabled":""}>${esc(when(x.start))}</button>`).join("")}</div>`:`${nm} doesn't have a free time then. Try another week.`,
       `<div class="acts"><button class="no" data-act="reject">None of These</button></div>`);
@@ -249,9 +258,9 @@ function card(a,from){
   }
   if(a.kind==="takeover"){const p=a.payload,done=a.status!=="pending";
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="takeover">
-      <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Needs your hand${done?` · ${a.status==="rejected"?"Skipped":"Done"}`:""}</div>
+      <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Your Turn${done?` · ${a.status==="rejected"?"Skipped":"Done"}`:""}</div>
       <div class="body">${esc(p.reason||"Something on your Mac needs you.")}</div>
-      ${done?"":IS_PHONE&&a.task_id!=null?`<div class="acts" data-tkacts="${a.task_id}"><button class="no" data-act="reject">Not Now</button><a class="go btn-a" data-pgurl="${a.task_id}" data-tkopen href="${esc(S.pageUrl?.[a.task_id]||"#")}" target="_blank" rel="noopener">Open on iPhone</a><button class="go" data-act="approve" hidden>Done</button></div>`
+      ${done?"":IS_PHONE&&a.task_id!=null&&!(S.chrome?.ready&&S.chrome?.use)?`<div class="acts" data-tkacts="${a.task_id}"><button class="no" data-act="reject">Not Now</button><a class="go btn-a" data-pgurl="${a.task_id}" data-tkopen href="${esc(S.pageUrl?.[a.task_id]||"#")}" target="_blank" rel="noopener">Open on iPhone</a><button class="go" data-act="approve" hidden>Done</button></div>`
         :`<div class="acts"><button class="no" data-act="reject">Not Now</button><button class="go" data-act="takeover">Take Over</button></div>`}</div>`;}
   if(a.kind==="app_action"){const p=a.payload,done=a.status!=="pending",tag={done:"Done",rejected:"Not done",failed:"Didn't work",unsure:"Not Sure It Went"}[a.status]||"";
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="app_action">
@@ -268,7 +277,7 @@ function card(a,from){
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="send_message">
       <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>Text ${esc(p.name||p.to)}${done?` · ${tag}`:""}</div>
       <div class="body"><div class="imsg">${esc(p.text)}</div></div>${a.status==="failed"||a.status==="unsure"?`<div class="body bad">${esc(a.result||"")}</div>`:""}
-      ${done?"":`<div class="acts"><button class="no" data-act="reject">Not Now</button><button data-act="revise">Edit</button><button class="go" data-act="approve">Send</button></div>`}</div>`;}
+      ${done?"":`${trustLine("send")}<div class="acts"><button class="no" data-act="reject">Not Now</button><button data-act="revise">Edit</button><button class="go" data-act="approve">Send</button></div>`}</div>`;}
   if(a.kind==="call"){const p=a.payload,done=a.status!=="pending";
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="call">
       <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>Call ${esc(p.name)}${done?` · ${a.status==="rejected"?"Skipped":"Called"}`:""}</div>
@@ -319,9 +328,9 @@ function card(a,from){
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="${a.kind}" data-url="${esc(p.url||"")}">
       <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${buy?'<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>':'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'}</svg>${esc(p.site||"Website")}${done?" · "+tag:""}</div>
       <div class="body">${buy?`${esc(p.summary)}<div class="total">${esc(p.page_total||p.total)}</div>${p.page_total?`<div class="buy-src">Total read from ${esc(p.site||"the page")}</div>`:""}${(()=>{const q=parseFloat(String(p.quoted||"").replace(/[^\d.]/g,"")),t=parseFloat(String(p.page_total||p.total||"").replace(/[^\d.]/g,""));
-          return q&&t&&Math.abs(t-q)>Math.max(.5,q*.02)?`<div class="buy-diff">You picked it at ${esc(p.quoted)}: shipping, tax or the price changed.</div>`:"";})()}`:(p.reason?esc(p.reason):"Your account is needed to continue.")}</div>
-      ${done?"":buy&&p.applepay?`<div class="acts"><button class="no" data-act="reject">Don't Order</button><button data-act="view">See Page</button><button class="go apay" data-act="applepay">${I(APPLE_I)}Pay</button></div><div class="acts-more"><button data-act="approve">Pay with a card instead</button></div>`
-        :buy?`<div class="acts"><button class="no" data-act="reject">Don't Order</button><button data-act="view">See Page</button><button class="go" data-act="approve">Place Order</button></div>`
+          return q&&t&&Math.abs(t-q)>Math.max(.5,q*.02)?`<div class="buy-diff">You picked it at ${esc(p.quoted)}: the price changed.</div>`:"";})()}`:(p.reason?esc(p.reason):"Your account is needed to continue.")}</div>
+      ${done?"":buy&&p.applepay?`${trustLine("buy")}<div class="acts"><button class="no" data-act="reject">Don't Order</button><button data-act="view">See Page</button><button class="go apay" data-act="applepay">${I(APPLE_I)}Pay</button></div><div class="acts-more"><button data-act="approve">Pay with a card instead</button></div>`
+        :buy?`${trustLine("buy")}<div class="acts"><button class="no" data-act="reject">Don't Order</button><button data-act="view">See Page</button><button class="go" data-act="approve">Place Order</button></div>`
         :`<div class="acts"><button class="no" data-act="reject">Not Now</button><button class="go" data-act="signin">Sign In</button></div>`}</div>`;}
   if(a.kind==="private_notes"){const p=a.payload,done=a.status!=="pending",tag={approved:"Shared",used:"Shared",rejected:"Not shared",expired:"Expired"}[a.status]||"";
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="private_notes">
@@ -336,9 +345,9 @@ function card(a,from){
   const p=a.payload, done=a.status!=="pending", tag={sent:"Sent",rejected:"Not sent",failed:"Couldn't send",unsure:"Not Sure It Went",superseded:"Rewritten",approved:"Sending…",handoff:"Opened in Mail"}[a.status]||a.status;
   return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="${esc(a.kind||"send_email")}">
     <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>${done?`Email · ${tag}`:"Email"}</div>
-    <div class="kv"><div>To</div><div>${esc(p.to.join(", "))}</div>${p.cc?.length?`<div>Cc</div><div>${esc(p.cc.join(", "))}</div>`:""}${(a.from||from)?`<div>From</div><div>${esc(a.from||from)}</div>`:""}<div>Subject</div><div>${esc(p.subject)}</div>${p.replying?`<div>Replying to</div><div>${esc(p.replying.from)}</div>`:""}</div>
+    <div class="kv"><div>To</div><div>${esc(p.to.join(", "))}</div>${p.cc?.length?`<div>Cc</div><div class="cc-list">${done?esc(p.cc.join(", ")):p.cc.map(x=>`<span class="cc-chip">${esc(x)}<button data-ccdrop="${esc(x)}" aria-label="Take ${esc(x)} off">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></span>`).join("")}</div>`:""}${(a.from||from)?`<div>From</div><div>${esc(a.from||from)}</div>`:""}<div>Subject</div><div>${esc(p.subject)}${p.replying?`<small class="kv-re">In reply to ${esc(String(p.replying.from).replace(/\s*<.*$/,""))}</small>`:""}</div></div>
     <div class="body">${esc(p.body)}</div>${a.status==="unsure"?`<div class="body bad">${esc(a.result||"")}</div>`:""}${a.status==="failed"?`<div class="body bad">${esc(a.result||"")}</div><div class="acts-more"><a href="${esc("mailto:"+encodeURIComponent((p.to||[]).join(","))+"?subject="+encodeURIComponent(p.subject||"")+"&body="+encodeURIComponent(p.body||""))}" style="display:block;padding:10px;color:var(--tint);text-decoration:none;font-weight:600">Send It from Mail</a></div>`:""}
-    ${done?"":`<div class="acts"><button class="no" data-act="reject">Don't Send</button><button data-act="revise">Edit</button><button data-act="handoff" data-mailto="${esc("mailto:"+encodeURIComponent((p.to||[]).join(","))+"?"+[p.cc?.length?"cc="+encodeURIComponent(p.cc.join(",")):"","subject="+encodeURIComponent(p.subject||""),"body="+encodeURIComponent(p.body||"")].filter(Boolean).join("&"))}"${p.reply_to?` data-reply="${esc(p.reply_to)}"`:""} hidden>Open in Mail</button><button class="go" data-act="approve">Send</button></div>`}</div>`;
+    ${done?"":`${trustLine("send")}<div class="acts"><button class="no" data-act="reject">Don't Send</button><button data-act="revise">Edit</button><button data-act="handoff" data-mailto="${esc("mailto:"+encodeURIComponent((p.to||[]).join(","))+"?"+[p.cc?.length?"cc="+encodeURIComponent(p.cc.join(",")):"","subject="+encodeURIComponent(p.subject||""),"body="+encodeURIComponent(p.body||"")].filter(Boolean).join("&"))}"${p.reply_to?` data-reply="${esc(p.reply_to)}"`:""} hidden>Open in Mail</button><button class="go" data-act="approve">Send</button></div>`}</div>`;
 }
 function editInline(c,aid,hash,after){   // change the draft right in the card: send it as you wrote it, or let AI polish it first
   const bd=c.querySelector(".body"), acts=c.querySelector(".acts"); if(!bd||!acts||c.querySelector(".ed-txt"))return;
@@ -378,6 +387,10 @@ function editInline(c,aid,hash,after){   // change the draft right in the card: 
 function bindCards(root, after){
   root.querySelectorAll(".card[data-aid]").forEach(c=>{
     const aid=c.dataset.aid, hash=c.dataset.hash, kind=c.dataset.kind||"send_email", to=c.querySelector(".kv div:nth-child(2)")?.textContent;
+    c.querySelectorAll("[data-ccdrop]").forEach(b=>b.onclick=async()=>{   // reply all by default: take someone off
+      const ap=(S.msgs||[]).flatMap(m=>m.approvals||[]).find(x=>String(x.id)===String(aid));if(!ap)return;const p=ap.payload;
+      b.closest(".cc-chip")?.remove();
+      try{await post(`/api/approvals/${aid}/edit`,{hash,body:p.body,to:p.to,cc:(p.cc||[]).filter(x=>x!==b.dataset.ccdrop)});loadState();after?.();}catch(e){toast(e.message);}});
     c.querySelectorAll("[data-callgo]").forEach(a=>a.addEventListener("click",()=>{        // the phone dials (it asks first)
       post(`/api/approvals/${aid}/approve`,{hash}).then(()=>{loadState();after?.();}).catch(()=>{});}));
     c.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
@@ -395,6 +408,7 @@ function bindCards(root, after){
       if(kind==="call"&&act==="reject") return go();
       if(kind==="takeover"&&act==="takeover"&&S.chrome?.ready&&S.chrome?.use){   // the page right here in this chat: it's yours until Done
         const ap=(S.msgs||[]).flatMap(m=>m.approvals||[]).find(x=>String(x.id)===String(aid)), tk=ap?.task_id;
+        if(tk!=null&&IS_PHONE)return takeFull(tk);   // iPhone: the page full screen, yours until Done
         if(tk!=null&&document.querySelector(`[data-liveweb][data-task="${tk}"]`)){lwHold(tk,true).then(()=>document.querySelector(`[data-liveweb][data-task="${tk}"]`)?.scrollIntoView({behavior:"smooth",block:"center"}));return;}
         if(tk!=null)return lwHold(tk,true).then(()=>{loadState();setTimeout(()=>document.querySelector(`[data-liveweb][data-task="${tk}"]`)?.scrollIntoView({behavior:"smooth",block:"center"}),400);});
         return chromeView({task:-1,title:"Your Turn",onDone:()=>post(`/api/approvals/${aid}/approve`,{hash}).then(()=>loadState()).catch(()=>{})});}
@@ -413,16 +427,15 @@ function bindCards(root, after){
       if(kind==="card"&&act==="card") return cardSheet({id:+aid,hash,site:c.querySelector(".head").textContent.split(" · ")[0]});
       if(kind==="card") return go();
       if(kind==="purchase"&&act==="approve") return go();
-      if(kind==="purchase"&&act==="applepay"){S.liveBig=true;return go().then(()=>{if(IS_PHONE)actionSheet({title:"Pay with Apple Pay",message:"A code appears on your Mac's screen: scan it with this iPhone's camera to pay. Not at your Mac? Open the store on this iPhone and pay there.",actions:[...(c.dataset.url?[{label:"Open the Store Here",fn:()=>window.open(c.dataset.url,"_blank","noopener")}]:[]),{label:"OK",style:"cancel"}]});});}
+      if(kind==="purchase"&&act==="applepay"){S.liveBig=true;return go().then(()=>{if(IS_PHONE)actionSheet({title:"Pay with Apple Pay",message:"Scan the code on your Mac to pay.",actions:[...(c.dataset.url?[{label:"Open the Store Here",fn:()=>window.open(c.dataset.url,"_blank","noopener")}]:[]),{label:"OK",style:"cancel"}]});});}
       if(kind==="purchase") return go();
       if(act==="handoff"&&b.dataset.mailto){if(!S.here)location.href=b.dataset.mailto;return go();}   // phone: Mail opens with your reply written in; Mac: Yolkee opens the reply in Apple Mail
-      if(act==="approve") return actionSheet({title:"Send this email?",message:`To ${to}`,actions:[{label:"Send Email",fn:()=>go()},
-        ...(c.querySelector('[data-act="handoff"]')?[{label:"Open in Mail",fn:()=>c.querySelector('[data-act="handoff"]').click()}]:[]),{label:"Cancel",style:"cancel"}]});
+      if(act==="approve") return go();   // Send on the card is the yes: no second question
       if(act==="reject"){   // Don't Send: no second question; the draft and its ask simply go away
         const m=c.closest(".msg,.turn,.task,.ap-wrap")||c;m.style.transition="opacity .2s, transform .2s";m.style.opacity="0";m.style.transform="scale(.98)";
         return post(`/api/approvals/${aid}/reject`,{hash}).then(j=>{memDrop("/api/chats");if(j.chat_gone){S.chats=(S.chats||[]).filter(x=>x.id!==S.chatId);CHATS.drop?.(S.chatId);setChat(null);nav("#/chat");loadSideChats();return;}
           setTimeout(()=>{m.remove();after?.();},200);}).catch(e=>{m.style.opacity="";m.style.transform="";toast(e.message);});}
-      sheet({title:"Edit Email",right:"Rewrite",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px"><textarea class="inp" id="revTxt" style="min-height:120px;font-family:var(--font);font-size:17px" placeholder="What should change? For example: more formal, and mention Thursday works too."></textarea></div></div>`,
+      sheet({title:"Edit Email",right:"Rewrite",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px"><textarea class="inp" id="revTxt" style="min-height:120px;font-family:var(--font);font-size:17px" placeholder="What should change?"></textarea></div></div>`,
         onOpen:sh=>setTimeout(()=>sh.querySelector("#revTxt").focus(),100),
         onRight:async sh=>{const text=sh.querySelector("#revTxt").value.trim();if(!text){toast(`Tell ${name()} what to change.`);return false;}await go({text});}});
     });
@@ -433,6 +446,7 @@ function bindChat(el){
   el.querySelectorAll(".me").forEach(b=>b.onclick=()=>{const m=$("#ma-"+b.dataset.tid);m.hidden=!m.hidden;});
   el.querySelectorAll("[data-psave]").forEach(b=>b.onclick=()=>savePic(+b.dataset.psave));
   el.querySelectorAll(".mf-x").forEach(x=>x.onclick=e=>{e.stopPropagation();const me=x.closest(".me"),p=me.querySelector(".mf-p"),open=p.hidden;p.hidden=!open;me.classList.toggle("open",open);x.setAttribute("aria-expanded",open);});
+  el.querySelectorAll("[data-tpopen]").forEach(b=>b.onclick=()=>{if(S.tpShut)delete S.tpShut[b.dataset.tpopen];S.tp=null;taskPaneSync();});
   el.querySelectorAll("[data-stop]").forEach(b=>b.onclick=async()=>{try{toast((await post(`/api/tasks/${b.dataset.stop}/stop`)).message);}catch(e){toast(e.message);}});
   el.querySelectorAll("[data-retry]").forEach(b=>b.onclick=async()=>{try{await post(`/api/tasks/${b.dataset.retry}/retry`,b.dataset.ai?{ai:b.dataset.ai}:{});refresh();}catch(e){toast(e.message);}});
   el.querySelectorAll("[data-cont]").forEach(b=>b.onclick=async()=>{try{await post(`/api/tasks/${b.dataset.cont}/continue`);refresh();}catch(e){toast(e.message);}});
@@ -470,16 +484,28 @@ function bindChat(el){
 // 🔑 passwords), Done hands it back and the agent goes on. The same everywhere Yolkee uses your Chrome.
 function lwCtl(t){if(!(S.chrome?.ready&&S.chrome?.use)||!["running","queued"].includes(t.status))return "";
   if((t.approvals||[]).some(x=>x.status==="pending"&&x.kind==="takeover"))return "";   // the card above already asks: one Take Over, not two
-  if(IS_PHONE)return S.held?.[t.id]?`<div class="lw-ctl" data-lwctl="${t.id}"><span>Your turn on iPhone</span><a class="pill-btn" data-pgurl="${t.id}" href="${esc(S.pageUrl?.[t.id]||"#")}" target="_blank" rel="noopener">Open</a><button class="pill-btn fill" data-lwdone="${t.id}">Done</button></div>`
-    :`<div class="lw-ctl" data-lwctl="${t.id}"><span>${esc(name())} is working</span><a class="pill-btn fill" data-pgurl="${t.id}" data-lwopen="${t.id}" href="${esc(S.pageUrl?.[t.id]||"#")}" target="_blank" rel="noopener">Take Over</a></div>`;
+  if(IS_PHONE)return S.held?.[t.id]?`<div class="lw-ctl" data-lwctl="${t.id}"><span>Your turn</span><button class="pill-btn" data-lwfull="${t.id}">Open</button><button class="pill-btn fill" data-lwdone="${t.id}">Done</button></div>`
+    :`<div class="lw-ctl" data-lwctl="${t.id}"><span>${esc(name())} is working</span><button class="pill-btn fill" data-lwfull="${t.id}">Take Over</button></div>`;   // the page full screen, laid out for the phone
   if(!S.held?.[t.id])return `<div class="lw-ctl" data-lwctl="${t.id}"><span>${I('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}${esc(name())} is working</span><button class="pill-btn fill" data-lwtake="${t.id}">Take Over</button></div>`;
   return `<div class="lw-ctl yours" data-lwctl="${t.id}"><form class="cv-type lw-type" data-lwform="${t.id}"><button type="button" class="cv-k" data-lwpw aria-label="Password">🔑</button>
     <input name="username" placeholder="Tap a field on the page, then type" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
     <button type="button" class="cv-k" data-lwk="Backspace" aria-label="Delete">⌫</button><button type="button" class="cv-k" data-lwk="Tab" aria-label="Next field">⇥</button><button class="cv-go" type="submit">Go</button></form>
     <button class="pill-btn fill lw-done" data-lwdone="${t.id}">Done</button></div>`;}
+// iPhone: Take Over opens the page full screen, laid out for the phone, live; tap, type (🔑 for passwords), scroll.
+// Done hands it back and the agent goes on.
+async function takeFull(tk){
+  if(!S.held?.[tk])await lwHold(tk,true);
+  if(!S.held?.[tk])return;
+  document.querySelector(".tkfull")?.remove();
+  const ov=document.createElement("div");ov.className="tkfull";let open=true;
+  ov.innerHTML=`<div class="tkf-h"><span><b>Your turn</b><small>${esc(name())} waits until you tap Done</small></span><button class="pill-btn fill" id="tkfDone">Done</button></div><div class="tkf-b"></div>`;
+  document.body.appendChild(ov);requestAnimationFrame(()=>ov.classList.add("on"));
+  chromePane(ov.querySelector(".tkf-b"),()=>open&&ov.isConnected,tk);
+  ov.querySelector("#tkfDone").onclick=async()=>{open=false;ov.classList.remove("on");setTimeout(()=>ov.remove(),250);
+    await post("/api/chrome/act",{task:tk,op:"view",phone:false}).catch(()=>{});await lwHold(tk,false);};}
 async function lwHold(task,on){S.held=S.held||{};
   try{await post("/api/chrome/hold",{task,on});}catch(e){toast(e.message);return;}
-  if(on)S.held[task]=1;else delete S.held[task];
+  if(on){S.held[task]=1;(S.tpWasHeld=S.tpWasHeld||{})[task]=1;}else delete S.held[task];
   renderChat();if(!on)toast(`${name()} is back on it`,true);}
 // Developer, from any chat: the request's timeline lives in the chat it was asked from; the chat waits while it works
 S.devLive={};
@@ -488,7 +514,7 @@ function devLock(){const busy=Object.entries(S.devLive).some(([id,L])=>document.
   if(input.dataset.ph==null)input.dataset.ph=input.placeholder;
   input.disabled=busy;input.placeholder=busy?"The developer is working…":S.devTo?(S.devTo.dev?"Answer the developer":"Tell the developer what to change"):input.dataset.ph;
   $("#compRow")?.classList.toggle("dev-on",!!S.devTo&&!busy);$("#compRow")?.classList.toggle("dev-busy",busy);
-  const b=$("#devBtn");if(b){b.hidden=!S.devm?.on||busy||tab()==="dev";b.classList.toggle("on",!!S.devTo);}
+  const b=$("#devBtn");if(b){b.hidden=true;b.classList.toggle("on",!!S.devTo);}   // the field stays full width (Developer is in the drawer)
   if(busy){$("#send").hidden=true;}}
 function devAim(to){S.devTo=to;S.devToChat=S.chatId;devLock();input.focus();}
 function paintDev(b){const L=S.devLive[b.dataset.devlive],id=b.dataset.devlive,head=`<a class="dv-h" href="#/dev/${id}">${I('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>')}<b>Developer</b>`;
@@ -525,6 +551,7 @@ function bindLwCtl(el){
     if(a.dataset.lwopen)lwHold(+tk,true);
     if(a.hasAttribute("data-tkopen")){const box=a.closest("[data-tkacts]");a.hidden=true;box?.querySelector('[data-act="approve"]')?.removeAttribute("hidden");}}));
   el.querySelectorAll("[data-lwtake]").forEach(b=>b.onclick=()=>lwHold(+b.dataset.lwtake,true));
+  el.querySelectorAll("[data-lwfull]").forEach(b=>b.onclick=()=>takeFull(+b.dataset.lwfull));
   el.querySelectorAll("[data-lwdone]").forEach(b=>b.onclick=()=>lwHold(+b.dataset.lwdone,false));
   el.querySelectorAll("[data-lwform]").forEach(f=>{const task=+f.dataset.lwform,inp=f.querySelector("input"),act=b=>post("/api/chrome/act",{task,...b}).catch(e=>toast(e.message));
     f.onsubmit=e=>{e.preventDefault();const v=inp.value;inp.value="";act({op:"type",text:v,key:"Enter"});};
@@ -532,12 +559,64 @@ function bindLwCtl(el){
     f.querySelector("[data-lwpw]").onclick=e=>{const pw=inp.type!=="password";inp.type=pw?"password":"text";inp.name=pw?"password":"username";inp.autocomplete=pw?"current-password":"username";
       inp.placeholder=pw?"Password":"Tap a field on the page, then type";e.currentTarget.classList.toggle("on",pw);inp.focus();};});
 }
+// a task working on a web page (its steps say so, or it's yours right now)
+function webTask(t){const steps=t.steps||[];return !!(S.held?.[t.id]||(t.approvals||[]).some(x=>x.status==="pending"&&x.kind==="takeover"&&S.chrome?.ready&&S.chrome?.use)
+  ||steps.some(s=>/^(Open|Click|Type|Read the page|Scroll|Choose|Go back|Search|Press|Look at the page|Ask you to (sign in|approve|add a card|take over))/i.test(s.text)||/browser|chrome|https?:\/\/|\b[\w-]+\.(com|co|org|net|io|app|ai|gov|edu|us|uk|cn)\b/i.test(s.text)));}
+/* ---------- the Mac: a task on the web opens its page beside the chat, live (Stop, Take Control, close). On the
+   iPhone it stays in the conversation as the live picture. ---------- */
+const tpWide=()=>!IS_PHONE&&innerWidth>=1180;
+const tpHost=u=>{try{return new URL(u).hostname.replace(/^www\./,"");}catch{return "";}};
+function tpTitle(t){return t.label||String(t.prompt||"").split(/\n/)[0].slice(0,80);}
+function tpCard(t){const shot=S.liveShots?.[t.id];   // in the chat: a small card for the page that's open beside it
+  return `<div class="tp-card"><div class="tp-ch">${I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>')}<span><b>Browser</b><small>${esc(tpTitle(t))}</small></span></div>
+    <button class="tp-thumb" data-tpopen="${t.id}" data-tpshot="${t.id}"><img alt="" ${shot?`src="${shot}"`:""}></button><button class="tp-openb" data-tpopen="${t.id}">Open Browser</button></div>`;}
+async function tpThumbs(){   // the card's little picture keeps up, a few seconds apart
+  if(S.tpThumbLoop)return;S.tpThumbLoop=true;S.liveShots=S.liveShots||{};
+  try{while(document.querySelector("[data-tpshot]")){
+    for(const b of document.querySelectorAll("[data-tpshot]")){const tk=b.dataset.tpshot;
+      try{const r=await fetch(`/api/browser/taskshot?task=${tk}&t=${Date.now()}`,{credentials:"same-origin",headers:{"X-Yolkee":"1"}});
+        if(r.ok){const bl=await r.blob();if(bl.size){const u=URL.createObjectURL(bl),old=S.liveShots[tk];S.liveShots[tk]=u;
+          document.querySelectorAll(`[data-tpshot="${tk}"] img`).forEach(i=>i.src=u);if(old)setTimeout(()=>URL.revokeObjectURL(old),3000);}}}catch{}}
+    await new Promise(r=>setTimeout(r,document.hidden?5000:3000));}}
+  finally{S.tpThumbLoop=false;}}
+// only a task that really has a page open in Chrome gets the panel (a step that merely names a site doesn't)
+function tpHas(id){S.tpHas=S.tpHas||{};const v=S.tpHas[id];
+  if(v===true)return true;
+  if(!v||(v.no&&Date.now()-v.at>5000)){S.tpHas[id]={at:Date.now(),no:false};
+    api(`/api/chrome/url?task=${id}`).then(j=>{if(j.url){S.tpHas[id]=true;if(tab()==="chat")renderChat();}else S.tpHas[id]={at:Date.now(),no:true};})
+      .catch(()=>{S.tpHas[id]={at:Date.now(),no:true};});}
+  return false;}
+function taskPaneSync(){
+  if(document.querySelector("[data-tpshot]"))tpThumbs();
+  const pane=$("#taskPane");if(!pane)return;
+  const here=tpWide()&&inChat()&&tab()==="chat", shut=S.tpShut||{};
+  let t=here?[...(S.msgs||[])].reverse().find(m=>["running","queued"].includes(m.status)&&webTask(m)&&!shut[m.id]&&tpHas(m.id)):null;
+  if(!t&&here&&S.tp&&!shut[S.tp])t=(S.msgs||[]).find(m=>m.id===S.tp)||null;   // it finished: the last page stays until you close it
+  if(!t){if(!pane.hidden){pane.hidden=true;pane.innerHTML="";document.body.classList.remove("tp-on");S.tp=null;}return;}
+  if(S.tp!==t.id){S.tp=t.id;pane.hidden=false;document.body.classList.add("tp-on");
+    pane.innerHTML=`<div class="tp-head"><div class="tp-t"><b></b><small></small></div><button class="tp-stop" data-tpstop>${I('<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/>')}Stop</button>
+      <button class="tp-take" data-tptake></button><button class="tp-x" data-tpx aria-label="Close">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div><div class="tp-body"></div>`;
+    const my=t.id;chromePane(pane.querySelector(".tp-body"),()=>S.tp===my&&!pane.hidden,t.id);
+    pane.querySelector("[data-tpstop]").onclick=async()=>{try{toast((await post(`/api/tasks/${S.tp}/stop`)).message);}catch(e){toast(e.message);}};
+    pane.querySelector("[data-tptake]").onclick=()=>lwHold(S.tp,!S.held?.[S.tp]);
+    pane.querySelector("[data-tpx]").onclick=()=>{const id=S.tp;(S.tpShut=S.tpShut||{})[id]=1;if(S.held?.[id])lwHold(id,false);else if(S.tpWasHeld?.[id])post("/api/chrome/hold",{task:id,on:false}).catch(()=>{});   // closing it hands the page back
+      taskPaneSync();renderChat();};
+    (async()=>{while(S.tp===my&&!pane.hidden&&!pane.classList.contains("fin")){try{const j=await api(`/api/chrome/url?task=${my}`);const h=tpHost(j.url);const sm=pane.querySelector(".tp-t small");if(sm&&!pane.classList.contains("fin"))sm.textContent=(S.held?.[my]?"Yours":"Working")+(h?" · "+h:"");}catch{}
+      await new Promise(r=>setTimeout(r,2500));}})();}
+  pane.querySelector(".tp-t b").textContent=tpTitle(t);
+  const fin=!["running","queued"].includes(t.status);pane.classList.toggle("fin",fin);
+  if(fin&&S.held?.[t.id])delete S.held[t.id];   // finished: nothing to hand back
+  if(fin){const sm=pane.querySelector(".tp-t small");if(sm)sm.textContent=t.status==="done"?"Finished":t.status==="failed"?"Stopped: it didn't finish":"Stopped";}
+  const mine=!fin&&!!S.held?.[t.id],tk=pane.querySelector("[data-tptake]");tk.textContent=mine?"Done":"Take Control";tk.classList.toggle("on",mine);
+  pane.classList.toggle("yours",mine);
+  const sm=pane.querySelector(".tp-t small");if(sm&&!sm.textContent)sm.textContent="Working";}
+addEventListener("resize",()=>{clearTimeout(S.tpR);S.tpR=setTimeout(()=>{if(tab()==="chat")renderChat();},200);});
 async function liveWeb(box){   // what the task is doing on its web page, right in the chat (its tab is in Mac → Browser)
   box.onclick=e=>{e.stopPropagation();const tk=+box.dataset.task;
     if(S.held?.[tk]){const img=box.querySelector("img"),r=img.getBoundingClientRect();if(!r.width)return;   // yours: the tap goes to the page
       post("/api/chrome/act",{task:tk,op:"tap",x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}).catch(er=>toast(er.message));
       setTimeout(()=>box.parentNode?.querySelector(`[data-lwform="${tk}"] input`)?.focus(),120);return;}
-    if(S.chrome?.ready&&S.chrome?.use&&document.querySelector(`[data-lwtake="${tk}"]`)){lwHold(tk,true).then(()=>toast("It's yours. Tap Done when you're finished.",true)).catch(er=>toast(er.message));return;}   // tap the page: it's yours right away
+    if(S.chrome?.ready&&S.chrome?.use&&document.querySelector(`[data-lwtake="${tk}"]`)){lwHold(tk,true).then(()=>toast("Your turn. Tap Done when finished.",true)).catch(er=>toast(er.message));return;}   // tap the page: it's yours right away
     S.liveBig=S.liveBig===false;document.querySelectorAll("[data-liveweb]").forEach(x=>x.classList.toggle("big",S.liveBig));};
   if(!box.dataset.wheel){box.dataset.wheel=1;box.addEventListener("wheel",e=>{const tk=+box.dataset.task;if(!S.held?.[tk])return;e.preventDefault();post("/api/chrome/act",{task:tk,op:"scroll",dy:e.deltaY}).catch(()=>{});},{passive:false});
     let y0=null;box.addEventListener("touchstart",e=>{y0=e.touches[0].clientY;},{passive:true});
@@ -550,7 +629,7 @@ async function liveWeb(box){   // what the task is doing on its web page, right 
       if(r.ok){const b=await r.blob();if(b.size){const u=URL.createObjectURL(b);const old=S.liveShots[tk];S.liveShots[tk]=u;S.liveMiss[tk]=0;
         boxes.forEach(x=>{x.removeAttribute("data-msg");const i=x.querySelector("img");if(i)i.src=u;});if(old)setTimeout(()=>URL.revokeObjectURL(old),3000);continue;}}
       S.liveMiss[tk]=(S.liveMiss[tk]||0)+1;   // no picture yet: say why instead of an empty box
-      if(S.liveMiss[tk]>=3)boxes.forEach(x=>x.dataset.msg=S.chrome?.ready===false?"Chrome is closed on your Mac":"The page is on your Mac. Still loading…");}catch{}}
+      if(S.liveMiss[tk]>=3)boxes.forEach(x=>x.dataset.msg=S.chrome?.ready===false?"Chrome is closed on your Mac":"Loading…");}catch{}}
     await new Promise(r=>setTimeout(r,document.hidden?4000:1200));}}
   finally{S.liveLoop=false;}
 }
@@ -560,17 +639,23 @@ function mailLink(id){return MAILLINK[id]||(MAILLINK[id]=api(`/api/mail/${id}/li
 function openInMail(id){mailSheet(id);}
 const mailReplyAsk=(id,from,subj)=>`Draft a reply to the email${from?` from ${from}`:""}${subj?` about "${subj}"`:""} (mail id ${id}). Read it first, keep it short, and reply in the same thread (reply_to ${id}). Show me the draft to approve. In your answer just tell me in a line what they wrote; don't repeat the draft.`;
 // Reply to an email: first a quick "what do you want to say?", so the draft says what you mean. Or "Just Write It".
-function mailReply(id,from,subj){const who=String(from||"").replace(/\s*<.*$/,"").replace(/\s*\(in [^)]*\)$/,"").replace(/"/g,"").trim(),ask=mailReplyAsk(id,from,subj);
+// a reply already on its way for this email: straight to its chat, where it's being written (never a second one)
+const REPLIES={get(){try{return JSON.parse(localStorage.getItem("yolkee.replies")||"{}");}catch{return {};}},
+  put(mid,cid){const r=this.get();r[mid]={cid,at:Date.now()};try{localStorage.setItem("yolkee.replies",JSON.stringify(Object.fromEntries(Object.entries(r).slice(-80))));}catch{}},
+  open(mid){const r=this.get()[mid];if(!r||Date.now()-r.at>2*864e5)return 0;const c=(S.chats||[]).find(x=>x.id===r.cid);return c||!S.chats?.length?r.cid:0;}};
+async function replyChat(mid,prompt,label){const cid=await askChat(prompt,label);if(cid&&mid)REPLIES.put(String(mid),cid);}
+function mailReply(id,from,subj){const open=REPLIES.open(String(id));if(open){setChat(open);nav("#/chat/"+open);return;}   // already replying: go there
+  const who=String(from||"").replace(/\s*<.*$/,"").replace(/\s*\(in [^)]*\)$/,"").replace(/"/g,"").trim(),ask=mailReplyAsk(id,from,subj);
   sheet({title:"",left:"Cancel",body:`<div class="to-hd">${yolkee(44,"happy")}<div><b>What do you want to say?</b>${who?`<small>to ${esc(who)}</small>`:""}</div></div>
     <div class="to-cmp"><textarea id="rpGist" rows="1" placeholder="Roughly, e.g. yes, Friday works" enterkeyhint="go"></textarea>
       <button class="to-send" id="rpGo" aria-label="Write It" disabled>${I('<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>')}</button></div>
     <div class="to-chips"><button data-rpjust>${I('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>')}Just Write It</button></div>`,
     onOpen:(el,close)=>{const ta=el.querySelector("#rpGist"),sb=el.querySelector("#rpGo"),label=`Reply to ${who||"email"}`;
       const go=()=>{const v=ta.value.trim();if(!v)return;close();
-        submit(`${ask}\nWhat I want to say: ${v}\nWrite the reply around that, in my words. Don't add promises, plans or details I didn't give.`,false,label);};
+        replyChat(id,`${ask}\nWhat I want to say: ${v}\nWrite the reply around that, in my words. Don't add promises, plans or details I didn't give.`,label);};
       sb.onclick=go;ta.oninput=()=>{sb.disabled=!ta.value.trim();ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,140)+"px";};
       ta.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();go();}};
-      el.querySelector("[data-rpjust]").onclick=()=>{close();submit(ask,false,label);};setTimeout(()=>ta.focus(),200);}});}
+      el.querySelector("[data-rpjust]").onclick=()=>{close();replyChat(id,ask,label);};setTimeout(()=>ta.focus(),200);}});}
 const msgIdOf=id=>(String(id||"").match(/^(?:fu-)?t(\d+)$/)||[])[1]||"";
 // Reading an email or a text: clean type, quoted history folded away; Reply asks Yolkee; the app icon opens Mail or Messages on the iPhone
 const who0=f=>String(f||"").replace(/\s*<.*$/,"").replace(/"/g,"").trim();
@@ -582,6 +667,9 @@ function mailBody(t){t=String(t||"").replace(/\r/g,"").replace(/[ \t]+\n/g,"\n")
   const para=x=>x.split(/\n{2,}/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${linkify(p).replace(/\n/g,"<br>")}</p>`).join("");
   return para(main)+(quoted?`<details class="rd-quote"><summary>Earlier messages</summary><div>${para(quoted.replace(/^> ?/gm,""))}</div></details>`:"");}
 const appBtn=(k,href,label)=>`<a class="rd-app" ${href?`href="${esc(href)}"`:""} aria-label="${label}">${srcIcon(k,40)}</a>`;
+const ACT_I={join:'<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7.5v9l-5.5-3"/>',track:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+  call:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',map:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  code:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'};
 async function mailSheet(id,fu){   // fu: {label,ask,short}: a follow-up on an email you sent, in the same thread
   let m; try{m=await api("/api/mail/"+id);}catch(e){toast(e.message,false,{label:"Try Again",fn:()=>mailSheet(id,fu)});return;}
   const from=who0(m.from)||"Email", addr=(String(m.from||"").match(/<([^>]+)>/)||[])[1]||"";
@@ -589,10 +677,13 @@ async function mailSheet(id,fu){   // fu: {label,ask,short}: a follow-up on an e
   sheet({title:"",left:"Done",body:`<div class="rd">
       <div class="rd-top">${avatar(from)}<div class="rd-who"><b>${esc(from)}</b><small>${esc([addr,when].filter(Boolean).join(" · "))}</small></div></div>
       <h2 class="rd-subj">${esc(m.subject||"(No subject)")}</h2>
+      ${(m.actions||[]).length?`<div class="rd-acts">${m.actions.map((a,i)=>a.url?`<a class="rd-act ${a.kind}" href="${esc(a.url)}" target="_blank" rel="noopener">${I(ACT_I[a.kind]||ACT_I.map)}<span>${esc(a.label)}</span></a>`:`<button class="rd-act ${a.kind}" data-copy="${esc(a.value)}">${I(ACT_I[a.kind]||ACT_I.code)}<span>${esc(a.label)}</span></button>`).join("")}</div>`:""}
       <div class="rd-body">${mailBody(m.body)}</div></div>
     <div class="rd-bar"><button class="rd-go" data-mreply>${I(fu?NUDGE_I:REPLY_I)}<span>${fu?fu.label:"Reply"}</span></button>${appBtn("mail","message://","Open in Mail")}</div>`,
     onOpen:(sh,close)=>{sh.classList.add("rd-sheet");
-      sh.querySelector("[data-mreply]").onclick=()=>{close();if(fu)submit(fu.ask,false,fu.short);else mailReply(id,from,m.subject);};
+      sh.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast("Copied",true);}catch{toast(b.dataset.copy);}});
+      sh.querySelector("[data-mreply]").onclick=()=>{close();const open=REPLIES.open(String(id));if(open){setChat(open);nav("#/chat/"+open);return;}
+        if(fu)replyChat(id,fu.ask,fu.short);else mailReply(id,from,m.subject);};
       mailLink(id).then(u=>{const a=sh.querySelector(".rd-app");if(u&&a)a.href=u;});}});
 }
 async function textSheet(who,handle,fu,mid){
@@ -605,7 +696,7 @@ async function textSheet(who,handle,fu,mid){
   const bubbles=[...(c.messages||[])].reverse().map(x=>{const dd=day(x.when,x.ts),sep=dd&&dd!==last?`<div class="tx-day">${esc(dd)}</div>`:"";last=dd;
     return sep+`<div class="tx-b ${x.from==="me"?"me":""}">${grp&&x.from!=="me"?`<small>${esc(String(x.from).split(" ")[0])}</small>`:""}${linkify(x.text)}</div>`;}).join("");
   sheet({title:"",left:"Done",body:`<div class="rd"><div class="rd-top rd-center">${avatar(name,52)}<div class="rd-who"><b>${esc(name)}</b>${grp&&c.members?.length?`<small>${c.members.length} people</small>`:""}</div></div>
-      <div class="tx-thread">${bubbles||`<div class="empty">${esc(c.err?"Couldn't load this conversation from Messages on your Mac. You can still reply, or open it in Messages.":"No messages")}</div>`}</div></div>
+      <div class="tx-thread">${bubbles||`<div class="empty">${esc(c.err?"Couldn't load messages":"No messages")}</div>`}</div></div>
     <div class="rd-bar"><button class="rd-go" data-treply>${I(fu?NUDGE_I:REPLY_I)}<span>${fu?fu.label:"Reply"}</span></button>${appBtn("messages",open,"Open in Messages")}</div>`,
     onOpen:(sh,close)=>{sh.classList.add("rd-sheet");
       sh.querySelector("[data-treply]").onclick=()=>{close();submit(fu?fu.ask:replyAsk(name,h,mid),false,fu?fu.short:`Reply to ${name}`);};
@@ -615,7 +706,7 @@ async function fillWeek(box){
   if(box.dataset.done) return; box.dataset.done="1";
   const days=+box.dataset.days||7, s0=new Date(box.dataset.week+"T00:00"), s1=new Date(s0.getTime()+days*864e5);
   let d; try{d=await api(`/api/calendar?start=${ymd(s0)}T00:00&end=${ymd(s1)}T00:00`);}catch(e){box.innerHTML=`${failHTML(e)}`;failBind(box,()=>{delete box.dataset.done;fillWeek(box);});return;}
-  if(d.allowed===false){box.innerHTML=`<div class="empty">See your week here once Calendar is allowed.<br><button class="pill-btn fill" style="margin-top:10px" data-wkallow>Allow Calendar</button></div>`;
+  if(d.allowed===false){box.innerHTML=`<div class="empty">Calendar isn't allowed<br><button class="pill-btn fill" style="margin-top:10px" data-wkallow>Allow Calendar</button></div>`;
     box.querySelector("[data-wkallow]").onclick=()=>allowAllSheet();return;}
   const ev=d.events||[], H=26, cols=[...Array(days)].map((_,i)=>new Date(s0.getFullYear(),s0.getMonth(),s0.getDate()+i));
   const multi=e=>{const a=new Date(e.start),b=new Date(e.end);return ymd(a)!==ymd(new Date(b-1))||b-a>=20*36e5;};
@@ -639,9 +730,15 @@ async function fillWeek(box){
   box.querySelector(".wk-open").onclick=()=>{CAL.month=null;CAL.sel=null;nav("#/calendar");};
 }
 const SPEAK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+// Chat, before the first message: who you're talking to (the shortcuts sit above the field, in one place)
+function chatEmptyHTML(){   // a new chat greets you by name, and asks what a friend who knows you would ask (from memory)
+  const op=S.home?.opener||"";
+  if(!S.home&&!chatEmptyHTML.asked){chatEmptyHTML.asked=1;api("/api/home").then(j=>{S.home=S.home||j;if(j.opener&&document.querySelector("#msgs .ce"))renderChat();}).catch(()=>{});}
+  return `<div class="ce">${yolkee(72,"happy")}<h1>Hi${S.youName?", "+esc(S.youName):""}</h1>${op?`<p data-opener>${esc(op)}</p>`:`<p>What's on your mind?</p>`}</div>`;}
+function bindChatEmpty(){}
 function hello(){
   const st=S.st||{};
-  if(!st.onboarded&&S.online&&S.stFresh) return `<div class="hello">${yolkee(150,"happy")}<h1>Hi, I'm ${esc(name())}</h1><p>What should I call you?</p><button class="linkbtn" id="obRename">Give me a different name</button></div>
+  if(!st.onboarded&&S.online&&S.stFresh) return `<div class="hello">${yolkee(150,"happy")}<h1>Hi, I'm ${esc(name())}</h1><p>What should I call you?</p><button class="linkbtn" id="obRename">Rename</button></div>
     <div class="section"><div class="list" style="padding:0 16px;background:var(--fill2)"><input class="inp" id="obYou" placeholder="Your name" autocomplete="given-name" style="width:100%;border:0;background:transparent;font-size:17px;padding:12px 0;outline:0"></div>
 </div>
     <div style="padding:20px 16px"><button class="btn-wide" id="obGo">Continue</button></div>`;
@@ -651,10 +748,17 @@ function hello(){
       <div class="hello-txt"><small class="td-date">${esc(today)}</small><h1 id="helloH">${esc(H.greeting)}</h1><p id="helloP">${esc(H.line)}</p></div></div>
     <div id="helloWx">${wxHTML()}</div></div>
     ${st.ais?.length?"":`<div class="section"><div class="list"><a class="row tap" href="javascript:void 0" onclick="addAiSheet()"><span class="txt"><b>Add an AI</b></span><svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none"/></svg></a></div></div>`}
+    <div id="homeMeeting">${meetingHTML()}</div>
+    <div id="homeLetter">${letterHTML()}</div>
+    <div id="homePins">${homePinsHTML()}</div>
     <div id="goingOn">${goingOnHTML()}</div>
     <div id="forYou">${(FY_KNOW=knowOn(),forYouHTML())}</div>
     <div id="homeNews">${homeNewsHTML()}</div>
-    <div class="section ask-sec">${secH("Ask "+name(),"",askChev())}</div><div class="ask-grid" id="askGrid">${askTiles()}</div>
     ${st.local_hint&&!store.get("yolkee.lhNo")?`<div class="section" id="lhCard"><div class="list"><div class="row"><span class="txt"><b>${esc(st.local_hint.name)} fits this Mac</b><small>${st.local_hint.ram?`${st.local_hint.ram} GB memory · `:""}${st.local_hint.size_gb} GB download · free, private, works offline</small></span>
       <button class="pill-btn" id="lhNo">Not Now</button><button class="pill-btn fill" id="lhGo">Install</button></div></div></div>`:""}`;
 }
+// what's on screen: the Mac doesn't send a notification for the chat you're reading (it's right here already)
+const HERE_ID=(()=>{try{let v=localStorage.getItem("yolkee.here");if(!v){v=Math.random().toString(36).slice(2,10);localStorage.setItem("yolkee.here",v);}return v;}catch{return "p"+Math.random().toString(36).slice(2,8);}})();
+function hereNow(){if(!S.authed)return;const c=!document.hidden&&tab()==="chat"&&S.chatId?+S.chatId:0;
+  if(c===S.hereC&&Date.now()-(S.hereAt||0)<20000)return;S.hereC=c;S.hereAt=Date.now();post("/api/presence",{device:HERE_ID,chat:c,visible:!document.hidden}).catch(()=>{});}
+setInterval(hereNow,10000);document.addEventListener("visibilitychange",()=>{S.hereAt=0;hereNow();});addEventListener("hashchange",()=>setTimeout(()=>{S.hereAt=0;hereNow();},300));

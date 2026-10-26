@@ -83,7 +83,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  posts.length=0;sw.querySelector(".del").click();await W(400);ok(posts.some(p=>p[0]==="/api/dev/13"),"…and Delete removes it from the list");
  w.eval('S.atts=[{id:"u1__shot.png",name:"shot.png",preview:"blob:x/1"}]');posts.length=0;d.querySelector("#input").value="Look at this";d.querySelector("#send").click();await W(400);
  ok(posts.some(p=>p[0]==="/api/dev/tasks"&&/u1__shot\.png/.test(p[1])),"a screenshot added with + goes with it");
- ok(JSON.stringify(w.eval("phoneBar()"))==='["inbox","calendar","chat","health","yolkee"]',"the iPhone tab bar: Inbox, Calendar, Chat (in the middle), Health + Profile");
+ ok(JSON.stringify(w.eval("phoneBar()"))==='["home","chat","yolkee"]',"the iPhone tab bar: Home, Chat, Profile");
  d.querySelectorAll(".sheet .navbtn.l").forEach(b=>b.click());w.location.hash="#/dev";await W(300);w.eval("DV.seg='done'");await w.loadDev();await W(300);
  d.querySelector("#dvVer").click();await W(1300);{const vs2=[...d.querySelectorAll(".sheet")].pop();
  ok(/installs by itself in 4\ds/.test(vs2.querySelector("#dvUpd").textContent),"auto-install: a live countdown ("+vs2.querySelector("#dvUpd small").textContent+")");

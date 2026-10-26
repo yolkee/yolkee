@@ -29,6 +29,6 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const errs=[];
  // tab order
  await w.eval("loadTabOrder()");await W(100);
  const bar=[...d.querySelectorAll(".tabs > .tab")].filter(t=>!t.classList.contains("pt-off")&&!t.hidden).map(t=>t.dataset.tab||t.id);
- console.log("iPhone bar:",bar.join(", "));ok(bar.join(",")==="inbox,goals,calendar,chat,health,travel,yolkee","your saved bar: up to 6 with Chat in the middle, then Profile");
+ console.log("iPhone bar:",bar.join(", "));ok(bar.join(",")==="home,chat,yolkee","the iPhone bar: Home, Chat, Profile (the same for everyone)");
  console.log("sidebar:",[...d.querySelectorAll(".navrow[data-nav]")].map(r=>r.dataset.nav).slice(0,8).join(", "));ok(!d.querySelector(".nav-cut"),"no hint line in the sidebar");
  console.log(errs.length?"FAILED":"all good");process.exit(0);})();

@@ -20,7 +20,7 @@ class BrowserRoutes:
                     break
                 await asyncio.sleep(1)
             else:
-                return web.json_response({"error": "The web browser is busy with another task. Try again in a minute."},
+                return web.json_response({"error": "Browser busy. Try again soon."},
                                          status=409)
             self._browser_owner = task
         try:
@@ -271,22 +271,26 @@ class BrowserRoutes:
 
     async def chrome_act(self, request: web.Request) -> web.Response:
         """You, in the app's window onto a Chrome page: open, tap, type, keys, scroll, close. Never the AI."""
+        r, status = await self._chrome_do(await request.json())
+        return web.json_response(r, status=status)
+
+    async def _chrome_do(self, b: dict) -> tuple[dict, int]:
+        """One thing you did on the page (from a request, or over the live view's link)."""
         from ..browser import Blocked
-        b = await request.json()
         ch, op, task = self.chrome, str(b.get("op", "")), self._chrome_task(b.get("task"))
         try:
             if op == "open":
-                return web.json_response(await ch.show(ch.YOU, str(b.get("url", ""))[:500]))
+                return await ch.show(ch.YOU, str(b.get("url", ""))[:500]), 200
             if op in ("tap", "type", "scroll") and task != ch.YOU and task not in ch.held:
-                return web.json_response({"error": "Tap Take Over first."}, status=409)   # the agent's page is locked while it works
+                return {"error": "Take over first"}, 409   # the agent's page is locked while it works
             if op == "tap":
                 await ch.you_tap(task, float(b.get("x", 0)), float(b.get("y", 0)))
             elif op == "type":
                 await ch.you_type(task, str(b.get("text", ""))[:500], str(b.get("key", "")))
             elif op == "scroll":
                 await ch.you_scroll(task, float(b.get("dy", 0)), float(b.get("x", 0.5)), float(b.get("y", 0.5)), float(b.get("dx", 0)))
-            elif op == "unhide":                      # you asked: the minimized window goes back behind yours
-                await ch.unhide(task)
+            elif op == "restart_chrome":              # you asked: Chrome again, the way that keeps pages live
+                await ch.restart_for_live()
             elif op in ("back", "forward", "reload"):
                 await ch.you_nav(task, op)
             elif op == "view":
@@ -294,15 +298,99 @@ class BrowserRoutes:
             elif op == "close":
                 await ch.you_close()
             else:
-                return web.json_response({"error": "Unknown"}, status=400)
+                return {"error": "Unknown"}, 400
         except Blocked as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return {"error": str(e)}, 400
         except Exception as e:
             from .. import netguard
             if isinstance(e, netguard.Blocked):
-                return web.json_response({"error": str(e)}, status=400)
+                return {"error": str(e)}, 400
             raise
-        return web.json_response({"ok": True})
+        return {"ok": True}, 200
+
+    async def chrome_live(self, request: web.Request) -> web.StreamResponse:
+        """The live view, as one open link: Chrome's pictures come down as they change (no asking every half second),
+        and your taps, typing and scrolling go up the same way. Falls back to plain requests on an older extension."""
+        from .. import chrome as chrome_mod
+        from ..browser import Blocked
+        origin = request.headers.get("Origin", "")
+        if not origin or origin.split("://", 1)[-1] != request.host:   # only this page, never another site's
+            return web.json_response({"error": "Forbidden"}, status=403)
+        ws = web.WebSocketResponse(heartbeat=25, max_msg_size=64 * 1024)
+        await ws.prepare(request)
+        ch, task, phone = self.chrome, self._chrome_task(request.query.get("task")), request.query.get("phone") == "1"
+        state = {"t": None, "q": None}
+
+        async def follow() -> None:                   # the page you're on (a new tab after Open), watched live
+            t = ch.tabs.get(task) if ch.connected else None    # no round trip: this runs before every picture
+            if t == state["t"]:
+                return
+            if state["t"] is not None and ch.unwatch(state["t"], state["q"]):
+                try:
+                    await ch.live(state["t"], False)
+                except Blocked:
+                    pass
+            state["t"], state["q"] = t, (ch.watch(t) if t is not None else None)
+            if t is not None:
+                await ch.live(t, True, phone)
+                last = ch.__dict__.get("_last_shot", {}).get(t)
+                if last:
+                    await ws.send_bytes(last)
+
+        async def reader() -> None:
+            async for msg in ws:
+                if msg.type != web.WSMsgType.TEXT:
+                    continue
+                try:
+                    b = json.loads(msg.data)
+                except ValueError:
+                    continue
+                if not isinstance(b, dict):
+                    continue
+                r, _ = await self._chrome_do({**b, "task": task})
+                if "error" in r:
+                    await ws.send_json({"error": r["error"]})
+                if b.get("op") == "open":
+                    await follow()
+
+        rd = asyncio.ensure_future(reader())
+        try:
+            try:
+                while not ws.closed and not rd.done():
+                    try:
+                        await follow()
+                    except Blocked as e:
+                        if chrome_mod.OUTDATED in str(e) or "Unknown command" in str(e):
+                            await ws.send_json({"fallback": True})
+                            break
+                        await ws.send_json({"note": str(e)})
+                        await asyncio.sleep(2)
+                        continue
+                    if state["q"] is None:
+                        await asyncio.sleep(0.5)
+                        continue
+                    await self._watching()
+                    try:
+                        frame = await asyncio.wait_for(state["q"].get(), 8)
+                        await ws.send_bytes(frame)
+                    except asyncio.TimeoutError:          # a still page, or a minimized window: say which, and renew
+                        if await ch._tucked(state["t"]) and chrome_mod.chrome_drawing_flags() is False:
+                            await ws.send_json({"note": chrome_mod.PAUSED, "restores": chrome_mod.chrome_restores_tabs()})
+                        try:
+                            await ch.live(state["t"], True, phone)
+                        except Blocked:
+                            pass
+            except ConnectionResetError:             # the page went away mid-frame (closed, or the phone slept): done
+                pass
+        finally:
+            rd.cancel()
+            if state["t"] is not None and ch.unwatch(state["t"], state["q"]):
+                try:
+                    await ch.live(state["t"], False)
+                except Exception:
+                    pass
+            await ws.close()
+        return ws
 
     async def chrome_set(self, request: web.Request) -> web.Response:
         """Set up: the extension folder (shown in Finder) and Chrome's Extensions page, on the Mac. Or on/off."""

@@ -6,8 +6,6 @@ import asyncio
 import json
 import logging
 import secrets
-import shutil
-import subprocess
 import tempfile
 import time
 from pathlib import Path

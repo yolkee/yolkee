@@ -3,15 +3,15 @@
    and shows the answer below. ---------- */
 /* ---------- Browser = your own Chrome on the Mac, live here (signed in to everything, as you): the page fills the
    screen, tap and scroll it, type in the bar below. From the iPhone the page lays itself out for a phone. ---------- */
-const CP={url:""};
-async function chromePane(box,alive){
-  const phone=IS_PHONE||innerWidth<700, T=-1;
+const CP_YOU={url:""};   // your own page in Browser (a task's page keeps its own)
+async function chromePane(box,alive,task){   // task: a task's own page (the side panel in Chat); locked until you take control
+  const phone=IS_PHONE||innerWidth<700, T=task||-1, CP=task?{url:""}:CP_YOU;
   box.innerHTML=`<div class="cp">
       <div class="cp-bar"><button class="cp-i" data-nav="back" aria-label="Back">${I('<path d="M15 5l-7 7 7 7"/>')}</button>
         <form class="cp-addr" id="cpF"><input id="cpU" inputmode="url" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Search or enter website"></form>
         <button class="cp-i cp-pin" id="cpPin" aria-label="Keep this site" title="Keep this site" hidden>${I('<path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/>')}</button>
         <button class="cp-i" data-nav="reload" aria-label="Reload">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}</button></div>
-      <div class="cp-screen" id="cpS"><img id="cpImg" alt=""><div class="cp-msg" id="cpMsg"></div>${phone?"":`<textarea class="cp-in" id="cpIn" aria-label="Type into the page" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>`}</div>
+      <div class="cp-screen" id="cpS"><img id="cpImg" alt=""><div class="cp-msg" id="cpMsg" hidden></div>${phone?"":`<textarea class="cp-in" id="cpIn" aria-label="Type into the page" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>`}</div>
       <form class="cp-keys" id="cpK" autocomplete="on"><button type="button" class="cp-k" id="cpPw" aria-label="Password">${I('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>')}</button>
         <input id="cpT" name="username" placeholder="Tap the page, then type" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
         <button type="button" class="cp-k" data-k="Backspace" aria-label="Delete">${I('<path d="M21 5H9l-6 7 6 7h12z"/><path d="M12 9l6 6M18 9l-6 6"/>')}</button>
@@ -19,11 +19,16 @@ async function chromePane(box,alive){
       <div class="cp-sites" id="cpSites"></div></div>`;
   const q=x=>box.querySelector(x), img=q("#cpImg"), msg=q("#cpMsg"), url=q("#cpU"), inp=q("#cpT");
   const say=t=>{msg.textContent=t||"";msg.hidden=!t;};
-  // Chrome's window for Yolkee was minimized: Yolkee never pops it back up by itself, you choose
-  const tucked=t=>{if(msg.querySelector("#cpShow"))return;msg.hidden=false;
-    msg.innerHTML=`<span>${esc(t)}</span><button class="cp-show" id="cpShow">Show it behind your windows</button>`;
-    msg.querySelector("#cpShow").onclick=()=>{msg.querySelector("#cpShow").disabled=true;act({op:"unhide"}).catch(()=>{});quick=8;};};
-  const act=b=>post("/api/chrome/act",{task:T,...b}).catch(e=>{toast(e.message);throw e;});
+  // only a Chrome you opened yourself stops drawing when minimized: one calm line, and one way to fix it for good
+  // (Yolkee never pops Chrome up by itself)
+  const tucked=(t,restores)=>{if(msg.querySelector("#cpShow"))return;msg.hidden=false;
+    msg.innerHTML=`<span>${esc(t)}</span><small>${restores===false?"Save your work in Chrome first":""}</small><button class="cp-show" id="cpShow">Restart Chrome</button>`;
+    msg.querySelector("#cpShow").onclick=()=>{const b=msg.querySelector("#cpShow");b.disabled=true;b.textContent="Restarting…";act({op:"restart_chrome"}).catch(()=>{b.disabled=false;b.textContent="Restart Chrome";});quick=8;};};
+  // the live link: pictures come down as the page changes; taps, typing and scrolling go up the same way, at once
+  let lw=null,polling=false,fails=0;const FAST=new Set(["tap","type","scroll","back","forward","reload"]);
+  const act=b=>{if(task&&!S.held?.[task]&&b.op!=="view")return Promise.resolve({ok:false});   // the agent's page: yours only after Take Control
+    if(lw&&lw.readyState===1&&FAST.has(b.op)){lw.send(JSON.stringify(b));return Promise.resolve({ok:true});}
+    return post("/api/chrome/act",{task:T,...b}).catch(e=>{toast(e.message);throw e;});};
   let n=0,quick=0,opened=false;
   // from the iPhone, the page is laid out at a phone's width and exactly as tall as the room here, so it fills it
   const view=()=>{if(!phone)return {op:"view",phone:false};const s=q("#cpS").getBoundingClientRect();
@@ -31,13 +36,22 @@ async function chromePane(box,alive){
   const go=async raw=>{let u=String(raw||"").trim();if(!u)return;
     if(!/^https?:\/\//i.test(u))u=/^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(u)?"https://"+u:"https://www.google.com/search?q="+encodeURIComponent(u);
     say("Opening…");url.blur();try{await act({op:"open",url:u});opened=true;await act(view()).catch(()=>{});quick=6;}catch{}};
-  q("#cpF").onsubmit=e=>{e.preventDefault();go(url.value);};
+  q("#cpF").onsubmit=e=>{e.preventDefault();if(!task)go(url.value);};
+  if(task){url.readOnly=true;box.classList.add("cp-task");}
   box.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{act({op:b.dataset.nav}).catch(()=>{});quick=6;});
   // the picture: a fresh one about every 0.7 s (faster right after you do something), slower when the app is hidden
   const loop=async()=>{while(alive()){try{const r=await fetch(`/api/chrome/shot?task=${T}&n=${n++}`,{credentials:"same-origin",headers:{"X-Yolkee":"1"}});
         if(r.ok){const u=URL.createObjectURL(await r.blob()),old=img.src;img.src=u;say("");if(old.startsWith("blob:"))setTimeout(()=>URL.revokeObjectURL(old),2000);}
-        else{const j=await r.json().catch(()=>({}));if(!opened)say("");else if(/minimized/i.test(j.error||""))tucked(j.error);else say(j.error||"Your Mac's Chrome isn't showing the page right now.");}}catch{say("Can't reach your Mac.");}
+        else{const j=await r.json().catch(()=>({}));if(!opened)say("");else if(/minimized/i.test(j.error||""))tucked(j.error,j.restores);else say(j.error||"Page not available");}}catch{say("Can't reach your Mac.");}
       await new Promise(r=>setTimeout(r,document.hidden?3000:quick-->0?250:700));}};
+  const show=blob=>{const u=URL.createObjectURL(blob),old=img.src;img.src=u;say("");if(old.startsWith("blob:"))setTimeout(()=>URL.revokeObjectURL(old),1000);};
+  const liveGo=()=>{if(typeof WebSocket==="undefined"||!alive())return false;let s;
+    try{s=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/api/chrome/live?task=${T}${phone?"&phone=1":""}`);}catch{return false;}
+    s.binaryType="blob";lw=s;s.onopen=()=>{fails=0;};
+    s.onmessage=e=>{if(typeof e.data!=="string"){opened=true;show(e.data);return;}let j={};try{j=JSON.parse(e.data);}catch{}
+      if(j.fallback){polling=true;s.close();loop();}else if(j.note){if(/minimized/i.test(j.note))tucked(j.note,j.restores);else if(opened)say(j.note);}else if(j.error)toast(j.error);};
+    s.onclose=()=>{if(lw===s)lw=null;if(!alive()||polling)return;if(++fails>3){polling=true;loop();}else setTimeout(liveGo,700*fails);};
+    return true;};
   const where=async()=>{while(alive()){try{const j=await api(`/api/chrome/url?task=${T}`);if(j.url){opened=true;CP.url=j.url;if(document.activeElement!==url)url.value=j.url.replace(/^https:\/\//,"").replace(/\/$/,"");}}catch{}
       await new Promise(r=>setTimeout(r,2500));}};
   url.onfocus=()=>{if(CP.url)url.value=CP.url;url.select?.();};
@@ -75,17 +89,17 @@ async function chromePane(box,alive){
   const paint=()=>{const h=hostOf(CP.url),on=!!h&&kept.some(s=>s.host===h);pinBtn.hidden=!h;pinBtn.classList.toggle("on",on);
     pinBtn.setAttribute("aria-label",on?"Stop keeping this site":"Keep this site");pinBtn.title=pinBtn.getAttribute("aria-label");
     sitesEl.innerHTML=kept.length?`<div class="cp-sl">Kept sites</div><div class="cp-sr">${kept.map(s=>`<button class="cp-site ${s.host===h?"cur":""}" data-site="${esc(s.host)}">${siteBadge(s.host,24,s.title)}<span>${esc(s.title)}</span></button>`).join("")}</div>`
-      :(opened?`<div class="cp-sl dim">Signed in? Tap the pin to keep this site here.</div>`:"");
+      :(opened?`<div class="cp-sl dim"></div>`:"");
     sitesEl.querySelectorAll("[data-site]").forEach(b=>b.onclick=()=>{const s=kept.find(x=>x.host===b.dataset.site);if(s)go(s.url);});};
   const loadKept=async()=>{try{kept=(await api("/api/chrome/sites")).sites||[];}catch{}paint();};
   pinBtn.onclick=async()=>{const h=hostOf(CP.url);if(!h)return;const on=kept.some(s=>s.host===h);
-    try{const j=on?await del("/api/chrome/sites?host="+encodeURIComponent(h)):await post("/api/chrome/sites",{url:CP.url});kept=j.sites||[];paint();if(!on)toast("Kept. It's under the page now.");}catch(e){toast(e.message);}};
-  let lastHost="";const iv=setInterval(()=>{if(!alive())return clearInterval(iv);if(hostOf(CP.url)!==lastHost){lastHost=hostOf(CP.url);paint();}},1000);
-  loadKept();
+    try{const j=on?await del("/api/chrome/sites?host="+encodeURIComponent(h)):await post("/api/chrome/sites",{url:CP.url});kept=j.sites||[];paint();if(!on)toast("Pinned");}catch(e){toast(e.message);}};
+  let lastHost="";const iv=setInterval(()=>{if(!alive()){if(lw)lw.close();return clearInterval(iv);}if(hostOf(CP.url)!==lastHost){lastHost=hostOf(CP.url);paint();}},1000);
+  if(!task)loadKept();
   try{const j=await api(`/api/chrome/url?task=${T}`);if(j.url){opened=true;CP.url=j.url;url.value=j.url.replace(/^https:\/\//,"").replace(/\/$/,"");act(view()).catch(()=>{});}}catch{}
-  if(!opened){say("");img.removeAttribute("src");q("#cpS").classList.add("empty");setTimeout(()=>url.focus(),200);}
+  if(!opened){say("");img.removeAttribute("src");q("#cpS").classList.add("empty");if(!task)setTimeout(()=>url.focus(),200);}
   const obs=new MutationObserver(()=>{if(opened)q("#cpS").classList.remove("empty");});obs.observe(img,{attributes:true,attributeFilter:["src"]});
-  loop();where();
+  if(!liveGo())loop();where();
 }
 async function browserPane(box){
   const my=++webLoop, alive=()=>my===webLoop&&box.isConnected&&!box.closest("[hidden]");
@@ -93,7 +107,7 @@ async function browserPane(box){
   if(ch&&ch.ready&&ch.use)return chromePane(box,alive);   // your Chrome does the web, live here, signed in as you
   let st={}; try{st=await api("/api/browser/state");}catch{}
   if(!alive())return;
-  if(!st.enabled){box.innerHTML=`<div class="mac-off">${yolkee(90,"sleep")}<h2>Web Browser is off</h2><p class="mac-sub">Lets you and ${esc(name())} browse, sign in and book on websites.</p><button class="btn-wide" id="brOn">Turn On</button><div class="out" id="out-browser"></div></div>`;
+  if(!st.enabled){box.innerHTML=`<div class="mac-off">${yolkee(90,"sleep")}<h2>Browser is off</h2><p class="mac-sub"></p><button class="btn-wide" id="brOn">Turn On</button><div class="out" id="out-browser"></div></div>`;
     box.querySelector("#brOn").onclick=async()=>{await flip("browser",true);setTimeout(()=>{if(tab()==="mac")loadMac();},1500);};return;}
   const phone=IS_PHONE||innerWidth<700;
   const blankUrl=u=>!u||u==="about:blank"||u.startsWith("chrome://");
@@ -192,7 +206,7 @@ async function browserPane(box){
     if(!k){el.innerHTML="";return;}
     el.innerHTML=k==="win"?`<div class="bp-pk">${I('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>')}<span><b>Finish with Touch ID</b><small>In the window that opened.</small></span><button id="pkDone">Done</button></div>`
       :S.here?`<div class="bp-pk">${I('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>')}<span><b>Use your passkey?</b><small>Opens a window for Touch ID.</small></span><button id="pkGo">Use Touch ID</button></div>`
-      :`<div class="bp-pk">${I('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>')}<span><b>This site wants a passkey</b><small>Finish on your Mac, or use “Try another way”.</small></span></div>`;
+      :`<div class="bp-pk">${I('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>')}<span><b>Passkey needed</b><small>Finish on your Mac</small></span></div>`;
     const go=el.querySelector("#pkGo"),dn=el.querySelector("#pkDone");
     if(go)go.onclick=()=>{go.disabled=true;go.textContent="Opening…";post("/api/browser/passkey",{on:true}).catch(e=>toast(e.message));};
     if(dn)dn.onclick=()=>{dn.disabled=true;post("/api/browser/passkey",{on:false}).catch(e=>toast(e.message));};};
@@ -204,7 +218,7 @@ async function browserPane(box){
   post("/api/browser/view",{phone}).catch(()=>{});
   let tabsKey="", seq=0;
   let curTab="";
-  const drawTabs=T0=>{const T=T0||[];curTab=(T.find(t=>t.active)||{}).id||"";   // Yolkee's tabs stay, in yellow, locked
+  const drawTabs=T0=>{let T=T0||[];curTab=(T.find(t=>t.active)||{}).id||"";   // Yolkee's tabs stay, in yellow, locked
     const key=JSON.stringify(T.map(t=>[t.id,t.title,t.active]));if(key===tabsKey)return;tabsKey=key;
     const el=q("#bpTabs");if(!el)return;
     T=(T||[]).filter(t=>!t.task||t.given);   // Yolkee's own tabs live in its chat, not in your Browser
@@ -287,11 +301,12 @@ async function browserPane(box){
           c.querySelectorAll("[data-sv]").forEach(b=>b.onclick=async()=>{const r=await post("/api/browser/save_login",{save:b.dataset.sv==="1"}).catch(er=>({error:er.message}));
             c.querySelector(".bp-offer")?.remove();if(r.error)toast(r.error);else if(r.saved){chipsFor="";toast(`Saved your ${r.site} login`,true);}});}
           if(c&&!s2.save_offer)c.querySelector(".bp-offer")?.remove();
-          if(s2.save_error&&c&&!c.querySelector(".bp-err"))c.insertAdjacentHTML("afterbegin",`<div class="bp-pk bp-err"><span><b>Couldn't save the login</b><small>The Keychain said no. Sign in again to retry.</small></span></div>`);}
+          if(!s2.save_error)c?.querySelector(".bp-err")?.remove();   // saved after all: the note goes
+          if(s2.save_error&&c&&!c.querySelector(".bp-err"))c.insertAdjacentHTML("afterbegin",`<div class="bp-pk bp-err"><span><b>Couldn't save the login</b><small>Try signing in again</small></span></div>`);}
         if(s2.saved_login&&saved!==s2.saved_login){chipsFor="";saved=s2.saved_login;S.siteAdd=null;const c=q("#bpChips");   // the Mac saved the login that just worked
           if(c){c.innerHTML=`<div class="bp-saved">${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}<span>Saved your <b>${esc(s2.saved_login.replace(/^www\./,""))}</b> login to Accounts</span><a href="#/accounts">View</a></div>`;setTimeout(()=>{if(c.querySelector(".bp-saved"))c.innerHTML="";},8000);}}
         if(s2.code_field){if(!codeSince)codeSince=Date.now()/1000-120;const c=await api(`/api/browser/otp?since=${codeSince}`).catch(()=>({}));
-          if(c.code&&c.code!==usedCode){usedCode=c.code;const pill=q("#bpCode");pill.innerHTML=`<span>Filled in the code from ${esc(c.from)}</span>`;pill.hidden=false;setTimeout(()=>{pill.hidden=true;},6000);}}
+          if(c.code&&c.code!==usedCode){usedCode=c.code;const pill=q("#bpCode");pill.innerHTML=`<span>${c.from?`Code filled in from ${esc(c.from)}`:"Code filled in"}</span>`;pill.hidden=false;setTimeout(()=>{pill.hidden=true;},6000);}}
         else if(!s2.code_field)codeSince=0;}}catch{}
     await new Promise(r=>setTimeout(r,1200));}})();
   // the live picture
@@ -311,7 +326,7 @@ async function webPanel(box){
   let st={}; try{st=await api("/api/browser/state");}catch{}
   if(!alive()) return;
   const q=sel=>box.querySelector(sel);
-  if(!st.enabled){box.innerHTML=`<div class="mac-off">${yolkee(90,"sleep")}<h2>Web Browser is off</h2><p class="mac-sub">Lets ${esc(name())} order and book on websites.</p><button class="btn-wide" id="brOn">Turn On</button><div class="out" id="out-browser"></div></div>`;
+  if(!st.enabled){box.innerHTML=`<div class="mac-off">${yolkee(90,"sleep")}<h2>Browser is off</h2><p class="mac-sub">Lets ${esc(name())} order and book on websites.</p><button class="btn-wide" id="brOn">Turn On</button><div class="out" id="out-browser"></div></div>`;
     q("#brOn").onclick=async()=>{await flip("browser",true);setTimeout(()=>{if(tab()==="mac")loadMac();},1500);};return;}
   box.innerHTML=`${S.siteAdd?`<div class="site-bar"><span>Sign in to <b>${esc(S.siteAdd.site)}</b> below, then tap Done.</span><button class="pill-btn fill" id="siteDone">Done</button></div>`:""}<form class="br-url" id="brForm"><input id="brUrl" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Search or enter a website" value="${esc(st.url||"")}"><button class="pill-btn">Go</button></form>
     <div class="br-save" id="brSave" hidden><span>Save this login for <b id="brSaveSite"></b>?</span><button class="pill-btn" id="brNo">Not Now</button><button class="pill-btn fill" id="brYes">Save</button></div>
@@ -331,7 +346,7 @@ async function webPanel(box){
     if(!/[.]/.test(u)||/\s/.test(u))u="https://duckduckgo.com/?q="+encodeURIComponent(u);
     msg.textContent="Opening…";msg.hidden=false;try{await post("/api/browser/open",{url:u});}catch(err){toast(err.message);}};
   box.querySelectorAll("[data-bws]").forEach(b=>b.onclick=async()=>{const [n,u]=BROWSE_SITES[+b.dataset.bws];msg.textContent="Opening…";msg.hidden=false;q("#brStart")?.remove();try{await post("/api/browser/open",{url:u});}catch(e){toast(e.message);}});
-  q("#brAsk").onclick=()=>{const u=q("#brUrl")?.value||"",go=t=>{nav("#/chat");setTimeout(()=>submit(`Use browser_read to read the page that's open in your browser right now${u?" ("+u+")":""} (don't open anything new, don't click or type), then ${t}`),200);};
+  q("#brAsk").onclick=()=>{const u=q("#brUrl")?.value||"",go=t=>{askChat(`Use browser_read to read the page that's open in your browser right now${u?" ("+u+")":""} (don't open anything new, don't click or type), then ${t}`,String(t).slice(0,60));};
     actionSheet({title:"Ask "+name(),actions:[{label:"Summarize This Page",fn:()=>go("summarize it in a few short lines.")},{label:"Pull Out the Key Points",fn:()=>go("list the key points, names, dates and numbers that matter.")},
       {label:"Ask Something…",fn:()=>sheet({title:"Ask About This Page",left:"Cancel",right:"Ask",body:`<div class="me-box"><input class="me-in" id="brQ" placeholder="e.g. Is this job a good fit for me?" autocomplete="off"></div>`,
         onOpen:el=>setTimeout(()=>el.querySelector("#brQ").focus(),150),onRight:el=>{const v=el.querySelector("#brQ").value.trim();if(!v)return false;go("answer: "+v);}})},{label:"Cancel",style:"cancel"}]});};
@@ -359,39 +374,50 @@ async function webPanel(box){
 const CARD_I='<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 14.5h4"/>';
 const APPLE_I='<path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3.1.7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.8zM14.2 5.8c.6-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.1 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z" fill="currentColor" stroke="none"/>';
 const cardRow=(c,attr)=>`<button class="row tap" ${attr}><span class="wl-card wl-${esc(c.brand.toLowerCase())}">${esc(c.brand==="Mastercard"?"MC":c.brand==="Amex"?"AMEX":c.brand.toUpperCase().slice(0,4))}</span><span class="txt"><b>${esc(c.label||c.brand)} •• ${esc(c.last4)}</b><small>${esc([c.name,"Exp "+c.exp,c.default?"Default":""].filter(Boolean).join(" · "))}</small></span>${CHEV}</button>`;
-function walletAddSheet(after){   // scan the card with the camera: your Mac reads it (no AI, photo not kept); you add the code from the back
+function walletAddSheet(after,agent){   // agent: the Agent Card, a card just for Yolkee with its own limits. Scan the card with the camera: your Mac reads it (no AI, photo not kept); you add the code from the back
   let sc=null,manual=false,busy=false;
   const body=()=>sc?`<div class="section" style="margin-top:14px"><div class="wl-got"><b>${esc(sc.brand||"Card")} •••• ${esc(sc.last4)}</b><small>Read on your Mac</small></div>
       <div class="list" style="padding:0 16px;margin-top:10px">
       <input class="inp" id="wnName" autocomplete="cc-name" placeholder="Name on card" value="${esc(sc.name||"")}"><div style="border-top:.5px solid var(--sep)"></div>
       <div style="display:flex;gap:12px"><input class="inp" id="wnExp" inputmode="numeric" placeholder="MM/YY" value="${esc(sc.exp||"")}" style="flex:1"><input class="inp" id="wnCvc" autocomplete="cc-csc" inputmode="numeric" maxlength="4" placeholder="Code on back" style="flex:1"></div>
-      <div style="border-top:.5px solid var(--sep)"></div><input class="inp" id="wnLabel" placeholder="Label (optional), e.g. Work card"></div>
-      <p class="foot">Check it, add the 3-digit code from the back, and Save. Kept in your Mac's Keychain.</p></div>`
+      <div style="border-top:.5px solid var(--sep)"></div><input class="inp" id="wnLabel" placeholder="${agent?"Label (optional), e.g. Privacy.com":"Label (optional), e.g. Work card"}"></div>${agent?`<div class="section" style="margin-top:14px"><div class="list" style="padding:0 16px"><div class="wl-lim"><span>Each purchase up to</span><input class="inp" id="wnPer" inputmode="decimal" placeholder="$200" value="200"></div><div style="border-top:.5px solid var(--sep)"></div><div class="wl-lim"><span>Each month up to</span><input class="inp" id="wnMonth" inputmode="decimal" placeholder="$500" value="500"></div></div></div>`:""}
+      <p class="foot"></p></div>`
     :manual?`<div class="section" style="margin-top:14px"><div class="list" style="padding:0 16px">
       <input class="inp" id="wnName" autocomplete="cc-name" placeholder="Name on card"><div style="border-top:.5px solid var(--sep)"></div>
       <input class="inp" id="wnNum" autocomplete="cc-number" inputmode="numeric" placeholder="Card number"><div style="border-top:.5px solid var(--sep)"></div>
       <div style="display:flex;gap:12px"><input class="inp" id="wnExp" autocomplete="cc-exp" inputmode="numeric" placeholder="MM/YY" style="flex:1"><input class="inp" id="wnCvc" autocomplete="cc-csc" inputmode="numeric" maxlength="4" placeholder="CVC" style="flex:1"></div>
-      <div style="border-top:.5px solid var(--sep)"></div><input class="inp" id="wnLabel" placeholder="Label (optional), e.g. Work card"></div>
-      <p class="foot">Kept in your Mac's Keychain. Used only to pay after you approve an order.</p></div>`
-    :`<div class="wl-scan"><button class="wl-cam" id="wnScan" ${busy?"disabled":""}>${busy?`<i class="hr-spin"></i><b>Reading your card…</b>`:`${I('<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 9.5h19M6 15h4"/>')}<b>Scan Card</b><small>Front of the card, flat, in good light</small>`}</button>
+      <div style="border-top:.5px solid var(--sep)"></div><input class="inp" id="wnLabel" placeholder="${agent?"Label (optional), e.g. Privacy.com":"Label (optional), e.g. Work card"}"></div>${agent?`<div class="section" style="margin-top:14px"><div class="list" style="padding:0 16px"><div class="wl-lim"><span>Each purchase up to</span><input class="inp" id="wnPer" inputmode="decimal" placeholder="$200" value="200"></div><div style="border-top:.5px solid var(--sep)"></div><div class="wl-lim"><span>Each month up to</span><input class="inp" id="wnMonth" inputmode="decimal" placeholder="$500" value="500"></div></div></div>`:""}
+      <p class="foot">${agent?"Make a virtual card for this at your bank or a service like Privacy.com. ":""}Kept in your Mac's Keychain. Used only to pay after you approve an order.</p></div>`
+    :`<div class="wl-scan"><button class="wl-cam" id="wnScan" ${busy?"disabled":""}>${busy?`<i class="hr-spin"></i><b>Reading your card…</b>`:`${I('<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 9.5h19M6 15h4"/>')}<b>Scan Card</b><small>Front of the card</small>`}</button>
       <p class="foot" style="text-align:center">Your Mac reads it with Apple's own text recognition. The photo isn't kept and no AI sees your card.</p>
-      <button class="linkbtn" id="wnManual">Enter manually</button></div>`;
-  sheet({title:"Add Card",left:"Cancel",right:"Save",body:body(),
+      <button class="linkbtn" id="wnShot">Choose a Screenshot</button><button class="linkbtn" id="wnManual">Enter manually</button></div>`;
+  sheet({title:agent?"Agent Card":"Add Card",left:"Cancel",right:"Save",body:body(),
     onOpen:(sh)=>{const draw=()=>{sh.querySelector(".sheet-body").innerHTML=body();bind();};
       const bind=()=>{const m=sh.querySelector("#wnManual");if(m)m.onclick=()=>{manual=true;draw();};
-        const b=sh.querySelector("#wnScan");if(b)b.onclick=()=>{document.getElementById("cardPick")?.remove();
-          const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.setAttribute("capture","environment");inp.id="cardPick";inp.hidden=true;document.body.appendChild(inp);
+        const pick=cam=>{document.getElementById("cardPick")?.remove();   // the camera, or a screenshot of a virtual card
+          const inp=document.createElement("input");inp.type="file";inp.accept="image/*";if(cam)inp.setAttribute("capture","environment");inp.id="cardPick";inp.hidden=true;document.body.appendChild(inp);
           inp.onchange=async()=>{const f=inp.files[0];inp.remove();if(!f)return;busy=true;draw();
             try{const small=await shrinkPhoto(f,2000).catch(()=>null)||f;
               const r=await fetch("/api/wallet/scan",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":small.type||"image/jpeg"},body:small});
               const j=await r.json();if(!r.ok)throw new Error(j.error||"Couldn't read it");sc=j;}catch(e){toast(e.message);}
             busy=false;draw();if(sc)setTimeout(()=>sh.querySelector("#wnCvc")?.focus(),80);};
-          inp.click();};};bind();},
+          inp.click();};
+        const b=sh.querySelector("#wnScan");if(b)b.onclick=()=>pick(true);
+        const bs=sh.querySelector("#wnShot");if(bs)bs.onclick=()=>pick(false);};bind();},
     onRight:async el=>{const v=id=>(el.querySelector(id)||{}).value||"";
       if(!sc&&!manual){toast("Scan the card first");return false;}
-      try{await withFace(f=>post("/api/wallet",{...(sc?{scan:sc.scan}:{number:v("#wnNum")}),name:v("#wnName"),exp:v("#wnExp"),cvc:v("#wnCvc"),label:v("#wnLabel"),...f}));
-        ["#wnNum","#wnCvc"].forEach(id=>{const x=el.querySelector(id);if(x)x.value="";});sc=null;toast("Card added",true);after?.();}catch(e){toast(e.message);return false;}}});
+      try{await withFace(f=>post("/api/wallet",{...(sc?{scan:sc.scan}:{number:v("#wnNum")}),name:v("#wnName"),exp:v("#wnExp"),cvc:v("#wnCvc"),label:v("#wnLabel"),...(agent?{agent:true,per:v("#wnPer"),month:v("#wnMonth")}:{}),...f}));
+        ["#wnNum","#wnCvc"].forEach(id=>{const x=el.querySelector(id);if(x)x.value="";});sc=null;toast(agent?"Agent Card added":"Card added",true);after?.();}catch(e){toast(e.message);return false;}}});
 }
+const money0=n=>"$"+Number(n||0).toLocaleString("en-US",{maximumFractionDigits:0});
+function agentLine(a){return [a.per?`${money0(a.per)} a purchase`:"",a.month?`${money0(Math.max(0,a.month-a.spent))} of ${money0(a.month)} left this month`:""].filter(Boolean).join(" · ")||"No limits";}
+function agentCardSheet(a,after){
+  sheet({title:"Agent Card",left:"Done",right:"Save",body:`<div class="wl-ag-top"><span class="wl-card wl-${esc(a.brand.toLowerCase())}">${esc(a.brand.toUpperCase().slice(0,4))}</span><b>${esc(a.label||a.brand)} •• ${esc(a.last4)}</b><small>${esc(agentLine(a))}</small></div>
+    <div class="section" style="margin-top:14px"><div class="list" style="padding:0 16px"><div class="wl-lim"><span>Each purchase up to</span><input class="inp" id="agPer" inputmode="decimal" value="${a.per||""}" placeholder="No limit"></div><div style="border-top:.5px solid var(--sep)"></div>
+      <div class="wl-lim"><span>Each month up to</span><input class="inp" id="agMonth" inputmode="decimal" value="${a.month||""}" placeholder="No limit"></div></div></div>
+    <div style="padding:16px"><button class="btn-wide danger" id="agRm">Remove Agent Card</button></div>`,
+    onOpen:(el,close)=>{el.querySelector("#agRm").onclick=()=>actionSheet({message:"Remove the Agent Card?",actions:[{label:"Remove",style:"destructive",fn:async()=>{try{await withFace(f=>post(`/api/wallet/${a.id}/remove`,{...f}));close();toast("Removed",true);after?.();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});},
+    onRight:async el=>{try{await post(`/api/wallet/${a.id}/limits`,{per:el.querySelector("#agPer").value,month:el.querySelector("#agMonth").value});toast("Saved",true);after?.();}catch(e){toast(e.message);return false;}}});}
 function walletCardSheet(c,after){
   actionSheet({title:`${c.label||c.brand} •• ${c.last4}`,actions:[...(c.default?[]:[{label:"Use by Default",fn:async()=>{await post(`/api/wallet/${c.id}/default`,{});after?.();}}]),
     {label:"Remove Card",style:"destructive",fn:async()=>{try{await withFace(f=>post(`/api/wallet/${c.id}/remove`,{...f}));toast("Removed",true);after?.();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});
@@ -400,15 +426,20 @@ async function loadWallet(){
   const box=$("#walletBox");if(!box)return;
   let w;try{w=await api("/api/wallet");}catch{return;}
   box.innerHTML=`<div class="section">${secH("Wallet")}<div class="list">
-      <div class="row"><span class="wl-ap">${I(APPLE_I)}</span><span class="txt"><b>Apple Pay First</b><small>When a store has it, pay on your iPhone</small></span>${`<label class="switch"><input type="checkbox" id="wlAp" ${w.prefer==="applepay"?"checked":""}><span></span></label>`}</div>
+      <div class="row"><span class="wl-ap">${I(APPLE_I)}</span><span class="txt"><b>Apple Pay First</b><small>Pay on iPhone when offered</small></span>${`<label class="switch"><input type="checkbox" id="wlAp" ${w.prefer==="applepay"?"checked":""}><span></span></label>`}</div>
       ${w.cards.map(c=>cardRow(c,`data-wc="${c.id}"`)).join("")}
-      <button class="row tap add-row" id="wlAdd"><span class="txt"><b style="color:var(--tint)">Add Card…</b></span></button></div></div>`;
+      <button class="row tap add-row" id="wlAdd"><span class="txt"><b style="color:var(--tint)">Add Card…</b></span></button></div></div>
+    <div class="section">${secH("Agent Card")}<div class="list">
+      ${w.agent?`<button class="row tap" id="wlAg"><span class="wl-card wl-${esc(w.agent.brand.toLowerCase())} wl-agent">${esc(w.agent.brand.toUpperCase().slice(0,4))}</span><span class="txt"><b>${esc(w.agent.label||w.agent.brand)} •• ${esc(w.agent.last4)}</b><small>${esc(agentLine(w.agent))}</small></span>${CHEV}</button>`
+        :`<button class="row tap" id="wlAgAdd"><span class="wl-ap">${I(CARD_I)}</span><span class="txt"><b>Add Agent Card</b><small>A card just for ${esc(name())}, with its own limits</small></span>${CHEV}</button>`}</div></div>`;
+  const ag=$("#wlAg");if(ag)ag.onclick=()=>agentCardSheet(w.agent,loadWallet);
+  const aa=$("#wlAgAdd");if(aa)aa.onclick=()=>walletAddSheet(loadWallet,true);
   $("#wlAp").onchange=e=>post("/api/wallet/prefer",{method:e.target.checked?"applepay":"card"}).catch(er=>toast(er.message));
   $("#wlAdd").onclick=()=>walletAddSheet(loadWallet);
   box.querySelectorAll("[data-wc]").forEach(b=>b.onclick=()=>walletCardSheet(w.cards.find(x=>x.id===b.dataset.wc),loadWallet));
 }
-function cardSheet(a){   // your Wallet's cards, or a new one; the numbers go into the page, not to the AI
-  api("/api/wallet").then(w=>cardSheet2(a,w.cards||[])).catch(()=>cardSheet2(a,[]));}
+function cardSheet(a){   // your Wallet's cards (the Agent Card first), or a new one; the numbers go into the page, not to the AI
+  api("/api/wallet").then(w=>cardSheet2(a,[...(w.agent?[{...w.agent,label:"Agent Card",name:agentLine(w.agent)}]:[]),...(w.cards||[])])).catch(()=>cardSheet2(a,[]));}
 function cardSheet2(a,cards){
   sheet({title:"Pay With",left:"Cancel",body:`<div class="verify">
       ${cards.length?`<div class="section" style="margin-top:14px"><div class="list">${cards.map(c=>cardRow(c,`data-use="${c.id}"`)).join("")}</div></div><div class="lc-or">or a new card</div>`:""}
@@ -467,7 +498,7 @@ function loginCard(o={}){
       el.querySelector("#lcPage").onclick=()=>{close();setTimeout(()=>webSheet({site,label:nm,mode:"signin",aid:o.aid||0,hash:o.hash,after:o.after}),300);};
       el.querySelector("#lcForm").onsubmit=async e=>{e.preventDefault();msg.textContent="";go.disabled=true;
         try{if(step==="code"){const r=await post("/api/browser/code",{code:code.value.trim(),aid:o.aid||0});if(r.ok)return done();msg.textContent=r.message||"That code didn't work.";go.disabled=false;return;}
-          if(!pw.value){msg.textContent="Type your password, or tap the key on the keyboard to pick a saved one.";go.disabled=false;pw.focus();return;}
+          if(!pw.value){msg.textContent="Enter your password";go.disabled=false;pw.focus();return;}
           go.textContent="Signing in…";
           const body={username:u.value.trim(),password:pw.value,aid:o.aid||0,hash:o.hash,save:true};
           const r=o.aid?await withFace(f=>post("/api/browser/signin",{...body,...f})):await post("/api/browser/signin",body);
@@ -487,7 +518,7 @@ function importLoginsSheet(){
       f.onchange=async()=>{const file=f.files[0];if(!file)return;const b=el.querySelector("#imPick");b.disabled=true;b.textContent="Importing…";
         try{const r=await fetch("/api/logins/import",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"text/csv"},body:await file.text()});
           const j=await r.json().catch(()=>({}));f.value="";if(!r.ok)throw new Error(j.error||"Couldn't import");
-          close();loadAccounts();actionSheet({title:`Imported ${j.imported} password${j.imported===1?"":"s"}`,message:"Now delete the exported file: it has your passwords in plain text.",actions:[{label:"OK",style:"cancel"}]});}
+          close();loadAccounts();actionSheet({title:`Imported ${j.imported} password${j.imported===1?"":"s"}`,message:"Now delete the exported file",actions:[{label:"OK",style:"cancel"}]});}
         catch(e){toast(e.message);b.disabled=false;b.textContent="Choose File…";}};}});
 }
 function signInOnMac(a){   // you sign in yourself on the real page, in a window right here (Browser is only for your own browsing)
@@ -618,7 +649,7 @@ function providerSheet(p){
   sheet({title:p.name,right:p.configured?"Done":"Save",body:`<div style="text-align:center;padding:10px 24px 0;color:var(--label2);font-size:15px">${esc(p.blurb)}</div>
     <div class="section"><div class="list" style="padding:0 16px">
       ${p.custom?`<input class="inp" id="pBase" placeholder="Endpoint, e.g. https://api.example.com/v1" value="${esc(p.base||"")}" autocapitalize="off" spellcheck="false"><div style="border-top:.5px solid var(--sep)"></div>`:""}
-      ${p.no_key?`<div class="row" style="padding:0"><span class="txt"><b>No key needed</b><small>Install Ollama and download a model first.</small></span></div>`:`<input class="inp" id="pKey" type="password" placeholder="${p.configured?"Key saved "+esc(p.key_hint)+" · paste to replace":"Paste your API key"}" autocomplete="off" autocapitalize="off" spellcheck="false">`}
+      ${p.no_key?`<div class="row" style="padding:0"><span class="txt"><b>No key needed</b><small>Install Ollama first</small></span></div>`:`<input class="inp" id="pKey" type="password" placeholder="${p.configured?"Key saved "+esc(p.key_hint)+" · paste to replace":"Paste your API key"}" autocomplete="off" autocapitalize="off" spellcheck="false">`}
       <div style="border-top:.5px solid var(--sep)"></div>
       <div class="row" style="padding:0"><span class="txt"><b>Model</b></span><select class="inp" id="pModel" style="width:auto;max-width:60%;text-align:right;color:var(--label2)">${opts(p.models.length?p.models:[p.model||"(choose after saving)"])}</select></div>
     </div>
@@ -646,7 +677,7 @@ async function showQr(){
     sheet({title:"Add a Device",left:"Done",body:`<div class="qr">${j.svg}</div>
       <div class="section"><div class="list">
         <div class="row"><span class="txt"><b>1. Open the Camera on your iPhone</b></span></div>
-        <div class="row"><span class="txt"><b>2. Point it at this code and tap the link</b><small>The code works once, for 10 minutes.</small></span></div>
+        <div class="row"><span class="txt"><b>2. Point it at this code and tap the link</b><small>Valid for 10 minutes</small></span></div>
         <div class="row"><span class="txt"><b>3. Follow the steps on your iPhone</b></span></div></div></div>`,
       onOpen:(sh,close)=>{const t=setInterval(async()=>{if(!document.body.contains(sh)){clearInterval(t);return;}  // close by itself once the phone signs in
         try{const d=await api("/api/devices");if((d.devices||[]).length>(S.dev?.devices||[]).length){clearInterval(t);close();toast("Device added",true);S.setup=null;loadSettings();}}catch{}},2500);}});

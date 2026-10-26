@@ -15,10 +15,10 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat",runScripts:"dangero
       if(o&&o.method==="DELETE")w.__kept=[];return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>({sites:w.__kept||[]})};}
     const R={"/api/ping":{ok:true,authed:true},"/api/state":{ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[]},"/api/chats":{chats:[]},"/api/tabs":{order:[]},
       "/api/identity":{fields:{name:"Yolkee"}},"/api/approvals":{approvals:[]},"/api/chrome/url":{url:pageUrl},"/api/chrome/act":{ok:true}};
-    if(p==="/api/chrome/shot"&&w.__min)return {ok:false,status:404,json:async()=>({error:"Chrome's Yolkee window is minimized on your Mac, so the page can't be shown."})};
+    if(p==="/api/chrome/shot"&&w.__min)return {ok:false,status:404,json:async()=>({error:"This page is paused while Chrome is minimized. Restart Chrome once and it stays live, even minimized."})};
     if(p==="/api/chrome/shot")return pageUrl?{ok:true,status:200,blob:async()=>new w.Blob(["jpg"])}:{ok:false,status:404,json:async()=>({error:"No page yet."})};
     return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>JSON.parse(JSON.stringify(R[p]||{}))};};
-  w.EventSource=class{close(){}addEventListener(){}};}});
+  w.EventSource=class{close(){}addEventListener(){}};w.WebSocket=undefined;   /* the request-by-request way (tests/ui/chromelive.js has the live link) */}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(2500);const d=dom.window.document,w=dom.window;
  const P=()=>(w.__p||[]).filter(x=>x[0]==="/api/chrome/act").map(x=>x[1]);
@@ -58,7 +58,8 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  pin.click();await W(300);ok(!box.querySelector("[data-site]"),"tap the pin again to let it go");
  // you minimized Chrome's window: it says so, and only your tap puts it back (never by itself)
  w.__min=true;await W(1800);const show=box.querySelector("#cpShow");
- ok(show&&/minimized/.test(box.querySelector("#cpMsg").textContent)&&!P().some(b=>b.op==="unhide"),"minimized: it says so, and leaves Chrome where it is");
- show.click();await W(200);ok(P().some(b=>b.op==="unhide"),"…until you tap Show it");
+ ok(show&&/Restart Chrome/.test(show.textContent)&&!P().some(b=>b.op==="restart_chrome"),"a Chrome you opened yourself, minimized: one calm line, and Chrome is left alone");
+ ok(!/Show it|behind your windows/.test(box.textContent),"…no window juggling");
+ show.click();await W(200);ok(P().some(b=>b.op==="restart_chrome"),"…until you tap Restart Chrome (then it stays live for good)");
  w.__min=false;await W(1800);ok(!box.querySelector("#cpShow")&&box.querySelector("#cpMsg").hidden,"the picture back, the note goes");
  console.log(errs.length?`FAIL (${errs.length})`:"PASS");process.exit(errs.length?1:0);})();

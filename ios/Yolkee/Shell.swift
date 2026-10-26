@@ -2,6 +2,8 @@
 //  - live updates from the Mac (the page's EventSource is handed to the app, which keeps the stream)
 //  - "Ask iPhone": Apple's on-device AI, answer straight back into the page
 //  - links to other apps (Phone, Mail, Maps, websites) open in those apps
+import LocalAuthentication
+import Security
 import SwiftUI
 import WebKit
 
@@ -24,7 +26,9 @@ struct ShellView: UIViewRepresentable {
         let web = WKWebView(frame: .zero, configuration: cfg)
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.isOpaque = false
-        web.backgroundColor = .systemBackground
+        web.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ?   // the page's paper, so the status bar matches it
+            UIColor(red: 0x11/255, green: 0x12/255, blue: 0x14/255, alpha: 1) : UIColor(red: 0xf6/255, green: 0xf6/255, blue: 0xf3/255, alpha: 1) }
+        if #available(iOS 15.0, *) { web.underPageBackgroundColor = web.backgroundColor }   // shows when the page shifts (a bounce, a field scrolled into view): paper, not grey
         web.navigationDelegate = bridge
         web.uiDelegate = bridge
         #if DEBUG
@@ -113,6 +117,16 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUI
             }
         case "forget":
             Task { @MainActor in MacLink.shared.forget() }
+        case "face_save":      // after a passkey unlock: keep the Mac's unlock key behind Face ID on this iPhone
+            let ok = FaceKey.save(body["secret"] as? String ?? "")
+            call("__yolkeeFace", id, ok ? "ok" : "", ok ? nil : "Couldn't keep it")
+        case "face_unlock":    // one Face ID, no passkey sheet: the key goes to the Mac, which unlocks
+            Task {
+                let s = await FaceKey.read(reason: "Open Yolkee")
+                await MainActor.run { self.call("__yolkeeFace", id, s ?? "", s == nil ? "No key" : nil) }
+            }
+        case "face_forget":
+            FaceKey.delete()
         default:
             break
         }
@@ -217,6 +231,12 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUI
           window.YOLKEE_NATIVE.ask=function(prompt){return new Promise(function(res,rej){var id=++k;W[id]={res:res,rej:rej};post({op:"ask",id:id,prompt:String(prompt)});});};
           window.__yolkeeAnswer=function(id,text,err){var w=W[id];if(!w)return;delete W[id];if(err)w.rej(new Error(err));else w.res(text);};
           window.YOLKEE_NATIVE.forget=function(){post({op:"forget"});};
+          // one Face ID to unlock (the key lives in this iPhone's Keychain, behind Face ID)
+          var F={},f=0,face=function(op,extra){return new Promise(function(res,rej){var id=++f;F[id]={res:res,rej:rej};var m={op:op,id:id};for(var k2 in extra)m[k2]=extra[k2];post(m);});};
+          window.__yolkeeFace=function(id,val,err){var w=F[id];if(!w)return;delete F[id];if(err)w.rej(new Error(err));else w.res(val);};
+          window.YOLKEE_NATIVE.faceUnlock=function(){return face("face_unlock",{});};
+          window.YOLKEE_NATIVE.faceSave=function(s){return face("face_save",{secret:String(s)});};
+          window.YOLKEE_NATIVE.faceForget=function(){post({op:"face_forget"});};
           window.YOLKEE_NATIVE.icon=function(c){post({op:"icon",color:String(c||"")});};
         })();
         """#.replacingOccurrences(of: "__AI__", with: ai ? "true" : "false")
@@ -274,5 +294,44 @@ extension WKWebView {
                      UIResponder.keyboardDidChangeFrameNotification] {
             NotificationCenter.default.removeObserver(self, name: name, object: nil)
         }
+    }
+}
+
+/// One Face ID to open Yolkee: a key from the Mac, kept in this iPhone's Keychain so it can only be read after Face ID
+/// (and never leaves the device in a backup). The Mac checks it and unlocks, instead of a passkey sheet each time.
+enum FaceKey {
+    static let service = "Yolkee unlock"
+    static let account = "mac"
+
+    static func save(_ secret: String) -> Bool {
+        guard !secret.isEmpty,
+              let ac = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, nil)
+        else { return false }
+        delete()
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: account, kSecValueData as String: Data(secret.utf8),
+                                kSecAttrAccessControl as String: ac]
+        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func read(reason: String) async -> String? {
+        await withCheckedContinuation { cont in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let ctx = LAContext()
+                ctx.localizedReason = reason
+                let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                        kSecAttrAccount as String: account, kSecReturnData as String: true,
+                                        kSecUseAuthenticationContext as String: ctx]
+                var out: CFTypeRef?
+                let ok = SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess
+                cont.resume(returning: ok ? (out as? Data).flatMap { String(data: $0, encoding: .utf8) } : nil)
+            }
+        }
+    }
+
+    static func delete() {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: account]
+        SecItemDelete(q as CFDictionary)
     }
 }

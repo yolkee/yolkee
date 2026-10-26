@@ -46,7 +46,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  // no ask box on any page: the message field at the bottom does it, and Yolkee knows which page you asked from
  for(const t of ["inbox","calendar","notes","food","travel","goals","news"]){
    w.location.hash="#/"+t;await W(700);ok(!d.querySelector(`#v-${t} .ai-ask`),`${t}: no ask box`);}
- w.location.hash="#/calendar";await W(700);ok(d.querySelector("#input").placeholder==="Message Yolkee","Calendar: the field says Message Yolkee");
+ w.location.hash="#/calendar";await W(700);ok(d.querySelector("#input").placeholder==="Ask Yolkee","Calendar: the field says Ask Yolkee");
  w.location.hash="#/food";await W(700);posts.length=0;
  const fin=d.querySelector("#input");fin.value="a turkey sandwich for lunch";fin.dispatchEvent(new w.Event("input",{bubbles:true}));d.querySelector("#send").click();await W(700);
  ok(posts.some(p=>p[0]==="/api/tasks"&&/turkey sandwich/.test(p[1])&&/log it as a meal/.test(p[1])&&/"label":"a turkey sandwich for lunch"/.test(p[1])),"Food: type what you ate below → Yolkee logs it (the chat shows just your words)");

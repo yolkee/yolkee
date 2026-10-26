@@ -18,8 +18,12 @@ async function hmac(text) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(YOLKEE.key), {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(text)));
 }
+let since = 0;
 function connect() {
-  if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+  if (ws && ws.readyState === 1) return;
+  if (ws && ws.readyState === 0 && Date.now() - since < 10000) return;   // stuck connecting (Yolkee hung mid-restart): start over
+  try { if (ws) ws.close(); } catch {}
+  since = Date.now();
   let sock; try { sock = ws = new WebSocket(`ws://127.0.0.1:${YOLKEE.port}/chrome/link`); } catch { return; }
   const nonce = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
   let trusted = false;
@@ -106,6 +110,29 @@ async function attach(tabId) {
   catch (e) { if (!/already attached/i.test(String(e.message || e))) throw e; }
 }
 
+// The live view: while you watch a page in the Yolkee app, Chrome sends a picture each time the page changes
+// (screencast) instead of Yolkee asking for one over and over. It stops by itself when nobody renews it.
+const live = {};
+async function liveOn(tabId, o) {
+  await attach(tabId); live[tabId] = Date.now();
+  try { await chrome.debugger.sendCommand({tabId}, "Page.stopScreencast", {}); } catch {}   // renewing: never "already active"
+  await chrome.debugger.sendCommand({tabId}, "Page.startScreencast",
+    {format: "jpeg", quality: Math.max(30, Math.min(80, o.quality || 60)), maxWidth: Math.min(2560, o.maxWidth || 1600),
+     maxHeight: Math.min(2560, o.maxHeight || 1600), everyNthFrame: 1});
+}
+async function liveOff(tabId) {
+  delete live[tabId];
+  try { await chrome.debugger.sendCommand({tabId}, "Page.stopScreencast", {}); } catch {}
+}
+chrome.debugger.onEvent.addListener((src, method, params) => {
+  if (method !== "Page.screencastFrame" || !(src.tabId in live) || !mine.has(src.tabId)) return;
+  chrome.debugger.sendCommand({tabId: src.tabId}, "Page.screencastFrameAck", {sessionId: params.sessionId}).catch(() => {});
+  idle[src.tabId] = Date.now();
+  if (!ws || ws.readyState !== 1 || ws.bufferedAmount > 1500000) return;   // a slow link: skip a frame, never pile up
+  const md = params.metadata || {};
+  ws.send(JSON.stringify({ev: "frame", tab: src.tabId, data: params.data, w: md.deviceWidth || 0, h: md.deviceHeight || 0}));
+});
+
 const CDP_OK = new Set(["Runtime.evaluate", "Input.dispatchMouseEvent", "Input.dispatchKeyEvent", "Input.insertText",
   "Emulation.setFocusEmulationEnabled", "Emulation.setDeviceMetricsOverride", "Emulation.clearDeviceMetricsOverride",
   "Page.captureScreenshot", "Page.getLayoutMetrics"]);
@@ -166,6 +193,7 @@ async function run(m) {
     case "fbBlur": return run1(own(m.tab), () => { document.activeElement?.blur?.(); document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); return true; }, []);
     case "fbSize": return run1(own(m.tab), () => ({w: innerWidth, h: innerHeight}), []);
     case "winState": return {state: await winState(own(m.tab))};
+    case "live": { const tabId = own(m.tab); if (m.on) await liveOn(tabId, m); else await liveOff(tabId); return {}; }
     case "fbShot": { const t = await chrome.tabs.get(own(m.tab));
         const url = await chrome.tabs.captureVisibleTab(t.windowId, {format: "jpeg", quality: 55}); return {data: url.split(",")[1] || ""}; }
     default: throw new Error("Unknown command");
@@ -193,12 +221,14 @@ chrome.tabs.onCreated?.addListener(async t => {
   if (yours != null) for (const ms of [0, 150, 500]) setTimeout(() => chrome.windows.update(yours, {focused: true}).catch(() => {}), ms);
 });
 const newest = id => { let n = id, k = 0; while (next[n] != null && mine.has(next[n]) && k++ < 10) n = next[n]; return n; };
-chrome.debugger.onDetach.addListener(src => { delete idle[src.tabId]; });
+chrome.debugger.onDetach.addListener(src => { delete idle[src.tabId]; delete live[src.tabId]; });
 chrome.alarms.create("yolkee", {periodInMinutes: 0.5});
 chrome.alarms.onAlarm.addListener(async () => {
   connect();
+  for (const [t, at] of Object.entries(live))     // nobody watching any more (Yolkee renews it while you are)
+    if (Date.now() - at > 30000) await liveOff(+t);
   for (const [t, at] of Object.entries(idle))     // let go of a tab after a few quiet seconds (Chrome's bar goes away)
-    if (Date.now() - at > 15000) { delete idle[t]; try { await chrome.debugger.detach({tabId: +t}); } catch {} }
+    if (!(t in live) && Date.now() - at > 15000) { delete idle[t]; try { await chrome.debugger.detach({tabId: +t}); } catch {} }
 });
 chrome.runtime.onStartup.addListener(connect);
 chrome.runtime.onInstalled.addListener(connect);

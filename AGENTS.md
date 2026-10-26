@@ -39,14 +39,23 @@ Yolkee keeps memory, task state and permissions; a model only understands and pr
 5. **No secrets to the AI.** Passwords, keys and cards stay in the Keychain (`keychain.py`); the AI never types them.
 6. **No new places for data to go.** New web hosts go in `security/allowed-hosts.txt` and are reviewed.
 7. **No private data** in code, tests, screenshots or commit messages. Use made-up people (`sam@example.org`).
-8. **The app is clean, Apple-like, English only.** Short labels, no small print, no Chinese anywhere in the UI.
-   Dates in English (`en-US`). When in doubt, take something away.
+8. **The app is clean, Apple-like.** Short labels, no small print. The interface (buttons, menus, titles) is
+   English, dates `en-US`. Everything Yolkee writes on its own (briefs, notifications, the Home line, the About-you
+   summary) is English too. Only a reply in the conversation follows the person's language: write in Chinese,
+   get the answer in Chinese (`lang.py`). News is in Chinese only if they picked it.
+   When in doubt, take something away.
 9. **AI-native.** If the next step is clear, safe and undoable, the agent does it and says so in one line; only
-   real choices are asked.
+   real choices are asked. The same goes for the app: a tap is the answer, so it never asks "Are you sure?"
+   after it (only deleting something that can't come back gets one confirm, and nothing gets two).
 10. **Context and Proactive, everywhere.** Every feature asks two questions: what does Yolkee already know that
     makes this fit the person (hand it to the AI through the prompt blocks in rule 3, never make them type it again),
     and what would they want next (offer it, or do it if rule 9 allows). Both stay inside rules 1, 2 and 4. The
     agent's side is in `prompts.system_prompt` (CONTEXT FIRST, BE PROACTIVE).
+11. **One way to reach the person (`reach.py`).** What Yolkee has to say or ask is a message in the one Chat
+    (`reach.main_chat`), never a new conversation. What's true right now is on Home. A phone notification only when
+    it's worth interrupting: every one goes through `_notify` (the `reach.Gate`: time-bound ones always, the rest
+    wait out the night, a few a day, no repeats, in the person's language). Memory is summed up, not just listed:
+    `digest.py` rewrites the About-you summary each night while the Mac is idle.
 
 ## Where things live
 

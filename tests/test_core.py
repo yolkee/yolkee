@@ -286,3 +286,24 @@ def test_you_edit_the_email_yourself(tmp_path):
         assert json.loads(core.db.get_approval(mid)["payload"])["text"] == "Hi Sam, Friday works"
         assert core.db.claim_approval(mid, mh2[:16], "approved")      # and it can be sent with the new hash
     run(go())
+
+
+def test_a_reply_goes_to_everyone_on_it(tmp_path, monkeypatch):
+    """Replying to a group email: everyone who was on it by default (never yourself); just the sender if asked."""
+    monkeypatch.setenv("YOLKEE_DB", str(tmp_path / "g.db"))
+    monkeypatch.setenv("YOLKEE_TASK_ID", "9")
+    import importlib
+    import yolkee.gate_mcp as gate
+    from yolkee import mailer, mailindex, textme
+    monkeypatch.setattr(mailindex, "read", lambda rid, n=8000: {"from": "Prof. Wang <wang@example.edu>",
+                                                                   "to": "me@example.org, Ana <ana@example.edu>",
+                                                                   "cc": "lab@example.edu", "date": "", "subject": "Plan", "body": ""})
+    monkeypatch.setattr(mailer, "accounts", lambda: [{"email": "me@example.org"}])
+    monkeypatch.setattr(textme, "my_keys", lambda: [])
+    importlib.reload(gate)
+    gate.request_send_email(["wang@example.edu"], "Re: Plan", "Works for me", reply_to="77")
+    p = json.loads(gate.db.approvals_for_task(9, "pending")[0]["payload"])
+    assert p["to"] == ["wang@example.edu"] and p["cc"] == ["ana@example.edu", "lab@example.edu"] and p["reply_to"] == "77"
+    gate.request_send_email(["wang@example.edu"], "Re: Plan", "Just you", reply_to="77", only_sender=True)
+    p = json.loads(gate.db.approvals_for_task(9, "pending")[1]["payload"])
+    assert p["cc"] == [] and p["reply_to"] == "77"

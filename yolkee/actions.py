@@ -33,7 +33,7 @@ ALLOWED_OPEN = ("https://login.tailscale.com/",)
 # Which Settings row a job belongs to, so every device shows the same progress.
 ITEM = {"install_claude": "claude", "login_claude": "claude", "login_claude_terminal": "claude",
         "install_codex": "codex", "login_codex": "codex", "tailscale_store": "tailscale", "tailscale_open": "tailscale",
-        "tailscale_up": "tailscale", "serve_on": "tailscale", "install_voice": "voice", "autostart": "autostart",
+        "tailscale_up": "tailscale", "serve_on": "tailscale", "install_voice": "voice", "install_natural": "natvoice", "autostart": "autostart",
         "settings": "power", "allow_all": "perms", "update": "update", "install_browser": "browser", "local_ai": "ollama"}
 MAC_ONLY = {"tailscale_store", "tailscale_open", "settings", "login_claude_terminal"}
 URL_RE = re.compile(r"https://[^\s\x1b\"'<>]+")
@@ -511,6 +511,23 @@ class Actions:
                     break
         missing = [k for k, v in (await asyncio.to_thread(perms.status)).items() if not v and k != "files"]
         job.message = "All set." if not missing else "Done. You can allow the rest any time."
+
+    # ------------------------------------------------------------------ natural voices (natural.py)
+    async def do_install_natural(self, job: Job, _):
+        from . import natural
+        job.message = "Downloading natural voices… a few minutes"
+        voice.ADDONS.mkdir(parents=True, exist_ok=True)
+        if not natural.installed():
+            code = await self._sh(job, [sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
+                                        "--only-binary=:all:", "--target", str(voice.ADDONS), *natural.PACKAGES], timeout=1800)
+            if code != 0:
+                raise RuntimeError("Couldn't install natural voices. Check your internet connection and try again.")
+        def prog(f):
+            job.message = f"Downloading the voice model… {round(f * 100)}%"
+        await asyncio.to_thread(natural.download, prog)
+        job.message = "Trying it out…"
+        await asyncio.to_thread(natural.wav, "Hi! This is how I sound now.")
+        job.message = "Natural voices are on."
 
     # ------------------------------------------------------------------ voice
     async def do_install_voice(self, job: Job, _):

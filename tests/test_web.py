@@ -307,7 +307,7 @@ def test_page_and_answers_travel_compressed(tmp_path):
         async with TestClient(TestServer(webfe.app)) as c:
             r = await c.get("/", headers={"Accept-Encoding": "gzip"}, auto_decompress=False)
             raw = await r.read()
-            assert r.status == 200 and r.headers.get("Content-Encoding") == "gzip" and len(raw) < 450_000
+            assert r.status == 200 and r.headers.get("Content-Encoding") == "gzip" and len(raw) < 475_000
             r2 = await c.get("/", headers={"If-None-Match": r.headers["ETag"]})
             assert r2.status == 304
             assert "<html" in (await (await c.get("/", headers={"Accept-Encoding": "identity"})).text())

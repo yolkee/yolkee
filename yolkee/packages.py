@@ -314,6 +314,20 @@ def picked(iid: str) -> dict | None:
     return None
 
 
+def got(iid: str) -> dict | None:
+    """You swiped "Got It": it's here, whether or not an email ever said so (shown done for a couple of days)."""
+    st = state()
+    for i in st["items"]:
+        if i["id"] == iid:
+            if i["status"] == "ready_for_pickup":
+                return picked(iid)
+            i.update(status="delivered", delivered_at=datetime.now().isoformat(timespec="minutes"), ts=time.time(), by_you=True)
+            st["pinned"] = [x for x in st.get("pinned", []) if x != iid]
+            save(st)
+            return i
+    return None
+
+
 def restore(iid: str, status: str) -> bool:
     """Undo: back to how it was (the status before it was marked picked up)."""
     st = state()

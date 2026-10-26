@@ -42,5 +42,5 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
   // Yolkee working: no line under the title, the message field says it instead
   w.eval("S.online=true;S.st=S.st||{};S.st.current={id:9};paint()");
   const sub=d.querySelector("#navSub");console.log("working shows in the field, not on top:",(sub.hidden&&/is working/.test(input.placeholder))||"Error: "+input.placeholder);
-  w.eval("S.st.current=null;paint()");console.log("done → usual field:",/^Message /.test(input.placeholder)||"Error: "+input.placeholder);
+  w.eval("S.st.current=null;paint()");console.log("done → usual field:",/^Ask /.test(input.placeholder)||"Error: "+input.placeholder);
   console.log("errors:",errs);process.exit(0);})();

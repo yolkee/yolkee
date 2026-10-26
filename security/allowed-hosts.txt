@@ -21,6 +21,10 @@ t3.gstatic.com
 ollama.com
 github.com
 # links people open themselves (help pages, sign-up pages, maps)
+# package tracking pages (links.py: a tracking number in an email becomes a Track button; Yolkee never fetches them)
+www.ups.com
+tools.usps.com
+www.fedex.com
 aistudio.google.com
 console.anthropic.com
 platform.openai.com

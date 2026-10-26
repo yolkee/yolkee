@@ -7,8 +7,8 @@ const rec={id:"aaaaaaaaaaaa",title:"Lipid panel",date:"2026-06-02",added:1,sourc
 let allowed=false;
 const R={"/api/ping":{ok:true,authed:true},"/api/state":{ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[]},
  "/api/health/overview":{metrics:{},last_sync:"Today 9:00 PM"},"/api/health/ask-phone":{sent:1},"/api/health/setup":{url:"https://m.ts.net/hook/health/abc"},"/api/health/shortcut":{url:"/x.shortcut"},"/api/health/shortcut/mac":{ok:true},
- "/api/health/allow":{ok:true,allowed:true},"/api/health/medications":{medications:[]},"/api/health/wearables/whoop/start":{url:"https://api.prod.whoop.com/oauth/oauth2/auth?x"},"/api/health/wearables/whoop/app":{ok:true},
- "/api/health/wearables":{apps:[{id:"whoop",name:"WHOOP",icon:"whoop.com",dev:"https://developer-dashboard.whoop.com/",scopes:"read",has_app:false,connected:false},{id:"oura",name:"Oura",icon:"ouraring.com",dev:"x",scopes:"y",has_app:false,connected:true,synced:1}],redirect:"https://m.ts.net/connect/callback",other:{garmin:"Through Apple Health",fitbit:"Export"}},"/api/health/portals":{portal:{name:"MGB",url:"https://pg.example.org/",site:"pg.example.org"}}};
+ "/api/health/allow":{ok:true,allowed:true},"/api/health/medications":{medications:[]},"/api/health/wearables/whoop/start":{url:"https://api.prod.whoop.com/oauth/oauth2/auth?x"},"/api/health/wearables/whoop/app":{ok:true},"/api/health/wearables/whoop/auto":{ok:true,chat_id:5,id:9},
+ "/api/health/wearables":{apps:[{id:"whoop",name:"WHOOP",icon:"whoop.com",dev:"https://developer-dashboard.whoop.com/",scopes:"read",has_app:false,auto:true,connected:false},{id:"oura",name:"Oura",icon:"ouraring.com",dev:"x",scopes:"y",has_app:false,connected:true,synced:1}],redirect:"https://m.ts.net/connect/callback",other:{garmin:"Through Apple Health",fitbit:"Export"}},"/api/health/portals":{portal:{name:"MGB",url:"https://pg.example.org/",site:"pg.example.org"}}};
 const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/health",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
  beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.open=()=>({});w.HTMLElement.prototype.scrollIntoView=()=>{};
   w.fetch=async(u,o)=>{const p=String(u).split("?")[0];if(o&&o.method&&o.method!=="GET")posts.push(o.method+" "+p);
@@ -22,7 +22,7 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/health",runScripts:"dange
     return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>JSON.parse(JSON.stringify(body)),blob:async()=>new w.Blob([])};};
   w.EventSource=class{close(){}addEventListener(){}};}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{await W(2500);const w=dom.window,d=w.document;const sent=[];w.submit=t=>sent.push(t);
+(async()=>{await W(2500);const w=dom.window,d=w.document;const sent=[];w.submit=t=>sent.push(t);w.askChat=t=>sent.push(t);
   const top=()=>[...d.querySelectorAll(".sheet")].pop();
   console.log("overview:",!d.querySelector("#hxOverview").hidden?"shown first":"Error: overview hidden","rows:",d.querySelectorAll("[data-hx]").length,"meds:",d.querySelectorAll(".hx-chips i").length,d.querySelector(".hx-ar")?.textContent);
   d.querySelector("[data-hx]").click();await W(200);
@@ -49,7 +49,25 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
   console.log(posts.includes("POST /api/health/records")&&sent.some(t=>t.startsWith("I added a health report"))?"upload ok":"Error: upload");
   [...d.querySelectorAll(".scrim")].forEach(x=>x.click());w.location.hash="#/health";await W(800);
   d.querySelector("#hxAdd2").click();await W(200);{const a=top();
-  console.log(a&&/Add Data/.test(a.textContent)&&a.querySelectorAll(".ha-opt").length===2&&!/Hospital|WHOOP|Oura/i.test(a.textContent)?"Add Data: just two choices, Apple Health or a Lab Report":"Error: add sheet");
+  console.log(a&&/Add Data/.test(a.textContent)&&a.querySelectorAll(".ha-opt").length===4&&!/Hospital/i.test(a.textContent)&&a.querySelectorAll("[data-wadd]").length===2?"Add Data: Apple Health, a Lab Report, Oura or WHOOP":"Error: add sheet");
+  console.log(/Connected · synced/.test(a.querySelector('[data-wadd="oura"]').textContent)?"connected ring shows when it synced":"Error: oura status");
+  a.querySelector('[data-wadd="whoop"]').click();await W(300);{const c=top();
+    console.log(c.querySelectorAll("[data-copy]").length===4&&c.querySelector('[data-copy="https://m.ts.net/connect/callback"]')&&c.querySelector('[data-copy="https://m.ts.net"]')&&/privacy policy, terms of service/.test(c.textContent)?"connect: name, about, redirect, web pages to copy":"Error: copy boxes");
+    const ev=new w.Event("paste",{bubbles:true,cancelable:true});ev.clipboardData={getData:()=>"Client ID\n0123456789abcdef0123\nClient Secret\nfedcba9876543210fedcba98"};
+    c.querySelector("#wId").dispatchEvent(ev);
+    console.log(c.querySelector("#wId").value==="0123456789abcdef0123"&&c.querySelector("#wSec").value==="fedcba9876543210fedcba98"?"one paste fills both keys":"Error: paste split");
+    c.querySelector("#wGo").click();await W(300);
+    console.log(posts.includes("POST /api/health/wearables/whoop/app")&&posts.includes("POST /api/health/wearables/whoop/start")?"connect saves keys, then signs in":"Error: connect");}
+  [...d.querySelectorAll(".scrim")].forEach(x=>x.click());await W(200);
+  d.querySelector("#hxAdd2").click();await W(200);top().querySelector('[data-wadd="whoop"]').click();await W(300);{const c=top();
+    console.log(c.querySelector("#wAuto")&&c.querySelector("details.hs-fold #wGo")&&!c.querySelector("details.hs-fold").open?"Set It Up for Me first, the by-hand steps folded":"Error: auto button");
+    c.querySelector("#wAuto").click();await W(400);
+    console.log(posts.includes("POST /api/health/wearables/whoop/auto")&&w.location.hash==="#/chat/5"?"Set It Up for Me: opens the chat where it happens":"Error: auto opens chat "+w.location.hash);}
+  w.location.hash="#/health";await W(600);
+  d.querySelector("#hxAdd2").click();await W(200);top().querySelector('[data-wadd="oura"]').click();await W(200);
+  console.log(/Sync Now/.test(d.body.textContent)&&/Disconnect/.test(d.body.textContent)?"connected ring: sync or disconnect":"Error: oura menu");
+  [...d.querySelectorAll("button")].find(b=>b.textContent.trim()==="Cancel"&&!b.closest(".sheet"))?.click();await W(200);
+  d.querySelector("#hxAdd2").click();await W(200);}{const a=top();
   a.querySelector("#haApple").click();await W(100);
   console.log(/Export All Health Data/.test(a.textContent)&&a.querySelector("#haPick")&&a.querySelector("#haBack")?"Apple Health: 3 short steps and Choose export.zip":"Error: apple steps");
   a.querySelector("#hSync").click();await W(300);console.log(posts.some(p=>p.includes("/api/health/ask-phone"))?"sync asks the iPhone":"Error: no sync");

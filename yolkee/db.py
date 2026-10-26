@@ -211,6 +211,12 @@ class DB:
             out.append(d)
         return out
 
+    def last_user_chat(self) -> int | None:
+        """The conversation you last wrote in yourself (not one Yolkee writes on its own, like Briefs)."""
+        r = self._x("""SELECT t.thread_id FROM tasks t JOIN chats c ON c.id=t.thread_id
+                       WHERE t.source <> 'yolkee' ORDER BY t.id DESC LIMIT 1""").fetchone()
+        return r["thread_id"] if r else None
+
     def chat_tasks(self, cid: int) -> list[sqlite3.Row]:
         return self._x("SELECT * FROM tasks WHERE thread_id=? ORDER BY id", (cid,)).fetchall()
 

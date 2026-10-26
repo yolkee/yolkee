@@ -119,7 +119,7 @@ function procSection(L){
     <button class="arow" data-dadd="procedures"><span class="ar-t"><b style="color:var(--tint)">Add Treatment</b></span></button></div>`;
 }
 function vaccinesTab(L){   // one row per vaccine: latest dose, how many doses; tap for every date
-  const today=new Date().toISOString().slice(0,10), soon=new Date(Date.now()+60*864e5).toISOString().slice(0,10);
+  const today=ymd(new Date()), soon=ymd(new Date(Date.now()+60*864e5));
   const G={};L.forEach((x,i)=>{(G[x.name]=G[x.name]||[]).push({...x,i});});
   const groups=Object.entries(G).map(([n,ds])=>({n,ds:ds.sort((a,b)=>(b.date||"").localeCompare(a.date||"")),nx:ds.map(d=>d.next_due).filter(Boolean).sort()[0]||""}))
     .sort((a,b)=>(b.ds[0].date||"").localeCompare(a.ds[0].date||""));
@@ -127,14 +127,14 @@ function vaccinesTab(L){   // one row per vaccine: latest dose, how many doses; 
   const rows=groups.map((g,k)=>`<button class="arow" data-vxg="${k}"><span class="ar-t"><b>${esc(g.n)}</b><small>${g.ds[0].date?"Last "+esc(hDate(g.ds[0].date)):""}${g.ds.length>1?` · ${g.ds.length} doses`:""}</small></span>
       ${g.nx?`<span class="hx-due ${g.nx<today?"over":g.nx<=soon?"soon":""}">${g.nx<today?"Overdue":"Next "+esc(hDate(g.nx))}</span>`:""}${CHEV}</button>`).join("");
   return `<div class="ahs"><h2>Vaccines</h2></div>
-    <div class="alist">${rows||`<div class="arow" style="cursor:default"><span class="ar-t"><small style="font-size:15px">Vaccines in your reports show up here automatically.</small></span></div>`}
+    <div class="alist">${rows||`<div class="arow" style="cursor:default"><span class="ar-t"><small style="font-size:15px">No vaccines yet</small></span></div>`}
     <button class="arow" data-dadd="immunizations"><span class="ar-t"><b style="color:var(--tint)">Add Vaccine</b></span></button></div>`;
 }
 let VXG=[];
-function vaxGroupSheet(g){
+function vaxGroupSheet(g){if(!g)return;
   sheet({title:"",left:"Done",onOpen:(el,close)=>{el.classList.add("pg-sheet");
       el.querySelectorAll("[data-vxd]").forEach(b=>b.onclick=()=>{close();setTimeout(()=>datedSheet("immunizations",g.ds[+b.dataset.vxd]),300);});
-      el.querySelector("#vxAsk").onclick=()=>{close();healthAllowed(()=>submit(`My ${g.n} vaccine doses: ${g.ds.map(d=>d.date).join(", ")}. What does it protect against, am I up to date, and when should I get the next one?`));};
+      el.querySelector("#vxAsk").onclick=()=>{close();healthAllowed(()=>askChat(`My ${g.n} vaccine doses: ${g.ds.map(d=>d.date).join(", ")}. What does it protect against, am I up to date, and when should I get the next one?`));};
       el.querySelector("#vxAdd").onclick=()=>{close();setTimeout(()=>datedSheet("immunizations",null,g.n),300);};},
     body:`<div class="pg"><div class="pg-top"><h1 class="pg-title" style="margin:0">${esc(g.n)}</h1></div>
       <div class="alist" style="margin:16px 0 0">${g.ds.map((d,k)=>`<button class="arow" data-vxd="${k}"><span class="ar-t"><b>${d.date?esc(hDate(d.date)):"Date unknown"}</b>${d.manual?`<small>Added by you</small>`:`<small>From your records</small>`}</span>${CHEV}</button>`).join("")}
@@ -153,7 +153,7 @@ function datedSheet(kind,old,preset){
       ${old?`<button class="hs-go" id="dtAsk" style="margin-top:22px">Ask ${esc(name())}</button><button class="rm-go" id="dtDel">Delete</button>`:""}`,
     onOpen:(el,close)=>{el.querySelectorAll("[data-vx]").forEach(b=>b.onclick=()=>{el.querySelector("#dtN").value=b.dataset.vx;el.querySelectorAll("[data-vx]").forEach(x=>x.classList.toggle("on",x===b));});
       const dl=el.querySelector("#dtDel");if(dl)dl.onclick=()=>askRemove(vax?"vaccine":"treatment",`${o.name}~${o.date||""}`,o.name,()=>{close();loadHealth();});
-      const ak=el.querySelector("#dtAsk");if(ak)ak.onclick=()=>{close();healthAllowed(()=>submit(vax?`About my ${o.name} vaccine${o.date?" ("+o.date+")":""}: what it protects against, and when I should get the next one.`:`About my ${o.name}${o.date?" ("+o.date+")":""}: what to keep an eye on now, and anything it means for my check-ups.`));};},
+      const ak=el.querySelector("#dtAsk");if(ak)ak.onclick=()=>{close();healthAllowed(()=>askChat(vax?`About my ${o.name} vaccine${o.date?" ("+o.date+")":""}: what it protects against, and when I should get the next one.`:`About my ${o.name}${o.date?" ("+o.date+")":""}: what to keep an eye on now, and anything it means for my check-ups.`));};},
     onRight:async el=>{const n=el.querySelector("#dtN").value.trim();if(!n){toast("Add a name");return false;}
       const add={name:n,date:el.querySelector("#dtD").value,next_due:el.querySelector("#dtX")?.value||"",result:el.querySelector("#dtR")?.value.trim()||""};
       try{await post("/api/health/dated",{kind,add,remove:old?{name:o.name,date:o.date}:null});loadHealth();}catch(e){toast(e.message);return false;}}});
@@ -224,7 +224,7 @@ function medSheet(old){
     onOpen:(el,close)=>{el.querySelectorAll("[data-of]").forEach(b=>b.onclick=()=>el.querySelectorAll("[data-of]").forEach(x=>x.classList.toggle("on",x===b&&!b.classList.contains("on"))));
       setTimeout(()=>{if(!old)el.querySelector("#mdN").focus();},120);
       const dl=el.querySelector("#mdDel");if(dl)dl.onclick=()=>askRemove("med",name0,name0,()=>{close();loadHealth();});
-      const ak=el.querySelector("#mdAsk");if(ak)ak.onclick=()=>{close();healthAllowed(()=>submit(`Tell me about ${old}: what it's for, how to take it, side effects to watch for, and anything it doesn't mix well with among my other medicines.`));};},
+      const ak=el.querySelector("#mdAsk");if(ak)ak.onclick=()=>{close();healthAllowed(()=>askChat(`Tell me about ${old}: what it's for, how to take it, side effects to watch for, and anything it doesn't mix well with among my other medicines.`));};},
     onRight:async el=>{const n=el.querySelector("#mdN").value.trim();if(!n){toast("Add a name");return false;}
       const line=[n,el.querySelector("#mdD").value.trim(),el.querySelector("[data-of].on")?.dataset.of||"",el.querySelector("#mdS").value].filter(Boolean).join(" · ");
       try{await post("/api/health/medications",old?{replace:name0,add:line}:{add:line});memDrop("/api/health");loadHealth();}catch(e){toast(e.message);return false;}}});
@@ -243,13 +243,13 @@ function areaSheet(key){
       stats:(a.metrics||[]).slice(0,3).map(m=>[m.label,String(m.score)]),advice:areaAdvice(x)}):null,
     onOpen:(el,close)=>{el.classList.add("pg-sheet");
       el.querySelectorAll("[data-hm]").forEach(b=>b.onclick=()=>{close();setTimeout(()=>metricSheet(b.dataset.hm),320);});
-      const q=el.querySelector("#arAsk");if(q)q.onclick=()=>{close();healthAllowed(()=>submit(`Look at my ${x.label.toLowerCase()} numbers from Apple Health (score ${a?a.score:"?"}, ${a?a.reason:""}). Explain simply what's going on and give me 2 small things to try.`));};},
+      const q=el.querySelector("#arAsk");if(q)q.onclick=()=>{close();healthAllowed(()=>askChat(`Look at my ${x.label.toLowerCase()} numbers from Apple Health (score ${a?a.score:"?"}, ${a?a.reason:""}). Explain simply what's going on and give me 2 small things to try.`));};},
     body:`<div class="pg"><div class="ar-top"><h1 class="pg-title" style="color:${x.color}">${esc(x.label)}</h1></div>
       ${a?`<div class="ar-sum">${vzGauge(a.score,HLEVEL[a.status],76,7)}<span><b style="color:${HLEVEL[a.status]}">${esc(a.status)}</b><small>${a.dir==="up"?"Better than your usual lately":a.dir==="down"?"Below your usual lately":"Close to your usual"}</small></span>
 </div>
-      ${a.years?.length>=2?`<div class="yr-card"><div class="yr-h"><b>${esc(a.years_of)} by year</b><small>${esc(a.years[0].label)} – ${esc(a.years[a.years.length-1].label)} · ${(k=>k==="sleep"?"hours a night, on average":["steps","distance","flights","energy","exercise"].includes(k)?"average per day":"yearly average")(a.metrics.find(m=>m.label===a.years_of)?.key)}</small></div>
+      ${a.years?.length>=2?`<div class="yr-card"><div class="yr-h"><b>${esc(a.years_of)} by year</b><small>${esc(a.years[0].label)} – ${esc(a.years[a.years.length-1].label)} · ${(k=>k==="sleep"?"hours a night, on average":["steps","distance","flights","energy","exercise"].includes(k)?"average per day":"yearly average")((a.metrics||[]).find(m=>m.label===a.years_of)?.key)}</small></div>
         ${vzChart(a.years.map(y=>({label:y.label,value:y.value})),{kind:"bar",color:x.color,avg:false,unit:""})}</div>`:""}
-      <div class="hp-rows" style="margin:0 0 22px">${a.metrics.map(m=>`<button class="hp-row" data-hm="${m.key}"><span class="hp-n">${esc(m.label)}${m.score<70&&m.note?`<small>${esc(m.note)}</small>`:""}</span>
+      <div class="hp-rows" style="margin:0 0 22px">${(a.metrics||[]).map(m=>`<button class="hp-row" data-hm="${m.key}"><span class="hp-n">${esc(m.label)}${m.score<70&&m.note?`<small>${esc(m.note)}</small>`:""}</span>
         <span class="hp-bar"><i style="width:${m.score}%;background:${HLEVEL[m.score>=85?"Great":m.score>=70?"Good":m.score>=55?"Fair":"Needs attention"]}"></i></span><span class="hp-s">${m.score}</span></button>`).join("")}</div>`:""}
       <div class="ac-list">${x.keys.map(k=>aCard(k,M)).join("")}</div>
       ${a?`<button class="hs-go" id="arAsk" style="margin-top:22px">Ask ${esc(name())}</button>`:""}</div>`});
@@ -260,10 +260,10 @@ function healthAgeSheet(){
   const yrs=f=>f.years?`<b class="${f.years>0?"up":"down"}">${f.years>0?"+":"−"}${Math.abs(f.years)} y</b>`:"";
   const sec=(t,L,tips)=>L.length?`<div class="me-sec" style="margin:18px 0 8px">${t}</div><div class="hf">${L.map(f=>`<div class="hf-r2"><span class="hf-n">${esc(f.label)}<small>${esc(f.detail)}</small>${tips&&f.tip?`<span class="hf-tip">${esc(f.tip)}</span>`:""}${f.why?`<span class="hf-why">${esc(f.why)}</span>`:""}</span>${yrs(f)}</div>`).join("")}</div>`:"";
   sheet({title:"",left:"Done",onOpen:(el,close)=>{el.classList.add("pg-sheet");
-      el.querySelector("#haAsk").onclick=()=>{close();healthAllowed(()=>submit(`My Health Age is about ${ha.health_age} (range ${ha.low}-${ha.high}; I'm ${ha.age}). ${ha.factors.filter(f=>f.counted).map(f=>`${f.label}: ${f.detail} (${f.years>0?"+":""}${f.years} y)`).join("; ")}. Be encouraging: tell me what I'm doing well, then make me a simple 4-week plan for the one or two changes that help most.`));};},
+      el.querySelector("#haAsk").onclick=()=>{close();healthAllowed(()=>askChat(`My Health Age is about ${ha.health_age} (range ${ha.low}-${ha.high}; I'm ${ha.age}). ${ha.factors.filter(f=>f.counted).map(f=>`${f.label}: ${f.detail} (${f.years>0?"+":""}${f.years} y)`).join("; ")}. Be encouraging: tell me what I'm doing well, then make me a simple 4-week plan for the one or two changes that help most.`));};},
     body:`<div class="pg"><div class="ar-top"><span class="ar-i big" style="background:#30b07a">${I(HAGE_I)}</span><h1 class="pg-title">Health Age</h1></div>
       <div class="hage-big"><b>${ha.health_age}</b><span>range ${ha.low}–${ha.high}<br>your age ${ha.age}</span></div>
-      ${pv?`<div class="ha-since ${pv.change<0?"down":pv.change>0?"up":""}">${pv.change<0?`${Math.abs(pv.change)} year${Math.abs(pv.change)===1?"":"s"} younger than in ${esc(new Date(pv.month+"-15").toLocaleDateString("en-US",{month:"long"}))}. Nice work.`:pv.change>0?`Up ${pv.change} since ${esc(new Date(pv.month+"-15").toLocaleDateString("en-US",{month:"long"}))}. Small steps add up.`:`Same as ${esc(new Date(pv.month+"-15").toLocaleDateString("en-US",{month:"long"}))}.`}</div>`:`<div class="ha-since">Check back next month: add new data and see what changed.</div>`}
+      ${pv?`<div class="ha-since ${pv.change<0?"down":pv.change>0?"up":""}">${pv.change<0?`${Math.abs(pv.change)} year${Math.abs(pv.change)===1?"":"s"} younger than in ${esc(new Date(pv.month+"-15").toLocaleDateString("en-US",{month:"long"}))}. Nice work.`:pv.change>0?`Up ${pv.change} since ${esc(new Date(pv.month+"-15").toLocaleDateString("en-US",{month:"long"}))}. Small steps add up.`:`Same as ${esc(new Date(pv.month+"-15").toLocaleDateString("en-US",{month:"long"}))}.`}</div>`:`<div class="ha-since">Updates monthly</div>`}
       ${sec("Doing well",good,true)}${sec("Room to improve",work,true)}${sec("Not counted",skip,false)}
       <p class="foot" style="padding:0;margin-top:14px">An estimate, not a medical test.</p>
       <button class="hs-go" id="haAsk" style="margin-top:18px">Make a Plan with ${esc(name())}</button></div>`});
@@ -288,7 +288,7 @@ function meSheet(){   // birthday as Month · Day · Year pickers (clean everywh
         <label class="cal-f"><span>Height</span><input id="meH" inputmode="decimal" autocomplete="off" placeholder="170 cm" value="${esc(h)}" style="width:170px"></label></div>
         <small class="me-hint" id="meBh" style="padding:6px 20px 0"></small>
         <div class="list" style="margin-top:12px;padding:6px"><div class="seg" style="margin:0">${["Female","Male","Other"].map(x=>`<button data-sex="${x}" class="${me.sex===x?"on":""}">${x}</button>`).join("")}</div></div>
-        <p class="foot">Used for your scores and to read results for your age. Kept on your Mac.</p></div>`,
+        <p class="foot">Used for your scores. Stays on your Mac.</p></div>`,
       onOpen:el=>{el.querySelectorAll("[data-sex]").forEach(b=>b.onclick=()=>el.querySelectorAll("[data-sex]").forEach(x=>x.classList.toggle("on",x===b)));
         const bi=el.querySelector("#meB"),bh=el.querySelector("#meBh");const show=()=>{const v=bornParse(bi.value);bh.textContent=v?"":bi.value.trim()?"Try March 14, 1990 (clear it to remove)":"";};bi.oninput=show;},
       onRight:async el=>{const born=bornParse(el.querySelector("#meB").value);   // empty: no birthday
@@ -299,7 +299,7 @@ function meSheet(){   // birthday as Month · Day · Year pickers (clean everywh
         try{await post("/api/health/me",{born,sex:el.querySelector("[data-sex].on")?.dataset.sex||"",height_cm:cm,context:ctx,});memDrop("/api/health");loadHealth();}catch(e){toast(e.message);return false;}}});
   }).catch(e=>toast(e.message));}
 function healthTiles(M){
-  const day=new Date().toISOString().slice(0,10), today=k=>M[k]&&M[k].latest_day>=new Date(Date.now()-864e5).toISOString().slice(0,10)?M[k].latest:0;
+  const day=ymd(new Date()), today=k=>M[k]&&M[k].latest_day>=ymd(new Date(Date.now()-864e5))?M[k].latest:0;
   const goal=k=>{const s=(M[k]?.series||[]).map(x=>x.value);return s.length?s.reduce((a,b)=>a+b,0)/s.length:0;};
   const ringsOn=M.energy||M.exercise||M.steps;
   const rings=ringsOn?`<div class="hring">${vzRings([{value:today("energy"),goal:Math.max(200,Math.round(goal("energy")/10)*10),color:"#ff375f"},{value:today("exercise"),goal:30,color:"#a6ff00"},{value:today("steps"),goal:10000,color:"#00d7ff"}])}
@@ -345,7 +345,7 @@ async function loadHealth(){
   // visits and doctor's notes (from your hospital's site): short, in the Overview; everything else lives in its own section
   const notes=R.records.filter(r=>!stub(r)&&(r.kind==="visit"||r.kind==="note"||(!r.kind&&!r.values.length&&/visit|note|consult|appointment/i.test(r.title)&&!/immuniz|profile|medication|allerg/i.test(r.title))));
   const sum=R.summary||{groups:[],profile:{}}, prof=sum.profile||{}, hasProf=["allergies","conditions"].some(k=>(prof[k]||[]).length);
-  const imm=prof.immunizations||[], scr=prof.screenings||[], today=new Date().toISOString().slice(0,10), soon=new Date(Date.now()+60*864e5).toISOString().slice(0,10);
+  const imm=prof.immunizations||[], scr=prof.screenings||[], today=ymd(new Date()), soon=ymd(new Date(Date.now()+60*864e5));
   const due=[...imm,...scr].filter(x=>x.next_due&&x.next_due<=soon).sort((a,b)=>a.next_due.localeCompare(b.next_due));
   const dueTxt=x=>x.next_due<today?`Overdue since ${fmtD(x.next_due)}`:`Due ${fmtD(x.next_due)}`;
   const datedRows=(L,k)=>L.map(x=>`<button class="row tap" data-hask="${k}|${esc(x.name)}"><span class="txt"><b>${esc(x.name)}</b><small>${esc([x.date?fmtD(x.date):"",x.result].filter(Boolean).join(" · "))}</small></span>
@@ -362,7 +362,7 @@ async function loadHealth(){
         :`<div class="arow" style="cursor:default"><span class="ar-i" style="background:#34c759">${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}</span><span class="ar-t"><b>Everything in range</b></span></div>`}
         <button class="arow" id="hxAll"><span class="ar-t"><b style="color:var(--tint)">All Results</b></span>${CHEV}</button>
         ${IS_PHONE?"":`<button class="arow" id="hxXls"><span class="ar-t"><b style="color:var(--tint)">Open in Excel</b><small>Documents › Health Records › Health Results.xlsx</small></span>${CHEV}</button>`}</div>`
-      :(keys.length||hasProf||imm.length||scr.length?"":`<div class="hx-empty">${guide({tile:["#fff",'<path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/>',"#ff2d55"],title:"Your health at a glance",sub:"Add a lab report or your Apple Health history. Every result lands here.",go:["hxAdd","Add Data"]})}</div>`)}
+      :(keys.length||hasProf||imm.length||scr.length?"":`<div class="hx-empty">${guide({tile:["#fff",'<path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/>',"#ff2d55"],title:"Your health at a glance",sub:"Add a lab report or Apple Health data",go:["hxAdd","Add Data"]})}</div>`)}
     ${mentalSection(HR.mental)}
     ${vaccinesTab(imm)}
     ${scr.length?`<div class="section"><h3>Check-ups & screenings</h3><div class="list">${datedRows(scr,"screening")}</div></div>`:""}
@@ -376,6 +376,7 @@ async function loadHealth(){
     <button class="row tap ah-drop" id="hPast" type="button"><span class="ah-ic">${I('<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>')}</span>
       <span class="txt"><b>Apple Health</b><small></small><span class="ah-bar"><i></i></span></span><input type="file" id="ahPick" accept=".zip,.xml,application/zip,text/xml" hidden></button>
     <div id="hxOverview">
+    ${d.wear?wearToday(d.wear,d.metrics||{}):""}
     ${keys.length?healthAreas(d):""}
     ${mealsSection(HR.meals)}
     ${procSection(prof.procedures||[])}
@@ -385,6 +386,14 @@ async function loadHealth(){
       ${IS_PHONE?"":`<button class="row tap" id="hrFinder"><span class="txt"><b style="color:var(--tint);font-weight:400">Show in Finder</b></span>${CHEV}</button>`}</div></div>`:""}
     <div style="height:24px"></div>`;
   $("#hxAdd2").onclick=()=>healthAddSheet();
+  {const wa=$("#wtAsk");if(wa)wa.onclick=()=>wearAsk(d.wear);}
+  {const ws=$("#wlSync");if(ws)ws.onclick=async()=>{ws.classList.add("spin");const pid=String(d.wear.source||"").toLowerCase(),was=d.wear.hr_at;   // bring the ring's latest in now
+    try{await post(`/api/health/wearables/${pid}/sync`,{});const o=await api("/api/health/overview");
+      if(o.wear?.hr_at===was)toast(`Up to date. Open the ${d.wear.source} app to sync your ring`);else toast("Synced",true);loadHealth();}
+    catch(e){toast(e.message);}ws.classList.remove("spin");};}
+  {const on=(WR.apps||[]).filter(a=>a.connected).map(a=>a.id);let seen=[];try{seen=JSON.parse(localStorage.getItem("yolkee.wearSeen")||"null");}catch{}   // just connected: say so
+    const fresh=seen?on.filter(x=>!seen.includes(x)):[];try{localStorage.setItem("yolkee.wearSeen",JSON.stringify(on));}catch{}
+    if(fresh.length){const nm=(WR.apps.find(a=>a.id===fresh[0])||{}).name||"It";try{confetti();}catch{}toast(`${nm} is connected 🎉`,true);}}
   el.querySelectorAll("[data-hm]").forEach(b=>b.onclick=()=>metricSheet(b.dataset.hm));
   el.querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>areaSheet(b.dataset.area));
   const hag=$("#hAge");if(hag)hag.onclick=healthAgeSheet;
@@ -417,7 +426,7 @@ async function loadHealth(){
       vaccine:`About my ${x} vaccine: when did I have it, and when should I get the next one?`,
       screening:`About my ${x}: when was the last one, what did it show, and when is the next one due? Help me book it if it's due.`,
       due:`My ${x} is due. Help me get it done: where I can go, and add a reminder.`}[k]||`Tell me about ${x}.`;
-    healthAllowed(()=>submit(q));});
+    healthAllowed(()=>askChat(q));});
   el.querySelectorAll("[data-hx]").forEach(b=>b.onclick=()=>{const r=sum.groups.flatMap(g=>g.rows).find(x=>x.key===b.dataset.hx);if(r)historySheet(r,fmtD);});
   el.querySelectorAll("[data-rec]").forEach(b=>b.onclick=()=>recordSheet(R.records.find(r=>r.id===b.dataset.rec)));
   el.querySelectorAll("[data-pcheck]").forEach(b=>b.onclick=()=>healthAllowed(async()=>{b.disabled=true;
@@ -429,8 +438,7 @@ async function loadHealth(){
 
   el.querySelectorAll("[data-wsync]").forEach(b=>b.onclick=async e=>{e.stopPropagation();b.disabled=true;b.textContent="Syncing…";
     try{const j=await post(`/api/health/wearables/${b.dataset.wsync}/sync`,{});toast(`${j.weeks} week${j.weeks===1?"":"s"} updated`,true);loadHealth();}catch(err){toast(err.message);b.disabled=false;b.textContent="Sync";}});
-  el.querySelectorAll("[data-wear]").forEach(r=>r.onclick=()=>{const w=(WR.apps||[]).find(x=>x.id===r.dataset.wear);
-    actionSheet({title:w.name,actions:[{label:"Sign In Again",fn:()=>wearSheet(w)},{label:"Disconnect",style:"destructive",fn:async()=>{await post(`/api/health/wearables/${w.id}/disconnect`,{});loadHealth();}},{label:"Cancel",style:"cancel"}]});});
+  el.querySelectorAll("[data-wear]").forEach(r=>r.onclick=()=>wearMenu((WR.apps||[]).find(x=>x.id===r.dataset.wear)));
   const hf=$("#hrFinder"); if(hf) hf.onclick=()=>post("/api/health/finder",{}).catch(e=>toast(e.message));
 }
 async function healthSyncNow(btn){   // today's numbers from the iPhone's Health app (the Shortcut)
@@ -442,12 +450,16 @@ async function healthSyncNow(btn){   // today's numbers from the iPhone's Health
   catch(err){toast(err.message);} if(btn)btn.disabled=false;}
 // Add to Health: one place. A lab report (PDF or photo) or your whole Apple Health history (export.zip): drop it, or
 // choose it; Yolkee tells them apart. Three short steps say how to get the export from the iPhone.
-function healthAddSheet(){   // two choices, nothing else: your Apple Health history, or a lab report
+function healthAddSheet(){   // your Apple Health history, a lab report, or an Oura ring / WHOOP band
   const d=HR.overview||{};let view="pick";
   const tile=(id,c,ic,t,sub)=>`<button class="ha-opt" id="${id}"><span class="nb-ai" style="background:${c}">${I(ic)}</span><span><b>${t}</b><small>${sub}</small></span>${CHEV}</button>`;
+  const wears=((HR.wear||{}).apps||[]).filter(w=>w.id==="oura"||w.id==="whoop");
+  const wtile=w=>`<button class="ha-opt" data-wadd="${w.id}">${siteBadge(w.icon,40,w.name)}<span><b>${esc(w.name)}</b><small${w.error?' style="color:var(--red,#ff3b30)"':""}>${
+      w.error?esc(w.error):w.connected?`Connected${w.synced?" · synced "+ago(w.synced)+" ago":""}`:"Sleep, readiness, HRV"}</small></span>${CHEV}</button>`;
   const body=()=>view==="pick"?`<div class="ha">
-      ${tile("haApple","#ff2d55",HEART_I,"Apple Health","Years of steps, heart, sleep and workouts")}
+      ${tile("haApple","#ff2d55",HEART_I,"Apple Health","Steps, heart, sleep")}
       ${tile("haLab","#0a84ff",DOC_I,"Lab Report","A PDF or a photo")}
+      ${wears.length?`<p class="ha-h">Ring or band</p>${wears.map(wtile).join("")}`:""}
       ${IS_PHONE?"":`<p class="ha-drop">Or drop a file here</p>`}</div>`
     :`<div class="ha"><button class="navbtn ha-back" id="haBack">‹ Back</button>
       <div class="ah-steps"><div><i>1</i><span>On your iPhone, open <b>Health</b> and tap your picture</span></div>
@@ -465,7 +477,9 @@ function healthAddSheet(){   // two choices, nothing else: your Apple Health his
       if(q("#haLab"))q("#haLab").onclick=()=>choose("application/pdf,image/*,.txt,.csv,.json");
       if(q("#haBack"))q("#haBack").onclick=()=>{view="pick";draw();};
       if(q("#haPick"))q("#haPick").onclick=()=>choose(".zip,.xml,application/zip,text/xml");
-      if(q("#hSync"))q("#hSync").onclick=e=>healthSyncNow(e.currentTarget);};
+      if(q("#hSync"))q("#hSync").onclick=e=>healthSyncNow(e.currentTarget);
+      sh.querySelectorAll("[data-wadd]").forEach(b=>b.onclick=()=>{const w=wears.find(x=>x.id===b.dataset.wadd);close();
+        if(w.connected)wearMenu(w);else wearSheet(w);});};
     const draw=()=>{sh.querySelector(".sheet-body").innerHTML=body();bind();};bind();
     sh.addEventListener("dragover",e=>e.preventDefault());
     sh.addEventListener("drop",e=>{e.preventDefault();e.stopPropagation();const f=[...(e.dataTransfer?.files||[])];if(f.length){close();addReports(f);}});}});
@@ -485,7 +499,7 @@ async function ahPoll(){
   if(!S.ahWaiting)return; S.ahWaiting=false;
   if(j.error)return toast(j.error);
   const r=j.result||{}; toast(r.days?`${r.days.toLocaleString()} days added`:"Nothing new in it",true); S.hTab="overview"; await loadHealth();
-  if(r.days)healthAllowed(()=>submit(`I just added my full Apple Health history: ${r.days} days from ${r.from} to ${r.to}`+
+  if(r.days)healthAllowed(()=>askChat(`I just added my full Apple Health history: ${r.days} days from ${r.from} to ${r.to}`+
     `${r.workouts?`, ${r.workouts} workouts`:""}${r.clinical?`, ${r.clinical} hospital items`:""}. Call health_summary and break it all down for me: `+
     `activity, heart, sleep, body and workouts. For each, how it has changed over the years and lately, what looks good and what to watch. `+
     `Then 3 small things to try. Short headings and bullets, no long paragraphs.`+
@@ -509,6 +523,66 @@ async function addReports(files){
   if(!done.length)return;
   await loadHealth();
   const t=done.map(r=>`"${r.title}"`).join(", ");
-  healthAllowed(()=>submit(`I added ${done.length>1?done.length+" health reports":"a health report"}: ${t}. Read ${done.length>1?"them":"it"}, save the results, and tell me simply what matters.`),
+  healthAllowed(()=>askChat(`I added ${done.length>1?done.length+" health reports":"a health report"}: ${t}. Read ${done.length>1?"them":"it"}, save the results, and tell me simply what matters.`),
     ()=>toast(done.length>1?`${done.length} reports added`:"Report added",true));
 }
+/* ---------- Today, from your ring or band (Oura, WHOOP): today as it happens first (heart through the day, steps
+   so far, last night, readiness, what to do with it); the past two weeks one tap away. Kept up to date every
+   20 minutes on the Mac (wearables.py), and when you open Health ---------- */
+const WA_I={bolt:'<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>'};
+const wtHM=h=>`${Math.floor(h)}h ${String(Math.round((h%1)*60)).padStart(2,"0")}m`;
+const wtAgo=t=>{if(!t)return "";const m=Math.round((Date.now()/1000-t)/60);return m<1?"just now":m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} d ago`;};
+const wtTag=d=>{if(!d)return "";const t=new Date(d+"T12:00"),n=new Date();if(t.toDateString()===n.toDateString())return "";const y=new Date(n-864e5);return t.toDateString()===y.toDateString()?"yesterday":t.toLocaleDateString("en-US",{weekday:"short"});};
+function wearToday(w,M){M=M||{};const v=w.values||{},u=w.usual||{},D=w.days||{},whoop=w.source==="WHOOP";
+  const tile=(label,val,sub,tone,k)=>val==null?"":`<div class="wt-t ${tone||""}"><small>${esc(label)}${k&&wtTag(D[k])?` <i class="wt-old">${esc(wtTag(D[k]))}</i>`:""}</small><b>${val}</b>${sub?`<em>${esc(sub)}</em>`:""}</div>`;
+  const vs=(k,unit)=>u[k]!=null&&v[k]!=null?`usual ${Math.round(u[k])}${unit}`:"";
+  const r=v.readiness, tone=r==null?"":r>=85?"good":r>=70?"ok":"low";
+  const hrAt=w.hr_at?new Date(w.hr_at):null;
+  return `<div class="wt">
+    <div class="wt-h"><span><b>Today</b><small>${esc(w.source)} · updated ${esc(wtAgo(w.synced))}</small></span><button class="wt-ask" id="wtAsk">Ask About Today</button></div>
+    <div class="wt-top">${r!=null?`<div class="wt-ring ${tone}" style="--p:${Math.min(100,r)}"><b>${Math.round(r)}</b><small>${whoop?"Recovery":"Readiness"}</small></div>`:""}
+      <div class="wt-grid">${tile("Last night",v.sleep!=null?wtHM(v.sleep):null,v.sleepscore!=null?`score ${Math.round(v.sleepscore)}`:"","","sleep")}
+        ${tile("HRV",v.hrv!=null?`${Math.round(v.hrv)}<i>ms</i>`:null,vs("hrv"," ms"),u.hrv&&v.hrv<u.hrv*.8?"low":"","hrv")}
+        ${tile("Resting",v.resting!=null?`${Math.round(v.resting)}<i>bpm</i>`:null,vs("resting",""),u.resting&&v.resting>u.resting+5?"low":"","resting")}
+        ${whoop?tile("Strain",v.strain!=null?v.strain.toFixed(1):null,"","","strain"):tile("Oxygen",v.oxygen!=null?`${v.oxygen}<i>%</i>`:null,"","","oxygen")}</div></div>
+    ${wtLive(w,M)}
+    ${(w.advice||[]).length?`<div class="wt-adv">${w.advice.map(a=>typeof a==="string"?`<p>${esc(a)}</p>`:`<div class="wa ${esc(a.tone||"")}"><span class="wa-i">${I(WA_I[a.icon]||WA_I.bolt)}</span><span><b>${esc(a.title)}</b><small>${esc(a.text)}</small></span></div>`).join("")}</div>`:""}
+    ${wearCharts(M,whoop)}</div>`;}
+/* today so far: the heart through the day (a line from midnight to now) and steps against your usual day */
+function wtLive(w,M){const S=w.hr_series||[],st=M.steps;
+  const today=ymd(new Date()),stepsToday=st?.series?.find(p=>p.day===today)?.value;
+  const usual=st?.series?.length?st.series.filter(p=>p.day!==today).slice(-14).reduce((a,p,_,A)=>a+p.value/A.length,0):0;
+  let hr="";
+  if(S.length>=3){const W=320,H=84,mid=new Date();mid.setHours(0,0,0,0);const t0=mid.getTime(),span=864e5;
+    const pts=S.map(([t,b])=>[(new Date(t).getTime()-t0)/span*W,b]).filter(p=>p[0]>=0&&p[0]<=W);
+    const bs=pts.map(p=>p[1]),lo=Math.min(...bs)-4,hi=Math.max(...bs)+4,y=b=>H-4-(b-lo)/(hi-lo)*(H-8);
+    const d=pts.map((p,i)=>`${i&&p[0]-pts[i-1][0]<W/48?"L":"M"}${p[0].toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+    const nowX=((Date.now()-t0)/span*W).toFixed(1),last=pts[pts.length-1];
+    hr=`<div class="wl-hr"><div class="wl-h"><small>Heart rate today<button class="wl-sync" id="wlSync" aria-label="Sync now">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}</button></small><b>${w.hr?Math.round(w.hr):"–"}<i>bpm</i></b><em>${esc(w.hr_at?new Date(w.hr_at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"")} · range ${Math.round(Math.min(...bs))}–${Math.round(Math.max(...bs))}</em></div>
+      <svg class="wl-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="${nowX}" x2="${nowX}" y1="0" y2="${H}" stroke="currentColor" opacity=".18" stroke-dasharray="2 3"/>
+        <path d="${d}" fill="none" stroke="#ff375f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>${last?`<circle cx="${last[0].toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="3.2" fill="#ff375f"/>`:""}</svg>
+      <div class="wc-x"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span></div></div>`;}
+  const steps=stepsToday!=null?`<div class="wl-st"><small>Steps today</small><b>${Math.round(stepsToday).toLocaleString("en-US")}</b>${usual?`<span class="wl-bar"><i style="width:${Math.min(100,100*stepsToday/usual)}%"></i></span><em>usual day ${Math.round(usual).toLocaleString("en-US")}</em>`:""}</div>`:"";
+  return hr||steps?`<div class="wl">${hr}${steps}</div>`:"";}
+/* the past two weeks, one tap away: every chart on the same 14 days, ending today */
+function wearCharts(M,whoop){
+  const days=[...Array(14)].map((_,i)=>ymd(new Date(Date.now()-(13-i)*864e5)));
+  const C=[["sleep","Sleep","bars","#5e5ce6",x=>wtHM(x)],["readiness",whoop?"Recovery":"Readiness","bars","#34c759",x=>Math.round(x)],
+    ["hrv","HRV","line","#0a84ff",x=>`${Math.round(x)} ms`],["resting","Resting heart rate","line","#ff375f",x=>`${Math.round(x)} bpm`],
+    ["steps","Steps","bars","#ff9f0a",x=>Math.round(x).toLocaleString("en-US")],["sleepscore","Sleep score","line","#7d7aff",x=>Math.round(x)],
+    ["strain","Strain","bars","#30b0c7",x=>x.toFixed(1)]];
+  const cards=C.map(([k,label,kind,col,fmt])=>{const m=M[k];if(!m||!m.series?.length)return "";
+    const by=Object.fromEntries(m.series.map(p=>[p.day,+p.value])),vals=days.map(d=>by[d]??null),got=vals.filter(x=>x!=null);
+    if(got.length<2)return "";const avg=got.reduce((a,b)=>a+b,0)/got.length;
+    return `<div class="wc"><div class="wc-h"><small>${esc(label)}</small><b>avg ${esc(String(fmt(avg)))}</b></div>${wcSVG(vals,kind,col,avg)}
+      <div class="wc-x"><span>${esc(new Date(days[0]+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}))}</span><span>Today</span></div></div>`;}).join("");
+  return cards?`<details class="wc-fold"><summary>Past 2 Weeks</summary><div class="wc-grid">${cards}</div></details>`:"";}
+function wcSVG(vals,kind,col,avg){const W=160,H=54,P=3,got=vals.filter(x=>x!=null);
+  let lo=Math.min(...got,avg),hi=Math.max(...got,avg);if(kind==="bars")lo=0;if(hi===lo){hi+=1;lo-=kind==="bars"?0:1;}
+  const y=v=>H-P-(v-lo)/(hi-lo)*(H-2*P),n=vals.length,step=W/n,ay=y(avg).toFixed(1);let body="";
+  if(kind==="bars"){const bw=Math.max(3,step*.62);body=vals.map((v,i)=>v==null?"":`<rect x="${(i*step+(step-bw)/2).toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5,H-P-y(v)).toFixed(1)}" rx="${Math.min(3,bw/2).toFixed(1)}" fill="${col}" opacity="${i===n-1?1:.45}"/>`).join("");}
+  else{let d="",pen=false,lastI=-1;vals.forEach((v,i)=>{if(v==null){pen=false;return;}d+=`${pen?"L":"M"}${(i*step+step/2).toFixed(1)},${y(v).toFixed(1)}`;pen=true;lastI=i;});
+    body=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${lastI>=0?`<circle cx="${(lastI*step+step/2).toFixed(1)}" cy="${y(vals[lastI]).toFixed(1)}" r="3.2" fill="${col}"/>`:""}`;}
+  return `<svg class="wc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${ay}" y2="${ay}" stroke="currentColor" stroke-dasharray="3 3" opacity=".25"/>${body}</svg>`;}
+function wearAsk(w){const v=w.values||{};const facts=Object.entries(v).map(([k,x])=>`${k} ${x}`).join(", ")+(w.hr?`, heart rate now ${w.hr}`:"");
+  askChat(`My ${w.source} numbers for today: ${facts} (my usual: ${Object.entries(w.usual||{}).map(([k,x])=>`${k} ${x}`).join(", ")}). In a few short lines: how should I take today (training, work, sleep tonight), and one thing to watch. Keep it practical, not medical advice.`,"About my day");}

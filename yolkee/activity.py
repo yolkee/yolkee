@@ -17,13 +17,13 @@ from . import switches
 
 # what Yolkee may do quietly, each one a switch you can turn off (all start on: they're safe and can be undone)
 TRUST = [
-    ("auto_cal_add", "Add confirmed bookings to my calendar", "Flights, reservations and appointments from email"),
-    ("auto_cal_dedupe", "Remove duplicate events", "When the same event shows up twice"),
-    ("auto_cal_links", "Add missing meeting links", "From the invitation email"),
-    ("auto_world", "Mark things done when I say so", "\"I picked up the package\" updates everywhere"),
-    ("night_tidy", "Tidy my memory overnight", "Merges repeats and lets go of old guesses"),
+    ("auto_cal_add", "Add bookings to Calendar", "From your email"),
+    ("auto_cal_dedupe", "Remove duplicate events", ""),
+    ("auto_cal_links", "Add missing meeting links", ""),
+    ("auto_world", "Mark things done", "When you say so"),
+    ("night_tidy", "Tidy memory overnight", ""),
 ]
-ALWAYS_ASK = "Sending, buying, paying and deleting always ask you first."
+ALWAYS_ASK = "Sending and paying always ask you"
 
 
 def allowed(key: str) -> bool:

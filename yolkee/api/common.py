@@ -28,8 +28,8 @@ COOKIE = "yolkee_session"
 SESSION_MAX_AGE = 90 * 24 * 3600
 INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/heic", "application/pdf",
                 "text/plain", "text/csv"}
-LOCK_IDLE = 10 * 60          # with Face ID on, ask again after 10 minutes away
-LOCK_OK = {"/api/passkey/challenge", "/api/passkey/unlock", "/api/logout", "/api/ping", "/api/device/prefs"}
+LOCK_IDLE = 60 * 60          # with Face ID on, ask again after an hour away (the phone has its own lock too)
+LOCK_OK = {"/api/passkey/challenge", "/api/passkey/unlock", "/api/passkey/faceunlock", "/api/logout", "/api/ping", "/api/device/prefs"}
 PUBLIC = {"/", "/login", "/setup", "/manifest.webmanifest", "/sw.js", "/icon-192.png", "/icon-512.png",
           "/apple-touch-icon.png", "/api/login", "/api/ping"}
 

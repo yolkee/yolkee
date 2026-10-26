@@ -24,7 +24,8 @@ from pathlib import Path
 from . import switches
 
 
-MINIMIZED = "Chrome's Yolkee window is minimized on your Mac, so the page can't be shown."
+# only for a Chrome you opened yourself (without the flags below): minimized, it stops drawing pages
+PAUSED = "Paused while Chrome is minimized"
 OUTDATED = ("Chrome is still running the old Yolkee extension. In Chrome, open chrome://extensions and click ↻ on Yolkee. "
             "You only need to do this once; after that it updates by itself.")
 
@@ -41,10 +42,9 @@ def _front_app() -> str:
     import subprocess, sys
     if sys.platform != "darwin":
         return ""
-    try:
-        asn = subprocess.run(["/usr/bin/lsappinfo", "front"], capture_output=True, text=True, timeout=2).stdout.strip()
-        o = subprocess.run(["/usr/bin/lsappinfo", "info", "-only", "name", asn], capture_output=True, text=True, timeout=2).stdout
-        m = re.search(r'"(?:LSDisplayName|name)"\s*=\s*"([^"]+)"', o)
+    try:   # `lsappinfo info` answers nothing for the front app's ASN on current macOS; `list` marks it "(in front)"
+        o = subprocess.run(["/usr/bin/lsappinfo", "list"], capture_output=True, text=True, timeout=3).stdout
+        m = re.search(r'"([^"]+)"\s+ASN:[^\n]*\(in front\)', o)
         return m.group(1) if m else ""
     except Exception:
         return ""
@@ -53,32 +53,42 @@ def _front_app() -> str:
 def open_chrome(*args: str, back: bool = False) -> None:
     """Open your Chrome on the Mac (a page, or --args). Always `open -n`: Yolkee's own browser runs the same Chrome
     app (its own profile, no window), and while it runs a plain `open -a` only pokes that one, so yours never starts.
-    With -n a new Chrome starts on your profile; if yours is already open, it hands the page over to it and exits."""
+    With -n a new Chrome starts on your profile; if yours is already open, it hands the page over to it and exits.
+    back: started by Yolkee for its own work: hidden (-j), so it never jumps in front of you (-g alone doesn't stop
+    Chrome bringing itself forward as it starts; measured)."""
     import subprocess
-    subprocess.Popen(["open", "-n", *(["-g"] if back else []), "-a", "Google Chrome", *args])
+    subprocess.Popen(["open", "-n", *(["-g", "-j"] if back else []), "-a", "Google Chrome", *args])
 
 
 # Chrome as Yolkee starts it: no "debugging this browser" bar, and its window keeps drawing while it's behind yours
-CHROME_FLAGS = ("--silent-debugger-extension-api", "--disable-backgrounding-occluded-windows")
-
-UNMINIMIZE = """on run argv
-  tell application "Google Chrome"
-    repeat with w in (every window whose minimized is true)
-      if URL of active tab of w is item 1 of argv then set minimized of w to false
-    end repeat
-  end tell
-end run"""
+# Chrome as Yolkee starts it: no "debugging this browser" bar, and its pages keep drawing while its windows are
+# behind yours, minimized or hidden (without these the live view freezes; with them it keeps going, measured)
+CHROME_FLAGS = ("--silent-debugger-extension-api", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding")
 
 
-def _unminimize(url: str) -> None:
-    """Put back the minimized Chrome window showing this page (Yolkee's), behind your windows. Yours stay put."""
+def chrome_drawing_flags() -> bool | None:
+    """Is your Chrome running with those flags? None: Chrome isn't running (or this isn't a Mac)."""
     import subprocess, sys
-    if sys.platform != "darwin" or not re.match(r"^https?://", url or ""):
-        return
+    if sys.platform != "darwin":
+        return None
     try:
-        subprocess.run(["/usr/bin/osascript", "-e", UNMINIMIZE, url], capture_output=True, timeout=5)
+        o = subprocess.run(["/bin/ps", "-axo", "args="], capture_output=True, text=True, timeout=3).stdout
     except Exception:
-        pass
+        return None
+    mains = [ln for ln in o.splitlines() if ln.startswith("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+             and "--type=" not in ln and "--user-data-dir=" not in ln and "--headless" not in ln]
+    if not mains:
+        return None
+    return all(f in mains[0] for f in CHROME_FLAGS[1:])
+
+def chrome_restores_tabs() -> bool:
+    """Is your Chrome set to continue where you left off (so a restart brings your windows back)? Only that setting
+    is read from Chrome's preferences."""
+    try:
+        p = Path.home() / "Library/Application Support/Google/Chrome/Default/Preferences"
+        return int(((json.loads(p.read_text()).get("session") or {}).get("restore_on_startup") or 0)) == 1
+    except Exception:
+        return False
 
 
 def _keep_front(prev: str, tries: int = 4) -> None:
@@ -337,6 +347,9 @@ class ChromeLink:
                     m = json.loads(msg.data)
                 except Exception:
                     continue
+                if m.get("ev") == "frame":            # the live view: a new picture of a page you're watching
+                    self._on_frame(m)
+                    continue
                 f = self._wait.pop(m.get("id"), None) if "id" in m else None
                 if f and not f.done():
                     f.set_result(m)
@@ -389,7 +402,7 @@ class ChromeLink:
 
     async def call(self, cmd: str, timeout: float = 30, **kw):
         if not self.connected and not await self.wake():
-            raise Blocked("Chrome isn't open on the Mac and didn't start. Open Chrome there and try again.")
+            raise Blocked("Open Chrome on your Mac")
         self._n += 1
         i = self._n
         f = asyncio.get_running_loop().create_future()
@@ -791,19 +804,19 @@ class ChromeLink:
         last = self.__dict__.setdefault("_last_shot", {})
         jobs = self.__dict__.setdefault("_shot_jobs", {})
         job = jobs.get(t)
-        tucked = job is not None and job.done() and not job.cancelled() and str(job.exception() or "") == MINIMIZED
+        tucked = job is not None and job.done() and not job.cancelled() and str(job.exception() or "") == PAUSED
         if job is None or job.done():
             job = jobs[t] = asyncio.ensure_future(self._capture(t))
         try:
             return await asyncio.wait_for(asyncio.shield(job), 1.5 if t in last else 9)
         except asyncio.TimeoutError:
             if tucked:                 # say so (with a button), rather than a picture that never changes
-                raise Blocked(MINIMIZED)
+                raise Blocked(PAUSED)
             if t in last:
                 return last[t]
-            raise Blocked("The page is still drawing on your Mac.")
+            raise Blocked("Loading…")
         except Blocked as e:
-            if t in last and str(e) != MINIMIZED:   # never a frozen chat: the last picture until a new one comes
+            if t in last and str(e) != PAUSED:   # never a frozen chat: the last picture until a new one comes
                 return last[t]
             raise
 
@@ -818,13 +831,48 @@ class ChromeLink:
         try:
             r = await self.cdp(t, "Page.captureScreenshot", {"format": "jpeg", "quality": 55}, timeout=4)
         except Blocked:                   # walled off, or Chrome slow to draw a window in the back: the other way
-            if await self._tucked(t):     # minimized: nothing to take, and never popped back up by itself
-                raise Blocked(MINIMIZED)
+            if await self._tucked(t) and chrome_drawing_flags() is False:   # minimized, and this Chrome stops drawing
+                raise Blocked(PAUSED)
             r = await self.call("fbShot", tab=t, timeout=4)
         data = base64.b64decode(r.get("data", ""))
         if data:
             last[t] = data
         return data or last.get(t, b"")
+
+    # ---- the live view: Chrome sends a picture each time the page changes, to everyone watching it ------------
+    def _on_frame(self, m: dict) -> None:
+        try:
+            t, data = int(m.get("tab")), base64.b64decode(str(m.get("data", "")))
+        except (TypeError, ValueError):
+            return
+        if not data:
+            return
+        self.__dict__.setdefault("_last_shot", {})[t] = data
+        for q in self.__dict__.setdefault("_watchers", {}).get(t, ()):
+            if q.full():
+                try:
+                    q.get_nowait()             # only the newest picture matters
+                except asyncio.QueueEmpty:
+                    pass
+            q.put_nowait(data)
+
+    def watch(self, t: int) -> asyncio.Queue:
+        q: asyncio.Queue = asyncio.Queue(maxsize=1)
+        self.__dict__.setdefault("_watchers", {}).setdefault(t, set()).add(q)
+        return q
+
+    def unwatch(self, t: int, q: asyncio.Queue) -> bool:
+        """Stop watching; True when nobody else watches that page (then the screencast can stop)."""
+        w = self.__dict__.setdefault("_watchers", {})
+        w.get(t, set()).discard(q)
+        if not w.get(t):
+            w.pop(t, None)
+            return True
+        return False
+
+    async def live(self, t: int, on: bool, phone: bool = False) -> None:
+        size = {"maxWidth": 1000, "maxHeight": 2400} if phone else {"maxWidth": 1600, "maxHeight": 1200}
+        await self.call("live", tab=t, on=on, quality=60, timeout=6, **size)
 
     async def _tucked(self, t: int) -> bool:
         """Is its window minimized? (Yolkee never un-minimizes it by itself: Chrome would pop up in front of you.)"""
@@ -833,15 +881,10 @@ class ChromeLink:
         except Blocked:
             return False                  # an older extension: it refreshes itself on the next connect
 
-    async def unhide(self, task: int) -> None:
-        """You tapped Show it: put the minimized window back behind your windows; the app you're in stays in front."""
-        t = await self.tab(task, create=False)
-        if t is None:
-            raise Blocked("No page.")
-        front = await asyncio.to_thread(_front_app)
-        url = await self._url(t)
-        await asyncio.to_thread(_unminimize, url)
-        asyncio.get_running_loop().run_in_executor(None, _keep_front, front)
+    async def restart_for_live(self) -> None:
+        """You tapped Restart Chrome: it comes back (hidden, never in front of you) with the flags that keep pages drawing."""
+        await asyncio.to_thread(self.restart_quiet)
+        await self.wake()
 
     def hold(self, task: int, on: bool) -> None:
         """Take Over (on): the agent's browser steps wait while the page is yours. Done (off): it goes on."""
@@ -855,12 +898,16 @@ class ChromeLink:
 
     @staticmethod
     def restart_quiet() -> None:
-        """Restart Chrome so it runs without the "debugging this browser" bar (Chrome reopens your windows if it's set
-        to continue where you left off)."""
+        """Restart Chrome the way Yolkee starts it: no "debugging this browser" bar, pages that keep drawing out of
+        sight, and hidden, so it never jumps in front of you (Chrome reopens your windows if it's set to continue
+        where you left off; click Chrome in the Dock to see them)."""
         import subprocess
         subprocess.run(["osascript", "-e", 'tell application "Google Chrome" to quit'], timeout=20)
-        time.sleep(2)
-        open_chrome("--args", *CHROME_FLAGS)
+        for _ in range(30):                   # wait until it has really gone, or the new one just pokes the old
+            if chrome_drawing_flags() is None:
+                break
+            time.sleep(0.5)
+        open_chrome("--args", *CHROME_FLAGS, back=True)
 
     # ---- you, inside the app: the page shown live, your taps and typing go to it (Chrome stays in the back) ------
     YOU = -1                                     # the tab you sign in with (adding an insurer, a site): not an AI task

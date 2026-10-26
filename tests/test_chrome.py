@@ -574,7 +574,7 @@ def test_opening_your_chrome_starts_it_even_while_yolkees_own_browser_runs(monke
     chrome.open_chrome("https://www.google.com")
     chrome.open_chrome("--args", "--silent-debugger-extension-api", back=True)
     assert ran == [["open", "-n", "-a", "Google Chrome", "https://www.google.com"],
-                   ["open", "-n", "-g", "-a", "Google Chrome", "--args", "--silent-debugger-extension-api"]]
+                   ["open", "-n", "-g", "-j", "-a", "Google Chrome", "--args", "--silent-debugger-extension-api"]]
     for f in ("chrome.py", "api/browser.py"):                   # every place that opens your Chrome goes through it
         assert '"open", "-a", "Google Chrome"' not in (ROOT / "yolkee" / f).read_text()
         assert '"open", "-g", "-a", "Google Chrome"' not in (ROOT / "yolkee" / f).read_text()
@@ -601,10 +601,17 @@ def test_starting_your_chrome_hands_the_front_back(monkeypatch):
     assert {"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Delete"} <= set(chrome.ChromeLink.KEYS)
 
 
-def test_a_minimized_window_is_never_popped_back_up_by_itself(monkeypatch):
-    """You minimized Chrome's Yolkee window: Yolkee doesn't pop it back (Chrome jumping in front of you, again and
-    again). The live view says so, with a button; only that puts it back behind your windows."""
+def test_chrome_never_pops_up_and_a_minimized_page_stays_live(monkeypatch):
+    """Measured on a real Chrome: started with -g alone it jumps in front of you, started hidden (-j) it doesn't;
+    with the drawing flags its pages keep coming even minimized or hidden. Yolkee starts it that way, and only a
+    Chrome you opened yourself (without them) ever pauses: then one calm line offers Restart Chrome (nothing pops)."""
+    import subprocess
     from yolkee.browser import Blocked
+    assert {"--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"} <= set(chrome.CHROME_FLAGS)
+    ran = []
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: ran.append(cmd))
+    chrome.open_chrome("--args", *chrome.CHROME_FLAGS, back=True)
+    assert ran[-1][:5] == ["open", "-n", "-g", "-j", "-a"]                   # hidden: never in front of you
     link = chrome.ChromeLink.__new__(chrome.ChromeLink)
     calls = []
 
@@ -613,37 +620,82 @@ def test_a_minimized_window_is_never_popped_back_up_by_itself(monkeypatch):
 
     async def call(cmd, timeout=0, **kw):
         calls.append(cmd)
-        return {"state": "minimized"} if cmd == "winState" else {"url": "https://www.starbucks.com/"} if cmd == "tab" else {}
+        return {"state": "minimized"} if cmd == "winState" else {"data": base64.b64encode(b"jpg").decode()}
+    link.cdp, link.call = cdp, call
+    monkeypatch.setattr(chrome, "chrome_drawing_flags", lambda: True)    # Yolkee's Chrome: no pause at all
+    assert asyncio.run(link._capture(7)) == b"jpg"
+    monkeypatch.setattr(chrome, "chrome_drawing_flags", lambda: False)   # a Chrome you opened yourself
+    try:
+        asyncio.run(link._capture(7))
+    except Blocked as e:
+        assert str(e) == chrome.PAUSED and "minimized" in chrome.PAUSED
+    else:
+        raise AssertionError("paused")
+    assert not hasattr(chrome, "_unminimize")                             # nothing ever pops a window back up
 
-    async def tab(task, create=True):
-        return 7
-    link.cdp, link.call, link.tab = cdp, call, tab
-    put_back = []
-    monkeypatch.setattr(chrome, "_unminimize", put_back.append)
-    monkeypatch.setattr(chrome, "_front_app", lambda: "Yolkee")
-    monkeypatch.setattr(chrome, "_keep_front", lambda prev, tries=4: None)
-    link._last_shot = {7: b"old"}
+
+def test_front_app_reads_lsappinfo_list(monkeypatch):
+    """`lsappinfo info` answers nothing for the front app on current macOS (so Yolkee never knew which app you were
+    in, and couldn't hand the front back); `list` marks it."""
+    import subprocess
+    import sys as _sys
+    out = '53) "Google Chrome" ASN:0x0-1:\n    bundleID="com.google.Chrome"\n54) "Yolkee" ASN:0x0-5139134: (in front) \n'
+    monkeypatch.setattr(_sys, "platform", "darwin")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: type("R", (), {"stdout": out})())
+    assert chrome._front_app() == "Yolkee"
+
+def test_live_view_pushes_pictures_and_takes_your_taps(tmp_path, monkeypatch):
+    """The live view is one open link: Chrome's pictures come down as the page changes (no asking every half
+    second) and taps or scrolling go up the same way. Only this page may open it, and it stops when you leave."""
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
 
     async def go():
-        try:
-            await link._capture(7)
-        except Blocked as e:
-            assert str(e) == chrome.MINIMIZED
-        else:
-            raise AssertionError("no picture to take")
-        assert "fbShot" not in calls and not put_back                     # nothing popped up
-        for _ in range(3):                                                 # the live view: it says so, even with an old picture
-            try:
-                await link.shot(chrome.ChromeLink.YOU)
-            except Blocked as e:
-                if str(e) == chrome.MINIMIZED:
+        core = Core(make_cfg(tmp_path))
+        fe = WebFrontend(core)
+        ch = fe.chrome
+        calls, scrolls = [], []
+
+        class Sock:
+            closed = False
+
+            async def close(self):
+                pass
+        ch.ws = Sock()
+        ch.tabs[ch.YOU] = 7
+
+        async def call(cmd, timeout=0, **kw):
+            calls.append((cmd, kw.get("on")))
+            return {}
+        ch.call = call
+
+        async def you_scroll(task, dy, fx=0.5, fy=0.5, dx=0):
+            scrolls.append((task, dy, fx, fy))
+        ch.you_scroll = you_scroll
+        async with TestClient(TestServer(fe.app)) as c:
+            core.db.add_login_code("lv")
+            await c.post("/api/login", json={"code": "lv"})
+            host = f"{c.server.host}:{c.server.port}"
+            bad = await c.get("/api/chrome/live?task=-1", headers={"Origin": "https://evil.example"})
+            assert bad.status == 403                                   # another site can't open it with your cookie
+            ws = await c.ws_connect("/api/chrome/live?task=-1", headers={"Origin": f"http://{host}"})
+            for _ in range(50):
+                if ("live", True) in calls:
                     break
-            await asyncio.sleep(0)
-        else:
-            raise AssertionError("the live view never said it's minimized")
-        assert not put_back
-        await link.unhide(chrome.ChromeLink.YOU)                          # you tapped Show it
-        assert put_back == ["https://www.starbucks.com/"]
+                await asyncio.sleep(0.02)
+            assert ("live", True) in calls                             # Chrome starts sending pictures
+            ch._on_frame({"tab": 7, "data": base64.b64encode(b"jpg1").decode()})
+            msg = await asyncio.wait_for(ws.receive(), 3)
+            assert msg.type == WSMsgType.BINARY and msg.data == b"jpg1"
+            await ws.send_json({"op": "scroll", "dy": 120, "x": 0.25, "y": 0.75})
+            for _ in range(50):
+                if scrolls:
+                    break
+                await asyncio.sleep(0.02)
+            assert scrolls == [(ch.YOU, 120.0, 0.25, 0.75)]           # your scroll, where your pointer was
+            await ws.close()
+            for _ in range(50):
+                if ("live", False) in calls:
+                    break
+                await asyncio.sleep(0.02)
+            assert ("live", False) in calls                            # nobody watching: it stops
     asyncio.run(go())
-    assert "whose minimized is true" in chrome.UNMINIMIZE and "item 1 of argv" in chrome.UNMINIMIZE
-    assert "--disable-backgrounding-occluded-windows" in chrome.CHROME_FLAGS     # keeps drawing behind your windows

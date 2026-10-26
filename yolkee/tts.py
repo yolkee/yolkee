@@ -9,11 +9,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import subprocess
 import tempfile
-import urllib.request
 from pathlib import Path
 
 from . import providers, switches
@@ -145,7 +143,20 @@ def synth_mac(text: str, lang: str, persona: str) -> tuple[bytes, str]:
 
 # ---- entry point ------------------------------------------------------------------------------
 def engine() -> str:
-    return "mac"                                            # free voices only
+    """"natural" once the free on-Mac model is added (natural.py), else the Mac's own voices."""
+    from . import natural
+    return "natural" if switches.get("voice_natural") is not False and natural.ready() else "mac"
+
+
+def synth_natural(text: str, persona: str) -> tuple[bytes, str]:
+    from . import natural
+    chosen = str(switches.get("voice_name") or "")
+    who = chosen[4:] if chosen.startswith("nat:") else natural.PERSONA.get(persona, "af_heart")
+    with tempfile.TemporaryDirectory() as d:
+        w, m4a = Path(d) / "v.wav", Path(d) / "v.m4a"
+        w.write_bytes(natural.wav(text, who, 1.0))
+        subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(w), str(m4a)], check=True, capture_output=True, timeout=60)
+        return m4a.read_bytes(), "audio/mp4"
 
 
 def speak(text: str, persona: str) -> tuple[bytes, str]:
@@ -154,12 +165,19 @@ def speak(text: str, persona: str) -> tuple[bytes, str]:
         raise RuntimeError("Nothing to read.")
     lang = language(text)
     eng = engine()
-    key = hashlib.sha256(f"{eng}|{persona}|{text}".encode()).hexdigest()[:24]
+    key = hashlib.sha256(f"{eng}|{switches.get('voice_name') or ''}|{persona}|{text}".encode()).hexdigest()[:24]
     for ext, mime in (("mp3", "audio/mpeg"), ("m4a", "audio/mp4")):
         f = _cache_dir() / f"{key}.{ext}"
         if f.exists():
             return f.read_bytes(), mime
-    data, mime = synth_mac(text, lang, persona)
+    chosen = str(switches.get("voice_name") or "")
+    if eng == "natural" and lang == "en" and not chosen.startswith("mac:"):
+        try:
+            data, mime = synth_natural(text, persona)
+        except Exception:
+            data, mime = synth_mac(text, lang, persona)
+    else:
+        data, mime = synth_mac(text, lang, persona)
     (_cache_dir() / f"{key}.{'mp3' if mime == 'audio/mpeg' else 'm4a'}").write_bytes(data)
     files = sorted(_cache_dir().iterdir(), key=lambda p: p.stat().st_mtime)
     for old in files[:-200]:                        # keep the cache small

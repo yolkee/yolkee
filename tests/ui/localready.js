@@ -20,8 +20,8 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{await W(2500);const d=dom.window.document;
   const card=d.querySelector("#lhCard");
   console.log("home card:",card&&/Bonsai 2 4B fits this Mac/.test(card.textContent)&&/8 GB memory/.test(card.textContent)?"yes":"Error: no suggestion");
-  const grid=d.querySelector("#askGrid");   // an offer from Yolkee comes after your own things, not above them
-  console.log("after Ask:",grid&&card&&(grid.compareDocumentPosition(card)&dom.window.Node.DOCUMENT_POSITION_FOLLOWING)?"yes":"Error: install card above Ask");
+  const hi=d.querySelector("#today");   // an offer from Yolkee comes after your day, never above it
+  console.log("after your day:",hi&&card&&(hi.compareDocumentPosition(card)&dom.window.Node.DOCUMENT_POSITION_FOLLOWING)&&!d.querySelector("#v-chat #askGrid")?"yes":"Error: install card above your day");
   d.querySelector("#lhGo").click();await W(500);
   const sh=[...d.querySelectorAll(".sheet")].pop();
   console.log("ready shown:",/Ready/.test(sh?.querySelector(".la-hero")?.textContent||"")?"yes":"Error: not ready");

@@ -27,13 +27,13 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  ok(/sign by Friday/.test(rows()[0].textContent),"with why, in a line");
  ok(!t.includes("Sam"),"texts stay in the Inbox");
  ok(!t.includes("Old Sender"),"an email from days ago isn't: only today's");
- ok(t.includes("Plan a Trip"),"chats are still there");
+ ok(!t.includes("Working on it")&&!t.includes("Plan a Trip"),"what's working in Chat isn't repeated on Home");
  const fy=d.querySelector("#v-chat #forYou")?.textContent||"";
  ok(!/Reply to Dana/.test(fy)&&/power bill/.test(fy),"Right Now doesn't show the same email twice");
  rows()[0].click();await W(600);
  const rd=d.querySelector(".rd-sheet");ok(rd&&/sign the lease/.test(rd.textContent),"tap: the whole email opens");
  const rb=rd?.querySelector("[data-mreply]");ok(rb&&/Reply/.test(rb.textContent),"with Reply");
- let asked="";w.submit=(q)=>{asked=q;};rb&&rb.click();await W(300);
+ let asked="";w.submit=(q)=>{asked=q;};w.askChat=(q)=>{asked=q;return Promise.resolve(0);};rb&&rb.click();await W(300);
  let ask=d.querySelector("#rpGist");ok(ask&&/What do you want to say/.test(d.querySelector("#layer .sheet").textContent)&&/to Dana Lee/.test(d.querySelector("#layer .sheet").textContent)&&!asked,"Reply asks what you want to say first, nothing drafted yet");
  ok(d.querySelector("#rpGo").disabled,"…the arrow waits for your words");
  ask.value="Yes, I'll sign Thursday";ask.dispatchEvent(new w.Event("input"));d.querySelector("#rpGo").click();await W(200);

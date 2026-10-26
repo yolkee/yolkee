@@ -8,7 +8,7 @@ const FY_I={reply:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/>'
 function knowOn(){try{const d=new Date(),t=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;   // kept like FY, so the row is there on the first paint instead of pushing Home down
   return localStorage.getItem("yolkee.fyKnow")==="1"&&localStorage.getItem("yolkee.knowLater")!==t;}catch{return false;}}
 var FY_KNOW=knowOn();
-const FY_KNOW_ITEM={id:"know",kind:"know",label:"Let Me Get to Know You",why:"A few quick questions, so I can help better"};
+const FY_KNOW_ITEM={id:"know",kind:"know",label:"Let Me Get to Know You",why:""};
 function forYouHTML(){const onHome=new Set(goMail().map(m=>"reply:"+m.id));   // already in Going On: not twice
   const it=[...(FY||[]).filter(x=>!onHome.has(x.id)),...(FY_KNOW?[FY_KNOW_ITEM]:[])].slice(0,3);if(!it.length)return "";
   return `<div class="section fy-sec">${secH("Right Now")}<div class="list">${it.map(x=>`<div class="row tap fy" data-fy="${esc(x.id)}" data-k="${esc(x.kind||"")}"><span class="fy-i">${I(FY_I[x.kind]||FY_I.start)}</span><span class="txt"><b>${esc(x.label)}</b>${x.why?`<small>${esc(x.why)}</small>`:""}</span><button class="fy-x" data-fyx="${esc(x.id)}" aria-label="Not now">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>`).join("")}</div></div>`;}
@@ -117,7 +117,12 @@ function askTiles(){const open=ASK_OPEN,R=askRank(),list=open?R:R.slice(0,ASK_MA
   return list.map(askTile).join("")+(open?`<button class="ask-t ask-new" id="askNew"><span class="ask-i">${I('<path d="M12 5v14M5 12h14"/>')}</span><b>Your Own</b></button>`:"");}
 var ASK_OPEN=false;
 const askChev=()=>`<button class="ask-more ${ASK_OPEN?"open":""}" id="askMore" aria-label="${ASK_OPEN?"Show fewer":"Show all"}" aria-expanded="${ASK_OPEN}"><span>${ASK_OPEN?"Less":"All"}</span><svg viewBox="0 0 12 12" width="12" height="12"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`;
-function askPaint(){const g=$("#askGrid");if(g){g.innerHTML=askTiles();g.classList.toggle("open",ASK_OPEN);bindAsk(g);}const m=$("#askMore");if(m)m.outerHTML=askChev(),bindAskMore();}
+function askPaint(){const g=$("#askGrid");if(g){g.innerHTML=askTiles();g.classList.toggle("open",ASK_OPEN);bindAsk(g);}const m=$("#askMore");if(m)m.outerHTML=askChev(),bindAskMore();askRowPaint();}
+// Chat and Home: the shortcuts you use most, one row above the field (Log a Meal, Catch Me Up…); All opens every one
+const askChip=x=>`<button class="ask-c" data-p="${esc(x.prompt)}" data-l="${esc(x.label)}" data-id="${esc(x.id)}"${x.mine?' data-mine="1"':""}>${I(x.ic)}<span>${esc(x.label)}</span></button>`;
+function askRowPaint(){const r=$("#askRow");if(!r)return;const on=tab()==="chat"&&!(document.getElementById("input")?.value||"").trim();r.hidden=!on;if(!on)return;
+  const h=askHome().map(askChip).join("")+`<button class="ask-c ask-all" id="askAll">All</button>`;if(r.dataset.h!==h){r.innerHTML=h;r.dataset.h=h;bindAsk(r);
+    r.querySelector("#askAll").onclick=()=>{ASK_OPEN=true;sheet({title:"Shortcuts",left:"Done",body:`<div class="ask-grid open" id="askGrid">${askTiles()}</div>`,onOpen:(el,close)=>{bindAsk(el);el.addEventListener("click",e=>{if(e.target.closest("[data-p]"))close();});}});};}}
 function bindAskMore(){const m=$("#askMore");if(m)m.onclick=()=>{ASK_OPEN=!ASK_OPEN;askPaint();};}
 async function plugAsksLoad(){try{const j=await api("/api/plugins");PLUG_ASKS=j.asks||[];askPaint();}catch{}}
 async function askLoad(){plugAsksLoad();try{const j=await api("/api/shortcuts");ASK={home:j.home,custom:j.custom||[],uses:{...(j.uses||{}),...Object.fromEntries(Object.entries(askState().uses||{}).filter(([k,v])=>v>((j.uses||{})[k]||0)))}};store.set("yolkee.ask",JSON.stringify(ASK));askPaint();}catch{}}
@@ -140,7 +145,7 @@ function bindAsk(root){root.querySelectorAll("[data-p]").forEach(b=>{b.onclick=(
 function askNewSheet(done){
   sheet({title:"New Shortcut",left:"Cancel",right:"Add",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
       <input class="inp" id="anL" placeholder="Name, e.g. Morning Run" maxlength="24" autocomplete="off"><div style="border-top:.5px solid var(--sep)"></div>
-      <textarea class="inp" id="anP" rows="4" placeholder="What should ${esc(name())} do? e.g. Check the weather and plan a 5k route near home" maxlength="600"></textarea></div>
+      <textarea class="inp" id="anP" rows="4" placeholder="What should it do?" maxlength="600"></textarea></div>
       </div>`,
     onOpen:el=>setTimeout(()=>el.querySelector("#anL").focus(),200),
     onRight:el=>{const l=el.querySelector("#anL").value.trim(),pr=el.querySelector("#anP").value;if(!l||!pr.trim()){toast("Add a name and what to do");return false;}
@@ -167,7 +172,7 @@ function slotOf(h){return h>=23||h<5?"night":h<12?"morning":h<18?"afternoon":"ev
 function homeNow(){
   const h=new Date().getHours(), slot=slotOf(h), you=S.youName?`, ${S.youName}`:"";
   const g={night:`Still up${you}?`,morning:`Good morning${you}`,afternoon:`Good afternoon${you}`,evening:`Good evening${you}`}[slot];
-  const fallback=slot==="night"?"It's late. Time to rest, the rest can wait.":"What can I do for you?";
+  const fallback=slot==="night"?"Time to rest.":"What can I do for you?";
   const sameSlot=S.home&&S.home.slot===slot;
   return {slot, greeting:g, line:(sameSlot&&S.home.line)||fallback, items:(sameSlot&&S.home.items)||[], people:(S.home&&S.home.people)||[], report:(S.home&&S.home.report)||null};
 }
@@ -224,7 +229,7 @@ async function weatherSheet(){
       <div style="padding:4px 16px 20px"><button class="btn-wide" id="wxAsk">Ask ${esc(name())}</button></div></div>`,
     onOpen:(sh,close)=>{
       sh.querySelectorAll("[data-u]").forEach(b=>b.onclick=async()=>{if(b.dataset.u===cur)return;try{await post("/api/daily",{temp_unit:b.dataset.u});close();loadHome();setTimeout(weatherSheet,250);}catch(e){toast(e.message);}});
-      sh.querySelector("#wxAsk").onclick=()=>{close();nav("#/chat");setChat(null);setTimeout(()=>submit("Look at today's weather where I am. What should I wear this morning, afternoon and evening, and anything I should plan around?"),200);};
+      sh.querySelector("#wxAsk").onclick=()=>{close();askChat("Look at today's weather where I am. What should I wear this morning, afternoon and evening, and anything I should plan around?","Today's weather");};
     }});
 }
 async function loadHome(){
@@ -232,6 +237,8 @@ async function loadHome(){
   if(LOC.on()){const p=await LOC.now();if(p)q=`?lat=${p.lat.toFixed(4)}&lon=${p.lon.toFixed(4)}`;}
   try{S.home=await api("/api/home"+q);}catch{return;}
   const H=homeNow(), hh=$("#helloH"), hp=$("#helloP");
+  {const mb=$("#homeMeeting");if(mb){const h=meetingHTML();if(mb.dataset.h!==h){mb.innerHTML=h;mb.dataset.h=h;}}}
+  {const lb=$("#homeLetter");if(lb){const h=letterHTML();if(lb.dataset.h!==h){lb.innerHTML=h;lb.dataset.h=h;bindLetter();}}}   // the letter arrives while Home is open
   if(hh)hh.textContent=H.greeting; if(hp)hp.textContent=H.line; const hw=$("#helloWx"), wh=wxHTML(); if(hw&&hw.innerHTML!==wh&&hw.dataset.h!==wh){hw.innerHTML=wh;hw.dataset.h=wh;bindWx();}   // only when it changed: no flicker
   const td=$("#today"), tc=`hello hello-row today ${skyClass()}`; if(td&&td.className!==tc)td.className=tc;   // the sky moves on with the day
   const box=$("#needsYou"); if(box){box.innerHTML=needsYouHTML();bindNeedsYou(box);}
@@ -290,7 +297,7 @@ function nyWrap(rowsHTML){   // For you: foldable; pinned rows grouped (and fold
   const pins=[...tmp.children].filter(r=>r.classList.contains("pinned"));pins.forEach(r=>r.remove());
   const n=tmp.children.length+pins.length, closed=FOLD.get("foryou",false), pinsClosed=FOLD.get("pins",pins.length>2);
   const chev=o=>`<svg class="ny-chev ${o?"":"open"}" viewBox="0 0 12 12" width="12" height="12"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-  return `<div class="section ny"><button class="ny-h" data-fold="foryou">For you<span class="ny-n">${n}</span>${chev(closed)}</button>
+  return `<div class="section ny"><button class="ny-h" data-fold="foryou">For You<span class="ny-n">${n}</span>${chev(closed)}</button>
     <div ${closed?"hidden":""}>
     ${pins.length?`<div class="list ny-pinbox"><button class="row tap ny-pinh" data-fold="pins"><span class="txt"><b>${I('<path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/>')}Pinned<span class="ny-n">${pins.length}</span></b></span>${chev(pinsClosed)}</button>
       <div class="ny-pins" ${pinsClosed?"hidden":""}>${pins.map(r=>r.outerHTML).join("")}</div></div>`:""}
@@ -313,14 +320,14 @@ const SW_ORDER=()=>phoneBar();
   const blocked=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){
       if(n.matches&&n.matches(".swipe,.screen,.scr-live,.ws-screen,input,textarea,select,.seg,.sheet,.asheet,#composer,.mstat,.drawer,.tabs,[data-noswipe]"))return true;
       if(n.scrollWidth>n.clientWidth+4&&getComputedStyle(n).overflowX!=="visible"&&getComputedStyle(n).overflowX!=="hidden")return true;}return false;};
-  addEventListener("touchstart",e=>{x0=null;if(e.touches.length!==1||matchMedia("(min-width:900px)").matches||CTL.on||$("#layer").children.length||$("#drawer.open"))return;
+  addEventListener("touchstart",e=>{x0=null;if(e.touches.length!==1||matchMedia("(min-width:900px)").matches||CTL.on||$("#layer").querySelector(".sheet,.scrim,.asheet")||$("#drawer.open"))return;   // a toast doesn't stop a swipe
     edge=blocked(e.target);if(edge&&e.touches[0].clientX>=26)return;x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();},{passive:true});
   addEventListener("touchend",e=>{if(x0==null)return;const c=e.changedTouches[0],dx=c.clientX-x0,dy=c.clientY-y0;x0=null;
     if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*0.6||Date.now()-t0>700)return;
     if(dx>0){if(phoneRest().length)openDrawer();return;}
     if(edge)return;   // only the left edge reaches past a row or a scroller, and only to open the drawer
-    const bar=SW_ORDER(),i=bar.indexOf(tab()==="chats"?"chat":tab());
-    if(i>=0)nav("#/"+bar[(i+1)%bar.length]);},{passive:true});
+    const bar=SW_ORDER(),i=bar.indexOf(navKey()),to=bar[(i+1)%bar.length];
+    if(i>=0)nav(to==="chat"?"#/chat/main":"#/"+to);},{passive:true});
 })();
 /* pull down on the home screen: check mail now and rewrite the home screen */
 let REFRESHING=false;
@@ -386,8 +393,60 @@ const SRC_FALL={mail:["#1a8cff",'<rect x="3" y="5" width="18" height="14" rx="2.
   calls:["#34c759",'<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>']};
 function srcIcon(k,sz){const m=(SRC_META[k]||SRC_META.mail)[1], f=SRC_FALL[k]||SRC_FALL[m.mac==="phone"?"calls":"mail"], st=sz?`style="width:${sz}px;height:${sz}px"`:"";
   if(m.mac&&!(S.st?.mac_icons&&!S.st.mac_icons.includes(m.mac)))   // Apple's own icon from your Mac (always tried); a plain tile only if it can't load
-    return `<span class="src-ic tile" style="background:${f[0]}${sz?`;width:${sz}px;height:${sz}px`:""}">${I(f[1])}<img class="ovl" alt="" src="/api/mac-icon/${m.mac}" onload="const p=this.parentNode;p.style.background='none';p.classList.add('mac')" onerror="this.remove()"></span>`;
+    return `<span class="src-ic tile" style="background:${f[0]}${sz?`;width:${sz}px;height:${sz}px`:""}">${I(f[1])}<img class="ovl" alt="" src="/api/mac-icon/${m.mac}" onload="const p=this.parentNode;if(p){p.style.background='none';p.classList.add('mac')}" onerror="this.remove()"></span>`;
   if(m.site)return `<span class="src-ic site" ${st}><img alt="" src="/api/site-icon/${encodeURIComponent(m.site)}" onerror="this.parentNode.classList.add('none');this.remove()"><i>${esc((SRC_META[k]||["?"])[0][0])}</i></span>`;
   return `<span class="src-ic tile" data-c="${f[0]}" style="background:${f[0]}${sz?`;width:${sz}px;height:${sz}px`:""}">${I(f[1])}</span>`;}
 
 
+/* ---------- the letter on Home: this morning's (until 2 PM) or tonight's, there to read when you open the app,
+   with the morning show one tap away. Read it here; it's also in Chat ---------- */
+function meetingHTML(){const m=S.home?.meeting;if(!m||!m.join)return "";const st=new Date(m.start),mins=Math.round((st-Date.now())/6e4);
+  const when=mins>1?`in ${mins} min`:mins>=-1?"starting now":"on now";
+  return `<a class="lt join-now" href="${esc(m.join.url)}" target="_blank" rel="noopener"><span class="lt-row"><span class="lt-i join-ic">${I(VIDEO_I)}</span><span class="lt-t"><b>${esc(m.title)}</b><small>${esc(when)} · ${esc(m.join.app)}</small></span></span><span class="join-pill big">Join</span></a>`;}
+function letterHTML(){const r=homeNow().report;if(!r||!r.letter)return "";
+  const h=new Date().getHours();if(r.kind==="morning"&&h>=14)return "";
+  return `<div class="lt ${r.kind}"><button class="lt-row" id="ltOpen"><span class="lt-i">${I(LETTER_I)}</span>
+      <span class="lt-t"><b>${esc(r.kind==="evening"?"Your evening letter":"Your morning letter")}</b><small>${esc(r.summary||"")}</small></span>${CHEV}</button>
+    ${r.show?`<button class="lt-play" id="ltShow" aria-label="Play the morning show">${I(podPlaying(r.show.date)?PAUSE_I:PLAY_I)}</button>`:""}</div>`;}
+const LETTER_I='<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7.5 12 13l8.5-5.5"/>';
+const podPlaying=day=>!!(POD.audio&&!POD.audio.paused&&POD.audio.dataset.date===day);
+function podIcons(){   // every play button for the show says whether it's playing (Home's row, the letter, News)
+  document.querySelectorAll("#ltShow,#lsShow").forEach(b=>{const r=homeNow().report;const on=!!(r?.show&&podPlaying(r.show.date));const svg=b.querySelector("svg");
+    if(svg)svg.outerHTML=I(on?PAUSE_I:PLAY_I);b.setAttribute("aria-label",on?"Pause the morning show":"Play the morning show");});}
+function letterParas(t){return t.split(/\n\n+/).filter(Boolean).map(x=>x.split("\n").every(l=>/^\s*[-•]\s/.test(l))?`<ul>${x.split("\n").map(l=>`<li>${esc(l.replace(/^\s*[-•]\s*/,""))}</li>`).join("")}</ul>`:`<p>${esc(x).replace(/\n/g,"<br>")}</p>`).join("");}
+function letterSheet(r){
+  const body=r.kind==="morning"&&(r.parts?.hello||r.sleep||r.events?.length||r.news?.length)?morningPage(r):`<div class="lt-read">
+    ${r.show?`<button class="lt-show" id="lsShow">${I(PLAY_I)}<span><b>Morning Show</b><small>${esc(r.show.title)} · ${r.show.min} min</small></span></button>`:""}
+    <div class="lt-paper">${letterParas(r.letter)}<div class="lt-sign">${yolkee(34,"happy")}<span>${esc(name())}</span></div></div></div>`;
+  sheet({title:"",left:"Done",body,onOpen:(el,close)=>{el.classList.add("lt-sheet");
+    el.querySelectorAll("[data-mpnews]").forEach(n=>n.onclick=e=>{e.stopPropagation();const x=r.news[+n.dataset.mpnews],it=(BR.d?.items||[]).find(y=>y.title===x.title);   // the story itself
+      close();setTimeout(()=>it?readStory({id:it.id,title:it.title,link:it.url,source:it.source,ts:Date.now()/1000}):nav("#/news"),300);});
+    el.querySelectorAll("[data-mpgo]").forEach(n=>n.onclick=e=>{if(e.target.closest("a,[data-mpnews],#lsShow"))return;e.stopPropagation();const to=n.dataset.mpgo;close();setTimeout(()=>nav(to),300);});   // every part leads to its page
+    const s=el.querySelector("#lsShow");if(s)s.onclick=()=>podToggle({date:r.show.date,url:r.show.url,title:r.show.title});}});}
+/* the morning letter, designed: the same warm page whichever AI wrote the words. The facts come from the Mac
+   (sleep, calendar, plans, bills, news); the AI only adds a few short lines (hello, sleep, day, news, wish) */
+function morningPage(r){const P=r.parts||{},sl=r.sleep||{},n=sl.numbers||{},u=sl.your_usual||{};
+  const hm=h=>`${Math.floor(h)}h ${String(Math.round((h%1)*60)).padStart(2,"0")}m`;
+  const day=new Date((r.date||ymd(new Date()))+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+  const wx=String(r.weather||""), cold=/snow|freez/i.test(wx), wet=/rain|shower|drizzle|storm/i.test(wx);
+  const rd=n.readiness, tone=rd==null?"":rd>=85?"good":rd>=70?"ok":"low";
+  const items=[...(r.events||[]).map(e=>({t:e.time,x:e.title,w:e.where,j:e.join})),...(r.plans||[]).map(p=>({t:"",x:p}))];
+  const bill=b=>{const d=new Date(b.due+"T12:00"),today=b.due===ymd(new Date());return `<span class="mp-chip" data-mpgo="#/money">${I(CARD_I)}${esc(b.what)}${b.minimum?` · $${Math.round(b.minimum)}`:""} · ${today?"due today":"due "+d.toLocaleDateString("en-US",{weekday:"short"})}</span>`;};
+  const sleepLine=P.sleep||(sl.how_to_take_today||[])[0]||"";
+  return `<div class="mp">
+    <div class="mp-hero"><div class="mp-sun"></div><small>${esc(day)}</small><h1>Good morning, ${esc(S.youName||"")}</h1>${P.hello?`<p>${esc(P.hello)}</p>`:""}
+      ${wx?`<span class="mp-wx">${I(wet?'<path d="M7 15a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 16H7z"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2"/>':cold?'<path d="M12 2v20M4 6l16 12M20 6 4 18"/>':SUN_I)}${esc(wx)}</span>`:""}</div>
+    ${n.sleep!=null||rd!=null?`<div class="mp-card mp-tap" data-mpgo="#/health"><div class="mp-h">${I(MOON_I)}<b>Last night</b>${CHEV}</div>
+      <div class="mp-sleep">${rd!=null?`<div class="mp-ring ${tone}" style="--p:${Math.min(100,rd)}"><b>${Math.round(rd)}</b><small>Readiness</small></div>`:""}
+        <div class="mp-sl">${n.sleep!=null?`<b>${hm(n.sleep)}</b><span>asleep${u.sleep?` · usual ${hm(u.sleep)}`:""}</span>`:""}${n.sleepscore!=null?`<span>Sleep score ${Math.round(n.sleepscore)}</span>`:""}${n.hrv!=null?`<span>HRV ${Math.round(n.hrv)} ms</span>`:""}</div></div>
+      ${sleepLine?`<p class="mp-note">${esc(sleepLine)}</p>`:""}</div>`:""}
+    <div class="mp-card mp-tap" data-mpgo="#/calendar"><div class="mp-h">${I(SUN_I)}<b>Today</b>${CHEV}</div>${P.day?`<p class="mp-note">${esc(P.day)}</p>`:""}
+      ${items.length?`<div class="mp-tl">${items.map(i=>`<div class="mp-ev"><span class="mp-t">${esc(i.t||"·")}</span><span><b>${esc(i.x)}</b>${i.w?`<small>${esc(i.w)}</small>`:""}</span>${i.j?`<a class="join-pill" href="${esc(i.j)}" target="_blank" rel="noopener">Join</a>`:""}</div>`).join("")}</div>`:`<p class="mp-free">Nothing on the calendar: the day is yours.</p>`}
+      ${(r.bills||[]).length?`<div class="mp-chips">${r.bills.map(bill).join("")}</div>`:""}</div>
+    ${(r.news||[]).length?`<div class="mp-card mp-tap" data-mpgo="#/news"><div class="mp-h">${I('<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/>')}<b>Worth knowing</b>${CHEV}</div>
+      ${r.news.slice(0,3).map((x,i)=>`<div class="mp-news" data-mpnews="${i}"><i style="--c:${["#ff9f0a","#0a84ff","#bf5af2"][i%3]}"></i><span><b>${esc(x.title)}</b><small>${esc((P.news||[])[i]||x.why_it_matters||"")}</small></span></div>`).join("")}</div>`:""}
+    ${r.show?`<button class="lt-show mp-show" id="lsShow">${I(PLAY_I)}<span><b>Your morning show</b><small>${esc(r.show.title)} · ${r.show.min} min</small></span></button>`:""}
+    <div class="mp-end"><p>${esc(P.wish||"Have a lovely day.")}</p><div class="lt-sign">${yolkee(36,"happy")}<span>${esc(name())}</span></div></div></div>`;}
+function bindLetter(){const b=$("#homeLetter");if(!b)return;const r=homeNow().report;
+  const o=b.querySelector("#ltOpen");if(o)o.onclick=()=>letterSheet(r);
+  const s=b.querySelector("#ltShow");if(s)s.onclick=e=>{e.stopPropagation();podToggle({date:r.show.date,url:r.show.url,title:r.show.title});};}

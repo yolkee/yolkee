@@ -1,23 +1,29 @@
 /* ---- Activity: what Yolkee did by itself (with Undo), and what it may do without asking (your switches) ---- */
+// the same thing done many times in a day ("Removed a duplicate of …" ×7) is one row with a count and one Undo
+function actGroups(items){const out=[],at={};
+  for(const x of items){const dup=/^Removed a duplicate of /.test(x.text||""),day=new Date(x.at*1000).toDateString(),k=(dup?"dup":x.text)+"|"+day+"|"+!!x.undone;
+    if(at[k]){const g=at[k];g.n++;if(x.can_undo){g.ids.push(x.id);g.can_undo=true;}if(dup)g.text=`Removed ${g.n} duplicate events`;continue;}
+    const g={...x,n:1,ids:x.can_undo?[x.id]:[]};at[k]=g;out.push(g);}
+  return out;}
 async function activitySheet(){let d;try{d=await api("/api/activity");}catch(e){toast(e.message);return;}
   const when=t=>{const x=new Date(t*1000),now=new Date();return x.toDateString()===now.toDateString()?x.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})
     :x.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});};
   const body=()=>`<div class="section" style="margin-top:8px">${secH("Without Asking")}<div class="list">
-      ${d.trust.map(t=>`<div class="row"><span class="txt"><b style="font-weight:400">${esc(t.label)}</b><small>${esc(t.sub)}</small></span><label class="switch"><input type="checkbox" data-trust="${esc(t.key)}" ${t.on?"checked":""}><span></span></label></div>`).join("")}
+      ${d.trust.map(t=>`<div class="row"><span class="txt"><b style="font-weight:400">${esc(t.label)}</b>${t.sub?`<small>${esc(t.sub)}</small>`:""}</span><label class="switch"><input type="checkbox" data-trust="${esc(t.key)}" ${t.on?"checked":""}><span></span></label></div>`).join("")}
       <div class="row"><span class="g-ic" style="background:#8e8e93">${I('<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>')}</span><span class="txt"><b style="font-weight:400">${esc(d.always)}</b></span></div></div></div>
     ${(d.watching||[]).length?`<div class="section">${secH("Watching")}<div class="list">${d.watching.map(w=>`<div class="row"><span class="g-ic" style="background:#30b0c7">${I('<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>')}</span>
         <span class="txt"><b style="font-weight:400">${esc(w.label)}</b><small>${w.kind==="below"?`Under $${esc(w.value)}`:w.kind==="text"?`Says “${esc(w.value)}”`:"Any change"}</small></span>
         <button class="pill-btn" data-wstop="${esc(w.id)}">Stop</button></div>`).join("")}</div></div>`:""}
     <div class="section">${secH("Done for You")}<div class="list">
-      ${d.items.length?d.items.slice(0,40).map(x=>`<div class="row"><span class="g-ic" style="background:${x.undone?"#8e8e93":"#34c759"}">${I(x.undone?'<path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>':'<path d="M5 12.5l4.5 4.5L19 7"/>')}</span>
+      ${d.items.length?actGroups(d.items).slice(0,40).map(x=>`<div class="row"><span class="g-ic" style="background:${x.undone?"#8e8e93":"#34c759"}">${I(x.undone?'<path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>':'<path d="M5 12.5l4.5 4.5L19 7"/>')}</span>
         <span class="txt"><b style="font-weight:400">${esc(x.text)}</b><small>${esc(when(x.at))}${x.undone?" · undone":""}</small></span>
-        ${x.can_undo?`<button class="pill-btn" data-aundo="${esc(x.id)}">Undo</button>`:""}</div>`).join("")
-        :`<div class="row"><span class="txt"><small style="font-size:15px">Nothing yet. When ${esc(name())} does something by itself, it shows up here.</small></span></div>`}</div></div>`;
+        ${x.can_undo?`<button class="pill-btn" data-aundo="${esc(x.ids.join(","))}">Undo</button>`:""}</div>`).join("")
+        :`<div class="row"><span class="txt"><small style="font-size:15px">Nothing yet</small></span></div>`}</div></div>`;
   sheet({title:"Activity",left:"Done",body:body(),onOpen:sh=>{const bind=()=>{
     sh.querySelectorAll("[data-trust]").forEach(c=>c.onchange=async()=>{try{d=await post("/api/activity/trust",{key:c.dataset.trust,on:c.checked});}catch(e){toast(e.message);c.checked=!c.checked;}});
     sh.querySelectorAll("[data-wstop]").forEach(b=>b.onclick=async()=>{try{await del("/api/watches/"+b.dataset.wstop);d=await api("/api/activity");
       sh.querySelector(".sheet-body").innerHTML=body();bind();}catch(e){toast(e.message);}});
-    sh.querySelectorAll("[data-aundo]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await post("/api/activity/undo",{id:b.dataset.aundo});toast("✓ Undone",true);d=await api("/api/activity");
+    sh.querySelectorAll("[data-aundo]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{for(const id of b.dataset.aundo.split(","))await post("/api/activity/undo",{id});toast("✓ Undone",true);d=await api("/api/activity");
       sh.querySelector(".sheet-body").innerHTML=body();bind();}catch(e){toast(e.message);b.disabled=false;}});};bind();}});}
 /* ---- Plugins: asks and routines anyone can make (one JSON file, no code). You see what one can do before adding it. ---- */
 async function pluginsSheet(){let d;try{d=await api("/api/plugins");}catch(e){toast(e.message);return;}
@@ -28,7 +34,7 @@ async function pluginsSheet(){let d;try{d=await api("/api/plugins");}catch(e){to
       <label class="switch"><input type="checkbox" data-pon="${esc(p.id)}" ${p.on?"checked":""}><span></span></label><button class="ny-done" data-prm="${esc(p.id)}" aria-label="Remove">✕</button></div>`).join("")}</div></div>`:""}
     ${d.catalog.length?`<div class="section"${d.installed.length?"":' style="margin-top:8px"'}>${secH("From the Community")}<div class="list">${d.catalog.map(p=>`<button class="row tap" data-pcat="${esc(p.id)}">${ico("plugins")}<span class="txt"><b>${esc(p.name)}</b><small>${esc(p.description)}</small></span><span class="pill-btn">Add</span></button>`).join("")}</div></div>`:""}
     <div class="section"><div class="list"><label class="row tap"><span class="txt"><b style="color:var(--tint);font-weight:400">Add from a File…</b><small>A yolkee-plugin.json someone shared</small></span><input type="file" id="plFile" accept=".json,application/json" hidden></label></div>
-      <p class="foot">Plugins can't run code. What they ask goes through ${esc(name())} with the same rules as you.</p></div>`;
+      <p class="foot">Plugins can't run code</p></div>`;
   const confirm=async(p,src,sh,redraw)=>actionSheet({title:`Add ${p.name}?`,message:`${p.description}\n\nIt can: ${p.capabilities.map(c=>d.caps[c]).join("; ")}.\n${what(p)}`,
     actions:[{label:"Add",fn:async()=>{try{await post("/api/plugins",src);toast(`✓ ${p.name} added`,true);d=await api("/api/plugins");redraw();plugAsksLoad();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});
   sheet({title:"Plugins",left:"Done",body:body(),onOpen:sh=>{const redraw=()=>{sh.querySelector(".sheet-body").innerHTML=body();bind();};const bind=()=>{
@@ -139,7 +145,7 @@ async function loadGroupChat(){
       <div class="gpc-t"><b>${esc(g.name)}</b><small>${esc(g.members.map(m=>m.name.split(" ")[0]).join(", "))}</small></div>
       <button class="gpc-more" aria-label="Group options">${I('<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>')}</button></div>
     <div class="gp-msgs gpc-msgs">${g.messages.length?g.messages.slice(-40).map(m=>`<div class="gp-m ${m.from==="me"?"me":""}">${m.from==="me"?"":`<small>${esc(m.from)}</small>`}${esc(m.text)}</div>`).join("")
-      :`<div class="gpc-empty">${gpAv(g,true)}<b>${esc(g.name)}</b><small>Your first message starts the group in Messages, with everyone in it.</small></div>`}</div>
+      :`<div class="gpc-empty">${gpAv(g,true)}<b>${esc(g.name)}</b><small>Say hi to start</small></div>`}</div>
     <div class="gpc-foot"><button class="pill-btn" id="gcAsk">${I(AA_SPARK)}Ask Yolkee</button></div>
     <div class="gp-cmp gpc-cmp"><textarea id="gcT" rows="1" placeholder="Message ${esc(g.name)}"></textarea>
       <button class="roundbtn send" id="gcSend" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button></div>`;
@@ -169,7 +175,7 @@ async function groupSheet(gid,all){let g;try{g=await api("/api/people/groups/"+g
       <button class="roundbtn send" id="gpSend" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button></div>
       ${g.chat?"":`<p class="foot">The first message opens Messages with everyone in it. After that, Yolkee can text the group too.</p>`}</div>
     <div class="section"><div class="list">
-      <button class="row tap" id="gpAsk"><span class="g-ic" style="background:var(--tint)">${I(AA_SPARK)}</span><span class="txt"><b style="color:var(--tint)">Ask Yolkee</b><small>Plan something, find a time, write to everyone</small></span></button>
+      <button class="row tap" id="gpAsk"><span class="g-ic" style="background:var(--tint)">${I(AA_SPARK)}</span><span class="txt"><b style="color:var(--tint)">Ask Yolkee</b><small>Plan with everyone</small></span></button>
       <button class="row tap" id="gpEdit"><span class="txt"><b style="font-weight:400">Edit Group</b></span>${CHEV}</button>
       <button class="row tap" id="gpDel"><span class="txt"><b style="font-weight:400;color:var(--red)">Delete Group</b></span></button></div></div>`,
     onOpen:(sh,close)=>{
@@ -280,7 +286,7 @@ function ykFriends(el,d){   // friends who also use Yolkee: meet up, posts, inte
     <div class="nb-acts"><button class="nb-act" id="frMeet"><span class="nb-ai" style="background:#ff9f0a">${I(MEET_I)}</span><span><b>Meet Up</b><small>Find a time</small></span></button>
       <button class="nb-act" id="frPost"><span class="nb-ai" style="background:#34c759">${I(POST_I)}</span><span><b>Post</b><small>Give away, sell, ask, plan</small></span></button></div>
     <div class="section">${secH("From friends",d.board.length?"posts":"")}<div class="list ed-list" data-edl="posts">${d.board.map(postRow).join("")
-      ||`<div class="row" style="cursor:default"><span class="txt"><small style="font-size:15px">${F.length?"Nothing yet. Things friends give away, sell or plan show up here.":"Add a friend to get started."}</small></span></div>`}</div></div>
+      ||`<div class="row" style="cursor:default"><span class="txt"><small style="font-size:15px">${F.length?"No posts yet":"Add a friend to get started."}</small></span></div>`}</div></div>
     ${F.length?`<div class="section">${secH("In common")}<div class="list">
       ${common.map(f=>`<button class="row tap" data-fr="${esc(f.handle)}">${frAv(f.name,32)}<span class="txt"><b>${esc(f.name)}</b><small>${esc(f.common.join(", "))}</small></span><span class="pill-btn" data-plan="${esc(f.handle)}">Plan</span></button>`).join("")}
       <button class="row tap" id="frInt"><span class="txt"><b>Your Interests</b><small>${esc(d.my_interests.join(", ")||"Add a few, like climbing or sushi")}</small></span>${CHEV}</button></div>
@@ -395,7 +401,7 @@ async function loadAbout(){
   box.querySelectorAll("[data-addr]").forEach(b=>b.onclick=()=>addressSheet(b.dataset.addr,d.address_fields?.[b.dataset.addr]||null));
   // First time: fill everything from your Apple card by itself; then pick which phone/email to verify.
   if(!d.phone&&!d.email&&!Object.values(d.addresses||{}).some(Boolean)&&!store.get("yolkee.ctauto")){store.set("yolkee.ctauto","1");autoImport(false);}
-  apiFast("/api/identity/knowledge").then(k=>{const r=$("#knowRing"),b=$("#knowOpen");if(!r)return;
+  apiFast("/api/identity/knowledge").then(k=>{knowCheer(k);const r=$("#knowRing"),b=$("#knowOpen");if(!r)return;
     requestAnimationFrame(()=>{const v=`${(465*Math.max(.02,Math.min(1,k.percent/100))).toFixed(1)} 465`;r.setAttribute("stroke-dasharray",v);b.querySelector(".rb-dash")?.setAttribute("stroke-dasharray",v);});
     b.onclick=()=>knowSheet(k);}).catch(()=>{const b=$("#knowOpen");if(b)b.onclick=()=>memorySheet();});
   box.querySelectorAll("[data-vkey]").forEach(b=>b.onclick=()=>{const v=d.vault.find(x=>x.key===b.dataset.vkey);
@@ -437,7 +443,7 @@ function knowChipsSheet(key,after){const K=KNOW_CHIPS[key];const picked=new Set(
 function learnMe(key){   // Yolkee reads your own recent messages, email and calendar and remembers the lasting things
   const what={routine:"my routines (when I wake, work out, commute, regular plans)",likes:"what I enjoy (hobbies, music, places, things I do for fun)",
     work:"what I do for work or school",people:"the people who matter to me (family, partner, close friends)"}[key]||"me: my work, routines, people and what I enjoy";
-  nav("#/chat");setChat(null);setTimeout(()=>submit(`Learn about ${what} from my recent messages, email and calendar (last few weeks). Only lasting facts about me, nothing private like codes or passwords. Remember each one with the memory tool, then tell me in a few short lines what you learned so I can correct you.`,false,"Learn about me"),250);}
+  askChat(`Learn about ${what} from my recent messages, email and calendar (last few weeks). Only lasting facts about me, nothing private like codes or passwords. Remember each one with the memory tool, then tell me in a few short lines what you learned so I can correct you.`,"Learn about me");}
 function addrLines(f){   // shown like an envelope: street / City, ST ZIP
   const us=!f.country||f.country==="United States";
   const l1=[f.street,f.line2].filter(Boolean).join(", "), l2=[f.city,[f.state,f.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")+(us?"":(f.country?", "+f.country:""));
@@ -507,13 +513,18 @@ async function soulSheet(){
       return false;}});
   return sh;
 }
-async function memorySheet(){
-  let items; try{items=(await api("/api/identity")).memory||[];}catch(e){return toast(e.message);}
+async function memorySheet(){return memoryInto(null);}
+// What Yolkee remembers: as a sheet (from Profile), or as the Memory page itself (host: the page to fill)
+async function memoryInto(host){
+  let items; try{items=(await api("/api/identity")).memory||[];}catch(e){if(host){host.innerHTML=failHTML(e);failBind(host,()=>memoryInto(host));return;}return toast(e.message);}
   const dt=d=>{const x=d?new Date(d+"T12:00"):null;return x&&!isNaN(x)?x:null;};
-  const s=sheet({title:"",left:"Done",right:"Add",body:`<div id="memList"></div>`,onOpen:el=>{el.classList.add("pg-sheet");paint(el);
+  const setup=el=>{paint(el);
       api("/api/privacy").then(j=>{el.__shared=j.always||[];if(el.__shared.length)paint(el);}).catch(()=>{});
       api("/api/experience").then(j=>{el.__learned=j.count||0;if(el.__learned)paint(el);}).catch(()=>{});
-      api("/api/context").then(j=>{el.__filed=j;if(j.on&&j.count)paint(el);}).catch(()=>{});},
+      api("/api/context").then(j=>{el.__filed=j;if(j.on&&j.count)paint(el);}).catch(()=>{});
+      api("/api/about").then(j=>{el.__about=j;if((j.sections||[]).length)paint(el);}).catch(()=>{});};
+  if(host){host.innerHTML=`<div id="memList"></div>`;setup(host);return host;}
+  const s=sheet({title:"",left:"Done",right:"Add",body:`<div id="memList"></div>`,onOpen:el=>{el.classList.add("pg-sheet");setup(el);},
     onRight:el=>{el.__add();return false;}});
   function paint(el){const box=el.querySelector("#memList"), n=items.length;
     const order=items.map((m,i)=>({m,i,d:dt(m.date)})).sort((a,b)=>(b.d||0)-(a.d||0));
@@ -523,12 +534,18 @@ async function memorySheet(){
       const tag=m.cat?`<em class="mem-tag">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</em>`:m.basis==="pending"?`<em class="mem-tag">Check</em>`:m.basis==="inferred"&&!m.confirmed?`<em class="mem-tag">Guess</em>`:"";
       return head+`<button class="mem" data-mi="${i}" style="animation-delay:${Math.min(k++,14)*28}ms"><b>${esc(m.text)}</b>${tag}${d?`<small>${d.getDate()}</small>`:""}</button>`;}).join("");
     const learned=el.__learned?`<button class="mem mem-share" id="expRow"><b>${el.__learned} example${el.__learned>1?"s":""} learned from your approvals · used by the AI on this Mac</b><small>Clear</small></button>`:"";
-    const shared=(el.__shared||[]).map(c=>`<button class="mem mem-share" data-share="${esc(c.id)}"><b>${esc(c.label[0].toUpperCase()+c.label.slice(1))} shared with cloud AI</b><small>Stop</small></button>`).join("");
+    const shared=(el.__shared||[]).map(c=>`<button class="mem mem-share" data-share="${esc(c.id)}"><b>${esc((c.label||"").replace(/^./,x=>x.toUpperCase()))} shared with cloud AI</b><small>Stop</small></button>`).join("");
     const filed=el.__filed?.on&&el.__filed.count?`<button class="mem mem-share" id="ctxRow"><b>${el.__filed.count.toLocaleString()} things filed on this Mac from your mail, texts, calendar and notes · for faster, connected answers</b><small>Turn Off</small></button>`:"";
-    box.innerHTML=`<div class="pg"><div class="pg-top"><div class="pg-eye">${I(BRAIN_I)}Memory<b>${n||""}</b></div><h1 class="pg-title">What ${esc(name())} remembers</h1></div>
-      ${shared}${filed}${learned}${n?rows:`<p class="pg-empty">Nothing yet.</p>`}</div>`;
+    // who you are, summed up (rewritten each night); the single notes it comes from fold away underneath
+    const ab=el.__about||{}, secs=ab.sections||[];
+    const about=secs.length?`<div class="ab">${secs.map(s=>`<div class="ab-sec"><h3>${esc(s.title)}</h3>${s.lines.map(l=>`<p>${esc(l)}</p>`).join("")}</div>`).join("")}
+      <div class="ab-foot">${ab.updated?`Updated ${esc(ago(ab.updated))} ago · `:""}<button class="linkbtn" id="abRe">Update</button></div></div>`:"";
+    box.innerHTML=`<div class="pg"><div class="pg-top"><div class="pg-eye">${I(BRAIN_I)}Memory</div><h1 class="pg-title">What ${esc(name())} knows</h1></div>
+      ${about}${shared}${filed}${learned}${n?(secs.length?`<details class="mem-all"><summary>All notes · ${n}</summary>${rows}</details>`:rows):secs.length?"":`<p class="pg-empty">Nothing yet.</p>`}</div>`;
+    const ar=box.querySelector("#abRe");if(ar)ar.onclick=async()=>{ar.disabled=true;ar.textContent="Updating…";
+      try{const j=await post("/api/about/refresh",{});el.__about=j;paint(el);if(!j.ok)toast("Couldn't update right now");}catch(e){toast(e.message);ar.disabled=false;ar.textContent="Update";}};
     const cr=box.querySelector("#ctxRow");if(cr)cr.onclick=()=>actionSheet({title:"Stop filing things away on this Mac?",message:"What's filed is deleted. Answers may take a little longer.",actions:[{label:"Turn Off",style:"destructive",fn:async()=>{try{await del("/api/context");el.__filed=null;paint(el);toast("Turned off",true);}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});
-    const er=box.querySelector("#expRow");if(er)er.onclick=()=>actionSheet({title:"Clear what the AI on this Mac learned from your approvals?",actions:[{label:"Clear",style:"destructive",fn:async()=>{try{await del("/api/experience");el.__learned=0;paint(el);toast("Cleared",true);}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});
+    const er=box.querySelector("#expRow");if(er)er.onclick=()=>actionSheet({title:"Clear learned examples?",actions:[{label:"Clear",style:"destructive",fn:async()=>{try{await del("/api/experience");el.__learned=0;paint(el);toast("Cleared",true);}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});
     box.querySelectorAll("[data-share]").forEach(b=>b.onclick=async()=>{try{const j=await post("/api/privacy",{category:b.dataset.share,always:false});el.__shared=j.always||[];paint(el);toast("Stopped",true);}catch(e){toast(e.message);}});
     const edit=(i)=>{const cur=i==null?"":items[i].text;
       sheet({title:i==null?"Add":"Edit",right:"Save",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 14px"><textarea class="inp" id="mTxt" rows="4" style="min-height:110px">${esc(cur)}</textarea></div></div>`,
@@ -565,7 +582,11 @@ function knowFace(pct,ck=S.st?.agent?.color){   // the ring and face at the top 
   const dsh=`${(465*Math.max(.02,Math.min(1,pct/100))).toFixed(1)} 465`, col=(COLORS[ck]||look()).c[2];
   return (ck==="rainbow"?`<svg class="know-ring" viewBox="0 0 160 160">${rbRing(dsh)}</svg>`:`<svg class="know-ring" viewBox="0 0 160 160" style="--kc:${col}"><circle cx="80" cy="80" r="74" class="kr-t"/><circle cx="80" cy="80" r="74" class="kr-p" stroke-dasharray="${dsh}" transform="rotate(-90 80 80)"/></svg>`)+yolkee(80,"happy",ck);
 }
-function knowSheet(k){
+// the circle closes: once, a little party
+function knowCheer(k){if(!k)return;const pv=store.get("yolkee.knowPct"),was=pv==null||pv===""?-1:+pv;store.set("yolkee.knowPct",String(k.percent));
+  if(k.percent<100||was<0||was>=100||store.get("yolkee.knowFull")==="1")return;store.set("yolkee.knowFull","1");   // only when it just closed
+  setTimeout(()=>{try{confetti();navigator.vibrate?.([12,40,12]);SND.play("done");}catch{}toast(`${name()} knows you well now 🎉`,true);},400);}
+function knowSheet(k){knowCheer(k);
   const nm=esc(name());
   const known=k.topics.filter(t=>t.known).length;
   const row=t=>{const K=KNOW[t.key]||{};return `<button class="row tap kn-row" data-kt="${t.key}"><span class="kn-dot ${t.known?"on":""}">${t.known?I('<path d="M5 12.5l4.5 4.5L19 7"/>'):""}</span><span class="txt"><b>${esc(t.label)}</b>${t.known&&t.count>1?`<small>${t.count} things</small>`:""}</span>${t.known?CHEV:`<span class="pill-btn">${K.how||"Add"}</span>`}</button>`;};

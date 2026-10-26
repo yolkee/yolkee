@@ -161,7 +161,7 @@ function historySheet(r,fmtD){   // one trend per test; tap a point to see when 
       el.querySelectorAll("[data-pt]").forEach(c=>c.onclick=()=>{const p=S[+c.dataset.pt];if(!p)return;tip.innerHTML=tell(p);tip.classList.add("on");
         el.querySelectorAll(".hx-pt").forEach(x=>x.classList.toggle("on",x===c));});
       el.querySelector("#hxAsk").onclick=()=>{el.querySelector(".navbtn.l")?.click();
-        healthAllowed(()=>submit(`Explain my ${r.name} results over time (${pts.map(p=>p.date+": "+p.value+" "+(p.unit||"")).join("; ")}) simply, and what I could ask my doctor.`));};},
+        healthAllowed(()=>askChat(`Explain my ${r.name} results over time (${pts.map(p=>p.date+": "+p.value+" "+(p.unit||"")).join("; ")}) simply, and what I could ask my doctor.`));};},
     body:`<div class="pg"><div class="pg-top"><h1 class="pg-title" style="margin:0">${esc(r.name)}</h1>
         <p class="hx-big"><span class="hx-v ${L.flag}">${esc(L.value)}<small>${esc(L.unit||r.unit||"")}</small></span>${r.range?`<em>Normal ${esc(r.range)}</em>`:""}</p></div>
       ${chart||""}
@@ -210,7 +210,7 @@ function recordSheet(r){
   if(!r)return;
   const fl=f=>f==="high"?`<i class="hv-f high">High</i>`:f==="low"?`<i class="hv-f low">Low</i>`:"";
   sheet({title:"",left:"Done",onOpen:(el,close)=>{el.classList.add("pg-sheet");
-      el.querySelector("#rcAsk").onclick=()=>{close();healthAllowed(()=>submit(r.read?`About my health report "${r.title}": explain it simply and tell me what to ask my doctor.`:`Read my health report "${r.title}", save the results, and tell me simply what matters.`));};
+      el.querySelector("#rcAsk").onclick=()=>{close();healthAllowed(()=>askChat(r.read?`About my health report "${r.title}": explain it simply and tell me what to ask my doctor.`:`Read my health report "${r.title}", save the results, and tell me simply what matters.`));};
       const o=el.querySelector("#rcOpen"); if(o)o.onclick=()=>window.open(`/api/health/records/${r.id}/file`,"_blank","noopener");
       const fd=el.querySelector("#rcFinder"); if(fd)fd.onclick=()=>post("/api/health/finder",{id:r.id}).catch(e=>toast(e.message));
       el.querySelector("#rcDel").onclick=()=>askRemove("rec",r.id,r.title,()=>{close();reloadTab();});},
@@ -221,28 +221,54 @@ function recordSheet(r){
       <button class="hs-go" id="rcAsk" style="margin-top:22px">Ask ${esc(name())}</button>
       ${r.file||(r.exported&&!IS_PHONE)?`<div class="hs-more">${r.file?`<button id="rcOpen">Open File</button>`:""}${r.file&&r.exported&&!IS_PHONE?`<span>·</span>`:""}${r.exported&&!IS_PHONE?`<button id="rcFinder">Show in Finder</button>`:""}</div>`:""}<button class="rm-go" id="rcDel">Delete Report</button></div>`});
 }
-function wearSheet(w){   // WHOOP / Oura / Withings: your own free developer app, then sign in on their page
+function wearSheet(w){   // Oura / WHOOP / Withings: your own free developer app (copy three boxes in), paste its two keys back
   if(!w)return;
-  const W=HR.wear||{}, redirect=W.redirect||"";
+  const W=HR.wear||{}, redirect=W.redirect||"", site=redirect.replace(/\/connect\/callback$/,"");
+  const box=(k,v)=>`<span class="hs-link"><span class="hs-k">${k}</span><code>${esc(v)}</code><button class="hs-copy" data-copy="${esc(v)}">Copy</button></span>`;
   sheet({title:"",left:"Cancel",onOpen:(el,close)=>{el.classList.add("pg-sheet");
-      el.querySelector("#wDev").onclick=()=>window.open(w.dev,"_blank","noopener");
-      const cp=el.querySelector("#wCopy");if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(redirect);toast("Copied",true);}catch{copySheet(redirect);}};
-      const go=el.querySelector("#wGo"), msg=el.querySelector("#wMsg");
-      go.onclick=async()=>{const id=el.querySelector("#wId").value.trim(), sec=el.querySelector("#wSec").value.trim();msg.textContent="";
-        try{if(id||sec||!w.has_app)await post(`/api/health/wearables/${w.id}/app`,{client_id:id,client_secret:sec});
+      const dv=el.querySelector("#wDev");if(dv)dv.onclick=()=>window.open(w.dev,"_blank","noopener");
+      el.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{const v=b.dataset.copy;
+        try{await navigator.clipboard.writeText(v);b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1500);}catch{copySheet(v);}});
+      const au=el.querySelector("#wAuto");
+      const autoGo=async()=>{au.disabled=true;au.textContent="Opening…";   // straight to the chat: it connects to Chrome there, and you watch it work
+        try{const j=await post(`/api/health/wearables/${w.id}/auto`,{});close();setChat(j.chat_id);nav("#/chat/"+j.chat_id);}
+        catch(e){au.disabled=false;au.textContent="Set It Up for Me";const n=el.querySelector("#wAutoMsg");if(n)n.textContent=e.message;}};
+      if(au)au.onclick=autoGo;
+      const id=el.querySelector("#wId"), sec=el.querySelector("#wSec"), go=el.querySelector("#wGo"), msg=el.querySelector("#wMsg");
+      if(!id)return;
+      id.addEventListener("paste",e=>{   // both keys copied at once (or the whole page): put each in its box
+        const t=(e.clipboardData||window.clipboardData)?.getData("text")||"";
+        const k=t.match(/[A-Za-z0-9._~-]{16,}/g)||[];
+        if(k.length>=2){e.preventDefault();id.value=k[0];sec.value=k[1];}});
+      go.onclick=async()=>{msg.textContent="";go.disabled=true;
+        try{if(id.value.trim()||sec.value.trim()||!w.has_app)await post(`/api/health/wearables/${w.id}/app`,{client_id:id.value.trim(),client_secret:sec.value.trim()});
           const j=await post(`/api/health/wearables/${w.id}/start`,{});close();
           const t=window.open(j.url,"_blank","noopener");if(!t)location.href=j.url;}
-        catch(e){msg.textContent=e.message;}};},
-    body:`<div class="hs"><div class="hs-hero">${siteBadge(w.icon,76,w.name)}<h1>Connect ${esc(w.name)}</h1><p>Official and read-only. Takes about two minutes, once.</p></div>
-      <div class="hs-card"><ol class="hs-steps">
-        <li><b>Open ${esc(w.name)}'s developer site</b><small>Sign in with your ${esc(w.name)} account <button class="linkbtn" id="wDev">Open</button></small></li>
-        <li><b>Create an app</b><small>Any name, e.g. "My Yolkee". ${esc(w.scopes)}</small></li>
-        <li><b>Add this redirect URL</b><small>${redirect?`<span class="hs-link" style="margin-top:6px"><code>${esc(redirect)}</code><button class="hs-copy" id="wCopy">Copy</button></span>`:"The private link is off. <button class=\"linkbtn\" onclick=\"(fixFor('private link is off')||{fn(){}}).fn()\">Set Up</button>"+" → Devices first."}</small></li>
-        <li><b>Paste your app's keys</b><small>
+        catch(e){msg.textContent=e.message;go.disabled=false;}};},
+    body:`<div class="hs"><div class="hs-hero">${siteBadge(w.icon,76,w.name)}<h1>Connect ${esc(w.name)}</h1><p>Read-only · about 2 minutes</p></div>
+      ${redirect&&w.auto&&!w.has_app?`<div class="hs-card"><button class="hs-go" id="wAuto">Set It Up for Me</button>
+        <p class="hs-note" id="wAutoMsg" style="margin:10px 0 0">In your Chrome. You can watch in Chat.</p></div>
+      <details class="hs-fold"><summary>Set up by hand</summary>`:""}
+      ${redirect?`<div class="hs-card"><ol class="hs-steps">
+        <li><b>Open ${esc(w.name)} for developers</b><small>${esc(w.create)}. <button class="linkbtn" id="wDev">Open</button></small></li>
+        <li><b>Fill in the form</b><small>Copy each box in
+          ${box("Name","My Yolkee")}${box("About",`Reads my own ${w.name} data into my personal assistant`)}${box("Redirect",redirect)}${box("Web pages",site)}
+          <span style="display:block;margin-top:8px">Put Web pages in all three address boxes (website, privacy policy, terms of service). ${esc(w.scopes)}, then Save.</span></small></li>
+        <li><b>Paste the two keys</b><small>
           <input class="inp w-inp" id="wId" placeholder="${w.has_app?"Client ID (saved)":"Client ID"}" autocomplete="off" autocapitalize="off" spellcheck="false">
           <input class="inp w-inp" id="wSec" type="password" placeholder="${w.has_app?"Client Secret (saved)":"Client Secret"}" autocomplete="off"></small></li></ol>
-        <button class="hs-go" id="wGo">Sign In to ${esc(w.name)}</button><p class="hs-note" id="wMsg" style="margin:10px 0 0;color:#ff3b30"></p></div>
-      <div class="hs-more"><span>Keys stay in your Mac's Keychain</span></div></div>`});
+        <button class="hs-go" id="wGo">Connect ${esc(w.name)}</button><p class="hs-note" id="wMsg" style="margin:10px 0 0;color:var(--red,#ff3b30)"></p></div>
+      ${w.auto&&!w.has_app?"</details>":""}
+      <div class="hs-more"><span>Keys stay on your Mac</span></div>`
+      :`<div class="hs-card"><p style="margin:0 0 14px">${esc(w.name)} sends you back to Yolkee through your private link, so turn that on first.</p>
+        <button class="hs-go" onclick="(fixFor('private link is off')||{fn(){}}).fn()">Set Up Private Link</button></div>`}</div>`});
+}
+function wearMenu(w){   // a connected ring or band: sync, sign in again, or disconnect
+  actionSheet({title:w.name,message:w.error||(w.synced?`Synced ${ago(w.synced)} ago`:""),actions:[
+    {label:"Sync Now",fn:async()=>{try{const j=await post(`/api/health/wearables/${w.id}/sync`,{});toast(`${j.weeks} week${j.weeks===1?"":"s"} updated`,true);loadHealth();}catch(e){toast(e.message);}}},
+    {label:"Sign In Again",fn:()=>wearSheet(w)},
+    {label:"Disconnect",style:"destructive",fn:async()=>{try{await post(`/api/health/wearables/${w.id}/disconnect`,{});}catch(e){toast(e.message);}loadHealth();}},
+    {label:"Cancel",style:"cancel"}]});
 }
 function portalSheet(){
   const known=HR.known||[];
@@ -307,12 +333,13 @@ async function loadMoney(sync){
   if(!sync){TX.month="";}
   const sp=spendingLoad(S.spendMonth).catch(()=>null), subs=apiFast("/api/money/subscriptions").catch(()=>null);
   let d; try{d=await (sync?post("/api/money/sync",{}):apiFast("/api/money",()=>{if(tab()==="money")loadMoney();}));}catch(e){el.innerHTML=`${failHTML(e)}`;failBind(el,()=>loadMoney());return;}
+  d={...d,upcoming:d.upcoming||[],holdings:d.holdings||[],banks:d.banks||[],totals:d.totals||{}};   // a part missing: an empty part, never a blank page
   if(sync){memDrop("/api/money/");TX.month="";}
   const sr=d.ready?await (sync?spendingLoad(S.spendMonth).catch(()=>null):sp):null;
   const subsD=d.ready?await subs:null;
   if(tab()!=="money") return;
   if(!d.ready){el.innerHTML=`<div class="large">Finance</div><div class="mac-off">${yolkee(90,"happy")}<h2>Connect your banks</h2>
-      <p class="mac-sub">Balances, bills and spending in one place. ${esc(name())} can only look, never move money.</p>
+      <p class="mac-sub">Read-only. Never moves money.</p>
       <button class="btn-wide" id="plKeys">Get Started</button></div>`;$("#plKeys").onclick=()=>plaidKeysSheet();return;}
   const today=new Date(new Date().toDateString());
   const days=s=>Math.round((new Date(s+"T00:00")-today)/864e5);
@@ -357,7 +384,7 @@ async function loadMoney(sync){
   el.querySelectorAll("[data-bank]").forEach(b=>b.onclick=()=>{const bk=d.banks.find(x=>x.item===b.dataset.bank);
     actionSheet({title:bk.institution,
       actions:[...(bk.status!=="ok"?[{label:"Try Again",fn:()=>loadMoney(true)},{label:"Sign In Again",fn:()=>plaidLink()}]:[]),
-      {label:"Disconnect",style:"destructive",fn:async()=>{await del("/api/money/banks/"+encodeURIComponent(bk.item));loadMoney();}},{label:"Cancel",style:"cancel"}]});});
+      {label:"Disconnect",style:"destructive",fn:async()=>{try{await del("/api/money/banks/"+encodeURIComponent(bk.item));}catch(e){toast(e.message);}loadMoney();}},{label:"Cancel",style:"cancel"}]});});
 }
 const PAL=["#ff9f0a","#30b0c7","#5e5ce6","#ff375f","#34c759","#ffd60a","#64d2ff","#bf5af2","#ac8e68","#8e8e93"];
 function donut(cats,total){
@@ -480,7 +507,7 @@ function txSheet(t){
     onOpen:(el,close)=>{
       el.querySelector("#txFlag").onchange=e=>save({flagged:e.target.checked});
       const n=el.querySelector("#txNote"); n.onblur=()=>{if(n.value.trim()!==(t.note||""))save({note:n.value});};
-      el.querySelector("#txAsk").onclick=()=>{close();nav("#/chat");setTimeout(()=>submit(`Look into this charge: ${t.name}, ${usd(t.amount)} on ${t.date} (${t.account||"card"}${t.mask?" ••"+t.mask:""}). What is it, have I paid it before, and does it look normal for me?`),300);};
+      el.querySelector("#txAsk").onclick=()=>{close();askChat(`Look into this charge: ${t.name}, ${usd(t.amount)} on ${t.date} (${t.account||"card"}${t.mask?" ••"+t.mask:""}). What is it, have I paid it before, and does it look normal for me?`,"About a charge");};
       el.querySelector("#txSame").onclick=()=>{close();TX.q=t.name;TX.cat="";TX.flagged=false;loadTx(true,true);};
       el.querySelector("#txCat").onclick=()=>{const cats=[...new Set([t.category,...TX.cats].filter(Boolean))];
         sheet({title:"Category",left:"Cancel",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px"><input class="inp" id="ncat" placeholder="New category"></div></div>
@@ -546,10 +573,10 @@ function readStory(it){
     <div class="rd-ai"><button class="rd-ai-go" data-explain>✨ Explain this for me</button><button class="rd-ai-q" data-askit>Ask about it</button></div><div id="rdBody"><div class="empty" style="padding:30px 0">${yolkee(40,"typing")}</div></div></div>`});
   const done=()=>{const s=(Date.now()-t0)/1000;feedSend({id:it.id,kind:"read",seconds:s});};
   const short=String(it.title||"").slice(0,40);
-  sh.el.querySelector("[data-explain]").onclick=()=>{sh.close?.();[...document.querySelectorAll("#layer .navbtn.l")].pop()?.click();nav("#/chat");setChat(null);
-    setTimeout(()=>submit(`Explain this news story for me: "${it.title}" (${it.link}). Read it first. Then, in short plain lines: what happened (3 lines), why it matters, and why it matters to me given what you know about me (my work, interests, plans), plus one thing to watch next. Cite only this story.`,false,`Explain: ${short}`),250);};
-  sh.el.querySelector("[data-askit]").onclick=()=>{[...document.querySelectorAll("#layer .navbtn.l")].pop()?.click();nav("#/chat");setChat(null);
-    setTimeout(()=>{submit(`I'm reading this story: "${it.title}" (${it.link}). Read it, then ask me what I'd like to know about it, with 3 tap-to-pick questions.`,false,`About: ${short}`);},250);};
+  sh.el.querySelector("[data-explain]").onclick=()=>{sh.close?.();[...document.querySelectorAll("#layer .navbtn.l")].pop()?.click();
+    askChat(`Explain this news story for me: "${it.title}" (${it.link}). Read it first. Then, in short plain lines: what happened (3 lines), why it matters, and why it matters to me given what you know about me (my work, interests, plans), plus one thing to watch next. Cite only this story.`,`Explain: ${short}`);};
+  sh.el.querySelector("[data-askit]").onclick=()=>{[...document.querySelectorAll("#layer .navbtn.l")].pop()?.click();
+    askChat(`I'm reading this story: "${it.title}" (${it.link}). Read it, then ask me what I'd like to know about it, with 3 tap-to-pick questions.`,`About: ${short}`);};
   const obs=new MutationObserver(()=>{if(!sh.el.isConnected){obs.disconnect();done();}});obs.observe($("#layer"),{childList:true});
   storyAhead(it.id,it.link).then(a=>{const b=sh.el.querySelector("#rdBody");if(!b)return;
     b.innerHTML=(a.image?`<img class="rd-img" src="${esc(a.image)}" alt="" onerror="this.remove()">`:"")+(a.paragraphs?.length?a.paragraphs.map(p=>`<p>${esc(p)}</p>`).join(""):`<p class="rd-none">This site doesn't share its story text.</p>`)
@@ -590,8 +617,9 @@ async function loadFeed(force){
 var BR={d:null,poll:null};   // var: Home's News rows read it before this line runs
 async function loadBriefing(){
   const box=$("#brBox"); if(!box) return;
+  loadPodcast();
   let d; try{d=await apiFast("/api/briefing",()=>{if(["feed","news"].includes(tab()))loadBriefing();});}catch{return;} BR.d=d;
-  if(!d.topics.length){box.innerHTML=`<div class="br2-empty">${yolkee(52,"idle")}<span>Pick topics above. I'll research them every morning.</span></div>`;return;}
+  if(!d.topics.length){box.innerHTML=`<div class="br2-empty">${yolkee(52,"idle")}<span>Pick topics for a daily briefing</span><button class="pill-btn fill" id="brPick">Choose Topics</button></div>`;const bp=box.querySelector("#brPick");if(bp)bp.onclick=()=>topicsSheet();return;}
   const day=d.date?dayWord(new Date(d.date+"T12:00")):"";
   const TC=["#ff9f0a","#0a84ff","#bf5af2","#34c759","#ff375f","#30b0c7","#5856d6"], tcol=t=>TC[[...String(t)].reduce((a,c)=>a+c.charCodeAt(0),0)%TC.length];
   box.innerHTML=`<div class="br2-h"><div><small>${esc(day||"Today")}</small><b>Your Briefing</b></div><span><button class="br2-btn" id="brTopics" aria-label="Topics">${I('<path d="M4 6h16M4 12h10M4 18h7"/>')}</button><button class="br2-btn br2-times" id="brTimes" aria-label="When your news comes">${I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>')}<em>${esc(newsTimesLabel(d.times))}</em></button><button class="br2-btn ${d.running?"spin":""}" id="brRe" aria-label="Refresh">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}</button></span></div>
@@ -599,7 +627,7 @@ async function loadBriefing(){
     <div class="br2">${d.items.map((it,i)=>`<button class="br2-card ${i===0?"lead":""}" data-bopen="${i}" style="--tc:${tcol(it.topic)}">
       <span class="br2-top"><i>${esc(it.topic)}</i><em>${esc([it.source,it.date&&dayWord(new Date(it.date+"T12:00"))].filter(Boolean).join(" · "))}</em></span>
       <b>${esc(it.title)}</b><span class="br2-s">${esc(it.summary)}</span>${it.why?`<span class="br2-why">${I('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z"/>')}${esc(it.why)}</span>`:""}
-      <span class="br2-go">Read · ✨ Explain</span><span class="br2-rate"><span role="button" data-blike="${i}" class="${NEWS_LIKED.has(it.id)?"on":""}" aria-label="I like this">👍</span><span role="button" data-bnope="${i}" class="${NEWS_LIKED.has(it.id)?"off":""}" aria-label="Not for me">👎</span></span><span class="fd-more" data-bmore="${i}" role="button" aria-label="More">•••</span></button>`).join("")}</div>`;
+      <span class="br2-go"></span><span class="br2-rate"><span role="button" data-blike="${i}" class="${NEWS_LIKED.has(it.id)?"on":""}" aria-label="I like this">${I('<path d="M7 10v11H4V10zM7 10l4-7a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 17.3 21H7"/>')}</span><span role="button" data-bnope="${i}" class="${NEWS_LIKED.has(it.id)?"off":""}" aria-label="Not for me">${I('<path d="M17 14V3h3v11zM17 14l-4 7a2.5 2.5 0 0 1-2.5-2.5V15H5.3a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 6.7 3H17"/>')}</span></span><span class="fd-more" data-bmore="${i}" role="button" aria-label="More">•••</span></button>`).join("")}</div>`;
   if(tab()==="news"){const s=lsSet(NEWS_SEEN);d.items.forEach(it=>s.add(it.id));lsSave(NEWS_SEEN,s);}   // you've seen them: Home stops saying New
   $("#brTopics").onclick=()=>topicsSheet();
   $("#brTimes").onclick=()=>newsTimesSheet(d.times);
@@ -609,10 +637,11 @@ async function loadBriefing(){
   box.querySelectorAll("[data-blike]").forEach(b=>b.onclick=e=>{e.stopPropagation();const it=d.items[+b.dataset.blike];feedSend({id:it.id,kind:"more"});NEWS_LIKED.add(it.id);try{localStorage.newsLiked=JSON.stringify([...NEWS_LIKED].slice(-300))}catch(_){}b.classList.add("on");b.nextElementSibling?.classList.add("off");});
   box.querySelectorAll("[data-bnope]").forEach(b=>b.onclick=e=>{e.stopPropagation();const it=d.items[+b.dataset.bnope],card=b.closest(".br2-card");   // not for me: gone, and less like it
     feedSend({id:it.id,kind:"hide"});card.classList.add("gone");setTimeout(()=>card.remove(),260);});
+  setTimeout(()=>d.items.slice(0,4).forEach(it=>storyAhead(it.id,it.url)),800);   // the top stories, ready before you tap
   box.querySelectorAll("[data-bopen]").forEach(a=>a.onclick=e=>{e.preventDefault();if(e.target.closest("[data-bmore],[data-blike],[data-bnope]"))return;const it=d.items[+a.dataset.bopen];readStory({id:it.id,title:it.title,link:it.url,source:it.source,ts:Date.now()/1000});});
   box.querySelectorAll("[data-bmore]").forEach(b=>b.onclick=()=>{const it=d.items[+b.dataset.bmore];
     actionSheet({title:it.title,actions:[{label:"More Like This",fn:()=>feedSend({id:it.id,kind:"more"})},
-      {label:"Ask About This",fn:()=>{nav("#/chat");setTimeout(()=>submit(`Tell me more about this, and what it means for me: "${it.title}" (${it.url})`),300);}},
+      {label:"Ask About This",fn:()=>askChat(`Tell me more about this, and what it means for me: "${it.title}" (${it.url})`,`About: ${String(it.title||"").slice(0,40)}`)},
       {label:"Less Like This",style:"destructive",fn:()=>{feedSend({id:it.id,kind:"hide"});b.closest(".br2-card").remove();}},{label:"Cancel",style:"cancel"}]});});
   if(d.running){BR.t0=Date.now()-(d.elapsed||0)*1000;brTick();watchBriefing();}
 }
@@ -658,3 +687,45 @@ function topicsSheet(){
     onOpen:el=>{draw(el);const i=el.querySelector("#tpNew");i.onkeydown=e=>{if(e.key==="Enter"&&i.value.trim()){e.preventDefault();mine.push(i.value.trim());i.value="";draw(el);}};},
     onRight:async el=>{const v=el.querySelector("#tpNew").value.trim();if(v)mine.push(v);try{await post("/api/briefing/topics",{topics:mine});loadBriefing();}catch(e){toast(e.message);return false;}}});
 }
+/* ---------- Morning Show: today's news as two hosts talking, made on the Mac before you wake (podcast.py) ---------- */
+const POD={d:null,audio:null};
+const PLAY_I='<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',PAUSE_I='<rect x="7" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.4" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/>';
+const mmss=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+async function loadPodcast(){
+  const box=$("#podBox");if(!box)return;
+  let d;try{d=await api("/api/podcast");}catch{return;}POD.d=d;
+  const ep=d.episode,s=d.settings,a=POD.audio;
+  const playing=a&&!a.paused&&ep&&a.dataset.date===ep.date;
+  const made=ep?new Date(ep.made*1000):null, today=ep&&ep.date===new Date().toISOString().slice(0,10);
+  box.innerHTML=`<div class="pod ${ep?"":"empty"}">
+    <button class="pod-play" id="podPlay" ${ep?"":"disabled"} aria-label="${playing?"Pause":"Play"}">${I(playing?PAUSE_I:PLAY_I)}</button>
+    <div class="pod-t"><small>Morning Show${ep?` · ${today?"Today":dayWord(new Date(ep.date+"T12:00"))}`:""}</small>
+      <b>${esc(ep?ep.title:d.making?"Making today's show…":"Today's news, as a conversation")}</b>
+      <em>${ep?`${esc(ep.hosts?.A||"Maya")} & ${esc(ep.hosts?.B||"Leo")} · ${Math.max(1,Math.round(ep.secs/60))} min`:d.making?"A few minutes":`Ready by ${esc(new Date("2000-01-01T"+s.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))} each morning`}</em>
+      ${ep?`<div class="pod-bar"><i id="podBar" style="width:${a&&a.dataset.date===ep.date&&a.duration?100*a.currentTime/a.duration:0}%"></i></div>`:""}</div>
+    <button class="pod-set" id="podSet" aria-label="Morning Show settings">${I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}</button></div>`;
+  box.querySelector("#podSet").onclick=()=>podSettings();
+  const pb=box.querySelector("#podPlay");if(pb&&ep)pb.onclick=()=>podToggle(ep);
+  const bar=box.querySelector(".pod-bar");if(bar&&ep)bar.onclick=e=>{const a=POD.audio;if(!a||a.dataset.date!==ep.date||!a.duration)return;const r=bar.getBoundingClientRect();a.currentTime=a.duration*(e.clientX-r.left)/r.width;};
+  clearTimeout(POD.t);if(d.making)POD.t=setTimeout(()=>{if(["news","feed"].includes(tab()))loadPodcast();},15000);
+  if(ep&&/[?&]play=1/.test(location.hash)&&!POD.auto){POD.auto=1;podToggle(ep);}
+}
+function podToggle(ep){let a=POD.audio;
+  if(!a){a=POD.audio=new Audio();a.preload="auto";a.addEventListener("timeupdate",()=>{const b=$("#podBar");if(b&&a.duration)b.style.width=100*a.currentTime/a.duration+"%";});
+    for(const ev of ["ended","pause","play"])a.addEventListener(ev,()=>{loadPodcast();try{podIcons();}catch{}});}
+  if(a.dataset.date!==ep.date){a.src=ep.url;a.dataset.date=ep.date;
+    try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:ep.title,artist:"Morning Show",album:name()});}catch{}}
+  if(a.paused)a.play().catch(e=>toast(e.message));else a.pause();}
+function podSettings(){const d=POD.d||{settings:{minutes:10,on:true,at:"05:30"},lengths:[5,10,15,20]};let m=d.settings.minutes;
+  sheet({title:"Morning Show",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Length</h3><div class="seg" style="margin:0 16px" id="podLen">${d.lengths.map(n=>`<button data-len="${n}" class="${n===m?"on":""}">${n} min</button>`).join("")}</div></div>
+    <div class="section"><div class="list"><div class="row"><span class="txt"><b>Every Morning</b><small>Made on your Mac before you wake</small></span><label class="switch"><input type="checkbox" id="podOn" ${d.settings.on?"checked":""}><span></span></label></div>
+      <div class="row"><span class="txt"><b>Ready By</b></span><input class="inp" id="podAt" type="time" value="${esc(d.settings.at)}" style="width:auto;text-align:right"></div></div></div>
+    ${d.episode?.lines?.length?`<details class="pod-tx"><summary>Read Along</summary>${d.episode.lines.map(l=>`<p><b>${esc((d.episode.hosts||{})[l.host]||l.host)}</b> ${esc(l.text)}</p>`).join("")}</details>`:""}
+    <div style="padding:6px 16px 8px"><button class="btn-wide" id="podMake">${d.making?"Making…":"Make Today's Show Now"}</button></div>
+    <div style="padding:0 16px 20px;text-align:center"><button class="linkbtn" id="podVoices">Voices sound robotic?</button></div>`,
+    onOpen:(el,close)=>{const save=b=>post("/api/podcast",b).then(j=>{POD.d={...POD.d,settings:j.settings,making:j.making};return j;}).catch(e=>toast(e.message));
+      el.querySelectorAll("[data-len]").forEach(b=>b.onclick=()=>{m=+b.dataset.len;el.querySelectorAll("[data-len]").forEach(x=>x.classList.toggle("on",x===b));save({minutes:m});});
+      el.querySelector("#podOn").onchange=e=>save({on:e.target.checked});
+      el.querySelector("#podAt").onchange=e=>save({at:e.target.value});
+      el.querySelector("#podMake").onclick=async e=>{e.target.disabled=true;e.target.textContent="Making…";await save({minutes:m,make:true});toast("Making your show: a few minutes",true);close();loadPodcast();};
+      el.querySelector("#podVoices").onclick=()=>{close();setTimeout(betterVoices,300);};}});}

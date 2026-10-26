@@ -146,7 +146,7 @@ class MoneyRoutes:
             f = new[0]
             name = self.core.identity.fields().get("name") or "Yolkee"
             more = f" (+{len(new) - 1} more)" if len(new) > 1 else ""
-            await self.push.send(name, f"Was this you? ${f['amount']:,.2f} at {f['merchant']}{more}", "/#/money", tag=f"flag-{f['tx']}")
+            await self._notify(name, f"Was this you? ${f['amount']:,.2f} at {f['merchant']}{more}", "/#/money", tag=f"flag-{f['tx']}")
 
     async def money_remove(self, request: web.Request) -> web.Response:
         from .. import money
@@ -169,7 +169,7 @@ class MoneyRoutes:
                         key = f"{b['account']}:{b['due']}" + (":today" if today else "")
                         if key not in sent and self.push and self.push.devices():
                             name = self.core.identity.fields().get("name") or "Yolkee"
-                            await self.push.send(name, f"{b['account']} ••{b['mask']}: ${b.get('minimum') or 0:,.2f} due "
+                            await self._notify(name, f"{b['account']} ••{b['mask']}: ${b.get('minimum') or 0:,.2f} due "
                                                        + ("today." if today else f"{b['due']}."), "/#/money", tag=f"bill-{key}")
                             sent.add(key)
                     self.core.db.set_setting("bill_alerts", ",".join(list(sent)[-50:]))

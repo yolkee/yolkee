@@ -23,8 +23,12 @@ class CalendarRoutes:
             evs = await asyncio.to_thread(apple.list_events, start.isoformat(), end.isoformat())
         except apple.AppleError as e:
             return web.json_response({"error": str(e), "allowed": False, "events": []})
-        from .. import cal_tidy
-        return web.json_response({"allowed": True, "events": cal_tidy.dedupe(evs)})
+        from .. import cal_tidy, links
+        evs = cal_tidy.dedupe(evs)
+        now = datetime.now().isoformat()
+        soon = [e for e in evs if e.get("end", "") >= now][:20]            # the coming ones: their join link from the invite
+        await asyncio.to_thread(links.enrich, soon)
+        return web.json_response({"allowed": True, "events": evs})
 
     # ------------------------------------------------------------------ Add to Calendar
     async def ics(self, request: web.Request) -> web.Response:
@@ -72,8 +76,18 @@ class CalendarRoutes:
             body.clear()
             return web.json_response({"error": "This card request isn't open anymore."}, status=409)
         pl = json.loads(ap["payload"])
+        spend = None
         if body.get("wallet_id"):                                  # a card from your Wallet (Keychain)
             from .. import wallet
+            ag = wallet.agent_card()
+            if ag and ag["id"] == str(body["wallet_id"]):          # the Agent Card: only within its limits
+                buy = next((json.loads(a["payload"]) for a in reversed(self.core.db.approvals_for_task(ap["task_id"]))
+                            if a["kind"] == "purchase" and a["status"] in ("approved", "used")), {})
+                spend = wallet.dollars(buy.get("page_total") or buy.get("total") or "")
+                why = wallet.agent_check(ag["id"], spend)
+                if why:
+                    body.clear()
+                    return web.json_response({"ok": False, "message": why})
             cd = await asyncio.to_thread(wallet.card, str(body["wallet_id"]))
             if not cd:
                 body.clear()
@@ -92,6 +106,9 @@ class CalendarRoutes:
         body.clear()
         if aid and res.get("ok"):
             self.core.db.finish_approval(int(aid), "done", "")
+            if spend is not None:
+                from .. import wallet
+                await asyncio.to_thread(wallet.agent_spend, ag["id"], spend)
         return web.json_response(res)
 
 

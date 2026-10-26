@@ -41,6 +41,13 @@ NOISE = re.compile(r"(newsletter|\bsale\b|\bdeals?\b|% off|\$\d+ off|\boffers?\b
                    r"members? (?:offer|deal)|fares? (?:from|as low)|book now|explore|inspiration|getaway|miles? (?:offer|sale)|points? (?:offer|bonus)|"
                    r"earn \d|your (?:weekly|monthly)|digest|tips|we miss you|come back|invite|refer)", re.I)
 MONEY = re.compile(r"(?:order total|grand total|total charged|amount charged|total paid|total)[^\d$€£]{0,20}([$€£])\s?(\d{1,5}(?:,\d{3})*(?:\.\d{2})?)", re.I)
+# plans you have tickets or a table for: a movie, a concert, a show, a game, a dinner (plans.py reminds you and asks after)
+EVENT_FROM = re.compile(r"(fandango|atom ?tickets|\bamc\b|regal|cinemark|alamo drafthouse|landmark theat|showcase cinemas|"
+                        r"ticketmaster|live ?nation|stubhub|seatgeek|vivid ?seats|\baxs\b|eventbrite|\bdice\b|telecharge|"
+                        r"broadway|todaytix|opentable|resy|\btock\b|sevenrooms|yelp reservations|universe\.com|tixr)", re.I)
+EVENT = re.compile(r"(your tickets?|tickets? (?:confirm\w*|for)|e-?tickets?|you(?:'re| are) going|order confirm\w*|purchase confirm\w*|"
+                   r"booking confirm\w*|reservation (?:is )?confirm\w*|your reservation|you(?:'re| are) (?:all )?set|see you|"
+                   r"get ready for|showtime|mobile tickets?|your seats?)", re.I)
 CONF = re.compile(r"(?i:confirmation|booking|reservation|record locator)\s*(?i:code|number|no\.?|#)?[:#\s]+([A-Z0-9]{5,10})\b")
 READ_V = 3   # how strict the reading is; records read by an older, looser version get read again
 WORK = re.compile(r"(\blab\b|laborator|reagent|plasmid|sequenc|genom|antibod|oligo|primer|assay|biotech|scientific|"
@@ -48,6 +55,7 @@ WORK = re.compile(r"(\blab\b|laborator|reagent|plasmid|sequenc|genom|antibod|oli
                   r"university|institute|grant|reimburs|invoice to|bill to:.*(inc|llc|university))", re.I)
 CATS = ("Groceries", "Food", "Clothing", "Home", "Electronics", "Beauty", "Health", "Kids", "Pets", "Books", "Travel", "Other")
 KINDS = ("flight", "stay", "car", "train", "food", "plan")
+EVENT_KINDS = ("movie", "concert", "show", "sports", "dinner", "class", "other")
 
 SHOP_PREFS = {"sizes": "", "brands": [], "interests": [], "stores": [], "budget": "", "avoid": "", "notes": "", "quiz_at": 0}
 FOOD_PREFS = {"allergies": [], "diet": "", "avoid": [], "loves": [], "spice": "", "cuisines": [], "quiz_at": 0}
@@ -69,6 +77,7 @@ def state() -> dict:
     st.setdefault("seen", [])
     st.setdefault("purchases", [])
     st.setdefault("bookings", [])
+    st.setdefault("events", [])
     st.setdefault("since", 0)
     st.setdefault("text_since", 0)
     st.setdefault("prefs", {})
@@ -76,7 +85,7 @@ def state() -> dict:
     st["prefs"].setdefault("travel", dict(TRAVEL_PREFS))
     st["prefs"].setdefault("food", dict(FOOD_PREFS))
     st["prefs"].setdefault("news", dict(NEWS_PREFS))
-    for x in st["purchases"] + st["bookings"]:          # read by an older, looser version: read again, strictly
+    for x in st["purchases"] + st["bookings"] + st["events"]:   # read by an older, looser version: read again, strictly
         if x.get("ai") and x.get("v", 0) < READ_V:
             x["ai"] = False
     return st
@@ -87,6 +96,7 @@ def save(st: dict) -> None:
     st["seen"] = st["seen"][-4000:]
     st["purchases"] = [p for p in st["purchases"] if p.get("ts", 0) >= cut][-600:]
     st["bookings"] = [b for b in st["bookings"] if b.get("ts", 0) >= cut][-300:]
+    st["events"] = [e for e in st.get("events", []) if e.get("ts", 0) >= cut][-300:]
     p = _file()
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(st, ensure_ascii=False))
@@ -125,6 +135,8 @@ def classify(subject: str, sender: str) -> str:
     """'purchase', 'travel' or '' from the subject line and sender alone."""
     if NOISE.search(subject) or SHIPPING.search(subject):
         return ""                                         # ads; shipping updates belong to Packages
+    if EVENT_FROM.search(sender + " " + subject) and EVENT.search(subject):
+        return "event"
     if TRAVEL_FROM.search(sender) and TRAVEL.search(subject) and TRAVEL_REAL.search(subject):
         return "travel"
     if TRAVEL_REAL.search(subject) and re.search(r"\b(flight|itinerary|boarding|hotel|stay|reservation|rental|amtrak)\b", subject, re.I):
@@ -184,6 +196,10 @@ def quick(c: dict, body: str = "") -> dict:
     """The rule-based record: shows up at once; an AI pass may tidy it later."""
     when = datetime.fromtimestamp(c["ts"]).date().isoformat()
     via = "text" if c.get("text") else "email"
+    if c["type"] == "event":
+        conf = CONF.search(body or c.get("subject", ""))
+        return {"id": c["id"], "ts": c["ts"], "day": when, "via": via, "kind": "other", "title": _subject(c["subject"]),
+                "from": _who(c["from"]), "venue": "", "when": "", "seats": "", "conf": conf.group(1) if conf else "", "ai": False}
     if c["type"] == "travel":
         conf = CONF.search(body or c.get("subject", ""))
         return {"id": c["id"], "ts": c["ts"], "day": when, "via": via, "kind": _guess_kind(c["subject"] + " " + c["from"]),
@@ -201,7 +217,7 @@ def take_quick(cands: list[dict], read=None) -> int:
     read = read or (lambda rid: mailindex.read(rid, 6000)["body"])
     with _lock:
         st = state()
-        have = {x["id"] for x in st["purchases"]} | {x["id"] for x in st["bookings"]}
+        have = {x["id"] for x in st["purchases"]} | {x["id"] for x in st["bookings"]} | {x["id"] for x in st["events"]}
         n = 0
         for c in cands:
             if c["id"] in have:
@@ -214,10 +230,10 @@ def take_quick(cands: list[dict], read=None) -> int:
                     body = ""
             c["body"] = body[:1500]
             r = quick(c, body)
-            (st["bookings"] if c["type"] == "travel" else st["purchases"]).append(r)
+            (st["bookings"] if c["type"] == "travel" else st["events"] if c["type"] == "event" else st["purchases"]).append(r)
             st["seen"].append(c["id"])
             n += 1
-        em = [c["ts"] for c in cands if not c.get("text")]
+        em = [c["ts"] for c in cands if not c.get("text") and not c.get("backfill")]
         tx = [c["ts"] for c in cands if c.get("text")]
         if em:
             st["since"] = max(em) - 1
@@ -249,7 +265,8 @@ def prompt(items: list[dict]) -> str:
             "themselves. Everything else is skip: WORK purchases (lab supplies, reagents, sequencing, scientific or research vendors, "
             "software or services for an employer, anything billed to a company, lab or university, purchase orders, quotes, "
             "reimbursements), ads, newsletters, deals, fare sales, shipping updates, account notices, donations, payments to a "
-            "private person, receipts that aren't the user's, and anything you're unsure about. Reply with only a JSON array: [{\"id\": the id, \"type\": \"purchase\" | \"travel\" | \"skip\", "
+            "private person, receipts that aren't the user's, and anything you're unsure about. Tickets or a table the user has for a "
+            "movie, concert, show, game, class or dinner are \"event\". Reply with only a JSON array: [{\"id\": the id, \"type\": \"purchase\" | \"travel\" | \"event\" | \"skip\", "
             "and for a purchase: \"store\": the shop's real brand name as people know it (e.g. 'Amazon', 'Uniqlo'; never a sender "
             "code, number, email address or a person's name), \"what\": 2-6 words for what was bought, \"brands\": [brand names of the items], "
             "\"size\": clothing/shoe size if shown or \"\", \"total\": number or null, \"cur\": \"$\" or the currency symbol, "
@@ -260,7 +277,9 @@ def prompt(items: list[dict]) -> str:
             "(the city, not the airport), \"when\": \"YYYY-MM-DDTHH:MM\" or \"YYYY-MM-DD\" when it happens (not the email date), "
             "\"end\": check-out / return date \"YYYY-MM-DD\" or \"\", \"where\": hotel address or terminal or \"\", \"conf\": "
             "confirmation code or \"\", \"cabin\": economy/premium/business/first or \"\", \"program\": loyalty program named "
-            "or \"\"}]. Copy names, numbers and codes exactly.\n\n" + parts)
+            "or \"\"; for an event: \"kind\": one of " + "/".join(EVENT_KINDS) + ", \"title\": the film, artist, show or "
+            "restaurant (e.g. 'Dune: Part Three'), \"venue\": where (e.g. 'AMC Boston Common 19'), \"when\": \"YYYY-MM-DDTHH:MM\" "
+            "it starts, \"seats\": seats or party size or \"\", \"conf\": confirmation code or \"\"}]. Copy names, numbers and codes exactly.\n\n" + parts)
 
 
 def apply(text: str) -> dict:
@@ -275,17 +294,36 @@ def apply(text: str) -> dict:
         st = state()
         P = {p["id"]: p for p in st["purchases"]}
         B = {b["id"]: b for b in st["bookings"]}
+        E = {e["id"]: e for e in st["events"]}
         def drop(rid):
             st["purchases"] = [p for p in st["purchases"] if p["id"] != rid]
             st["bookings"] = [b for b in st["bookings"] if b["id"] != rid]
+            st["events"] = [e for e in st["events"] if e["id"] != rid]
         for it in rows if isinstance(rows, list) else []:
             if not isinstance(it, dict):
                 continue
             rid = str(it.get("id", ""))
-            src = P.get(rid) or B.get(rid)
+            src = P.get(rid) or B.get(rid) or E.get(rid)
             if not src:
                 continue
             typ = it.get("type")
+            if typ == "event":
+                title = _s(it.get("title"), 80)
+                when = _s(it.get("when"), 16)
+                if not title or not re.match(r"\d{4}-\d{2}-\d{2}", when):
+                    drop(rid)
+                    continue
+                rec = {"id": rid, "ts": src["ts"], "day": src["day"], "via": src.get("via", "email"),
+                       "kind": it.get("kind") if it.get("kind") in EVENT_KINDS else "other", "title": title,
+                       "from": brand(it.get("from")) or src.get("from", ""), "venue": _s(it.get("venue"), 80), "when": when,
+                       "seats": _s(it.get("seats"), 40), "conf": _s(it.get("conf"), 12), "ai": True, "v": READ_V}
+                old = E.get(rid) or {}
+                for k in ("told", "asked", "near"):                # what Yolkee already said about it stays said
+                    if old.get(k):
+                        rec[k] = old[k]
+                drop(rid)
+                st["events"].append(rec)
+                continue
             if typ in ("purchase", "travel") and (WORK.search(" ".join(str(it.get(k) or "") for k in ("store", "what", "carrier", "title")))
                                                    or WORK.search(src.get("what") or src.get("title") or "")):
                 drop(rid)                                  # work, not your life
@@ -365,13 +403,34 @@ def _plus(d: str, days: int) -> str:
         return d
 
 
+def backfill_events(days: int = 120) -> list[dict]:
+    """Once: ticket and reservation emails from before plans were read (they were passed over as orders or ads)."""
+    from . import mailindex
+    st = state()
+    if st.get("events_scan"):
+        return []
+    try:
+        rows = mailindex._rows("m.date_received > ?", (time.time() - days * 86400,), 4000)
+    except Exception:
+        rows = []
+    have = {e["id"] for e in st["events"]}
+    out = [{**r, "type": "event", "backfill": True} for r in rows if r["id"] not in have and classify(r.get("subject", ""), r.get("from", "")) == "event"]
+    with _lock:
+        st = state()
+        st["purchases"] = [p for p in st["purchases"] if p["id"] not in {c["id"] for c in out}]
+        st["seen"] = [x for x in st["seen"] if x not in {c["id"] for c in out}]
+        st["events_scan"] = time.time()
+        save(st)
+    return out
+
+
 async def run(core, batch: int = 20, rounds: int = 4) -> int:
     """Look at new mail and texts; tidy up to `batch` raw records with a free AI."""
-    cands = await asyncio.to_thread(candidates)
+    cands = await asyncio.to_thread(backfill_events) + await asyncio.to_thread(candidates)
     n = await asyncio.to_thread(take_quick, cands)
     from . import mailindex, runners
     for _ in range(rounds):
-        raw = [x for x in state()["purchases"] + state()["bookings"] if not x.get("ai")]
+        raw = [x for x in state()["purchases"] + state()["bookings"] + state()["events"] if not x.get("ai")]
         if not raw or not runners.pick_background(core.cfg) or len(core.running) >= core.parallel:
             break
         if not await _tidy(core, sorted(raw, key=lambda x: -x["ts"])[:batch]):
@@ -584,4 +643,16 @@ def prompt_block() -> str:
         out.append("SHOPPING PREFERENCES: " + (s or "") + (f" (shops most at {', '.join(lr['stores'])})" if lr["stores"] else ""))
     if t:
         out.append("TRAVEL PREFERENCES: " + t)
+    try:                                                    # what they have tickets or a table for (plans.py)
+        from . import plans
+        up = plans.upcoming(14)
+        if up:
+            out.append("COMING UP (tickets and reservations from their mail): " + "; ".join(
+                f"{e['title']} ({e['kind']}) {e['when'].replace('T', ' ')}" + (f" at {e['venue']}" if e.get("venue") else "")
+                + (f", seats {e['seats']}" if e.get("seats") else "") for e in up[:6]))
+        seen = [e for e in st["events"] if e.get("ai") and e.get("when", "") < date.today().isoformat()][-8:]
+        if seen:
+            out.append("RECENTLY WENT TO: " + "; ".join(f"{e['title']} ({e['kind']}, {e['when'][:10]})" for e in seen))
+    except Exception:
+        pass
     return ("\n\n" + "\n".join(out)) if out else ""

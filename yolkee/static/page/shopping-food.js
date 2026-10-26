@@ -123,7 +123,7 @@ function cardQuiz({steps,save,done}){
     const o=el.querySelector("#fqO");if(o)o.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();next();}};
     el.querySelector("[data-again]")?.addEventListener("click",()=>{i=0;draw(-1);});
     el.querySelector("[data-save]")?.addEventListener("click",async e=>{e.target.disabled=true;
-      try{await save(A);el.closest(".sheet")?.querySelector(".navbtn.l")?.click();confetti();toast("Saved. I'll keep this in mind every time.",true);done?.();}
+      try{await save(A);el.closest(".sheet")?.querySelector(".navbtn.l")?.click();confetti();toast("Saved",true);done?.();}
       catch(err){e.target.disabled=false;toast(err.message);}});};
   sheet({title:"",left:"Close",body:`<div class="fq"><div class="fq-top"></div><div class="fq-stage"></div></div>`,onOpen:sh=>{el=sh;sh.classList.add("fq-sheet");draw(1);}});
 }
@@ -272,7 +272,7 @@ function calGoal(g){
     onRight:async sh=>{try{await post("/api/health/calories/goal",{kcal:sh.querySelector("#cgK").value.trim()});toast("✓ Goal saved",true);loadCalories();}catch(e){toast(e.message);return false;}}});}
 function calType(){let kind=KC.day===isoDay(Date.now())?mealOf(new Date().getHours()):"Lunch";
   sheet({title:dayName(KC.day),right:"Log",body:`<div class="section" style="margin-top:12px"><div class="list"><div class="row"><input id="ctT" class="cal-name" placeholder="e.g. chicken salad and a latte"></div></div>
-      <div style="margin-top:12px">${kindChips(kind)}</div><p class="foot">${esc(name())} works out the calories. You can fix them after.</p></div>`,
+      <div style="margin-top:12px">${kindChips(kind)}</div><p class="foot">${esc(name())} estimates calories. Edit anytime.</p></div>`,
     onOpen:sh=>{bindKinds(sh,()=>kind,v=>kind=v);setTimeout(()=>sh.querySelector("#ctT").focus(),80);},
     onRight:async sh=>{const t=sh.querySelector("#ctT").value.trim();if(!t){toast("Say what you ate");return false;}
       try{await post("/api/health/meals",{text:t,kind,when:whenFor(kind)});loadCalories();}catch(e){toast(e.message);return false;}}});}
@@ -453,7 +453,7 @@ async function loadShopping(){
   const srch=(SHOP.searches||[]).filter(x=>Date.now()/1000-(x.updated||x.created||0)<14*86400).slice(0,5);
   const srRow=x=>{const busy=x.status==="searching"||x.comparing!=null,ready=x.status==="ready"&&(x.results||[]).length;
     return `<div class="row ${ready||x.status==="empty"?"tap":""}" data-srch="${esc(x.id)}" data-st="${esc(x.status)}"><span class="g-ic" style="background:${ready?"#5e5ce6":busy?"#0a84ff":"#8e8e93"}">${busy?`<i class="hr-spin" style="border-color:#fff3;border-top-color:#fff"></i>`:I(AA_SPARK)}</span>
-      <span class="txt"><b>${esc(x.q)}</b><small>${busy?"Looking…":ready?`${Math.min(3,x.results.length)} pick${Math.min(3,x.results.length)>1?"s":""} ready`:"Nothing good · try again"}</small></span>
+      <span class="txt"><b>${esc(x.q)}</b><small>${busy?"Looking…":ready?`${Math.min(3,x.results.length)} pick${Math.min(3,x.results.length)>1?"s":""} ready`:"No match · Try again"}</small></span>
       ${busy?"":`<button class="ny-done" data-srm="${esc(x.id)}" aria-label="Remove">✕</button>`}</div>`;};
   const pkCard=x=>shipCard({title:x.what||(x.from?`Your ${x.from} order`:"A package"),store:x.from,dom:storeDom({store:x.from}),status:x.status,head:x.label,
       sub:x.status==="ready_for_pickup"?[x.where,x.code?"Code "+x.code:""].filter(Boolean).join(" · "):[x.carrier,x.where].filter(Boolean).join(" · "),
@@ -471,7 +471,8 @@ async function loadShopping(){
     ${US.length?`<div class="section">${secH("Order Again")}<div class="us-list">${US.slice(0,6).map(usCard).join("")}</div></div>`:""}
     ${srch.length?`<div class="section">${secH("Picks")}<div class="list">${srch.map(srRow).join("")}</div></div>`:""}
     ${prefsCard("shopping",d.prefs,d.learned,d.suggest)}
-    ${pk.length||live.length?`<div class="section">${secH("Orders")}<div class="sh-cards">${live.map(odCard).join("")}${pk.map(pkCard).join("")}</div></div>`:""}
+    ${pk.length||live.length?`<div class="section">${secH("Orders")}<div class="sh-cards">${live.map(o=>shSwipe(odCard(o),"o",o.id)).join("")}${pk.map(x=>shSwipe(pkCard(x),"p",x.id,x.status)).join("")}</div>
+      <p class="sh-hint">${IS_PHONE?"Swipe right when it's here, left if it isn't":"Right-click an order when it's here, or if it isn't"}</p></div>`:""}
     <div style="height:28px"></div>`;
   $("#shQuiz").onclick=()=>shopQuiz(d);
   bindPrefs(el,"shopping",d.prefs,d.suggest,()=>loadShopping());
@@ -480,7 +481,7 @@ async function loadShopping(){
   el.querySelectorAll("[data-srm]").forEach(b=>b.onclick=async e=>{e.stopPropagation();try{await del("/api/shopping/search/"+b.dataset.srm);}catch{}loadShopping();});
   el.querySelectorAll("[data-usgo]").forEach(b=>b.onclick=async()=>{const u=US.find(x=>x.id===b.dataset.usgo);if(!u)return;b.disabled=true;   // on your Mac's Chrome; paying asks you
     try{const j=await post(`/api/usuals/${u.id}/order`,{});SND.play?.("sent");setChat?.(j.chat);nav("#/chat/"+j.chat);}catch(e){toast(e.message);b.disabled=false;}});
-  el.querySelectorAll("[data-usx]").forEach(b=>b.onclick=()=>actionSheet({message:"Remove this usual?",actions:[{label:"Remove",style:"destructive",
+  el.querySelectorAll("[data-usx]").forEach(b=>b.onclick=()=>actionSheet({message:"Remove from Order Again?",actions:[{label:"Remove",style:"destructive",
     fn:async()=>{try{await del("/api/usuals/"+b.dataset.usx);}catch{}loadShopping();}},{label:"Cancel",style:"cancel"}]}));
   el.querySelectorAll("[data-ord]").forEach(b=>b.onclick=()=>orderSheet(b.dataset.ord));
   el.querySelectorAll("[data-pkm]").forEach(b=>b.onclick=()=>{if(/^\d+$/.test(b.dataset.pkm))mailSheet(b.dataset.pkm);});
@@ -488,6 +489,9 @@ async function loadShopping(){
     actionSheet({title:x.what||"Your package",message:[x.where,x.code?"Code "+x.code:""].filter(Boolean).join(" · "),actions:[
       {label:"I Picked It Up 🎉",fn:async()=>{try{await post(`/api/packages/${x.id}/picked`,{});confetti();try{SND.play("sent");navigator.vibrate?.([12,40,12]);}catch{}toast("Got it! Enjoy 🎉",true);loadShopping();}catch(e){toast(e.message);}}},
       ...(/^\d+$/.test(x.mail||"")?[{label:"See the Email",fn:()=>mailSheet(x.mail)}]:[]),{label:"Cancel",style:"cancel"}]});});
+  el.querySelectorAll(".sh-sw").forEach(w=>shipSwipe(w,{
+    got:async()=>{try{await post(w.dataset.k==="o"?`/api/shopping/order/${w.dataset.id}/got`:`/api/packages/${w.dataset.id}/got`,{});try{SND.play("sent");navigator.vibrate?.(12);}catch{}toast("Got it",true);loadShopping();}catch(e){toast(e.message);}},
+    notYet:()=>{const it=w.dataset.k==="o"?live.find(o=>o.id===w.dataset.id):pk.find(x=>x.id===w.dataset.id);if(it)notYetSheet(it,w.dataset.k);}}));
   clearTimeout(loadShopping.t);   // while Yolkee is still looking, keep the list fresh
   if(srch.some(x=>x.status==="searching"||x.comparing!=null))loadShopping.t=setTimeout(()=>{if(tab()==="shopping"&&!$("#layer .sheet"))loadShopping();},4000);
 }
@@ -509,7 +513,7 @@ function shopLive(q){
       const res=()=>(S2&&S2.results)||[], L=i=>"ABCDEF"[i];
       const choose=()=>{step=1;steps();const R=res();
         if(!R.length){say(`Reading the page… you can already look below.`,true);$$("#slBody").innerHTML="";$$("#slAct").innerHTML="";return;}
-        say(`Here are the top ${R.length}. Pick one to buy, or 2–3 and I'll compare them for you.`);
+        say(`Pick one, or 2–3 to compare`);
         $$("#slBody").innerHTML=`<div class="sl-list">${R.map((r,i)=>{const o=r.offers[0];return `<button class="sl-opt ${sel.includes(i)?"on":""}" data-i="${i}"><i>${sel.includes(i)?"✓":L(i)}</i>
           <span class="sl-ot"><b>${esc(r.title)}</b><small>${[o?esc(o.store):"",r.rating?`★ ${r.rating}`:"",r.sponsored?"Ad":""].filter(Boolean).join(" · ")}</small></span><span class="sl-pr">${o?shopUsd(o.price):""}</span></button>`;}).join("")}</div>`;
         $$("#slBody").querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;sel=sel.includes(i)?sel.filter(x=>x!==i):[...sel,i].slice(-3);choose();});
@@ -589,7 +593,7 @@ function picksSheet(sid){
         const g=el.querySelector("#pkBuy");g.textContent=o?`Buy at ${o.store} · ${shopUsd(o.total||o.price)}`:"Buy";g.onclick=()=>{close();setTimeout(()=>buySheet(sid,pick,0),340);};};
       draw();},
     body:`<div class="sl"><div class="sl-top"><div class="sl-head"><b>${esc(S2.q)}</b><div class="sl-steps">${GD_STEPS.map((x,i)=>`<span class="${i<2?"done":i===2?"now":""}">${x}</span>`).join("")}</div></div>
-      <div class="sl-say">${yolkee(22,"happy")}<span>${esc(C.verdict||"Here are 3 that fit. The cheapest store is picked for each.")}</span></div>
+      <div class="sl-say">${yolkee(22,"happy")}<span>${esc(C.verdict||"3 picks, each at its cheapest store")}</span></div>
       <div id="pkBody"></div><div class="sl-act"><button class="by-go sl-buy" id="pkBuy">Buy</button></div></div></div>`});
 }
 function shopGuide(q){
@@ -690,7 +694,7 @@ function buySheet(sid,ri,oi){   // like Apple Pay: what, where, when, how much, 
       ${o.pick_note?`<p class="ap-why">${esc(o.pick_note)}</p>`:""}
       <button class="by-go ap-go" id="byGo">${p.line?`Buy with ${esc(name())}`:"Add Delivery Address"}</button>
       ${o.url?`<button class="ap-alt" id="byOpen">Open in ${esc(o.store)} instead</button>`:""}
-      <p class="by-note">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}You approve the final total before anything is paid.</p></div>`});
+      <p class="by-note">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}You approve the total first</p></div>`});
 }
 function _shipNum(t){const m=String(t||"").match(/\$\s?(\d+(?:\.\d{2})?)/);return m?+m[1]:null;}
 // Your stores: where you shop (ticked from the logins you saved), memberships, and "only my stores"
@@ -738,7 +742,7 @@ function mealsSection(m){
       <span class="ml-wk">${m.daily.map(x=>`<i style="height:${x.kcal?Math.max(8,x.kcal/mx*100):4}%" class="${x.day===new Date().toISOString().slice(0,10)?"td":""}" title="${esc(x.day)}: ${x.kcal||0} kcal"></i>`).join("")}</span></span>
       ${t.kcal?`<span class="ml-mac"><span><b>${t.protein||0}g</b> protein</span><span><b>${t.carbs||0}g</b> carbs</span><span><b>${t.fat||0}g</b> fat</span></span>`:""}</div>
     ${(m.today||[]).length?`<div class="alist">${m.today.map(x=>edRow(`meal|${x.id}|`,row(x))).join("")}</div>`:""}
-    ${(()=>{const P=m.patterns||{};if(!P.days)return `<p class="ml-hint">Log meals from the home screen: snap a photo.</p>`;
+    ${(()=>{const P=m.patterns||{};if(!P.days)return `<p class="ml-hint">Snap a meal to start.</p>`;
       return `<div class="alist ml-pat"><div class="arow" style="cursor:default"><span class="ar-t"><b>${P.streak?`${P.streak}-day streak`:`${P.days} day${P.days>1?"s":""} logged`}</b>
         <small>${P.ready?Object.entries(P.usual).map(([k,v])=>`${k} ~${v}`).join(" · ")||"Keep logging to see your usual times":`${7-P.days} more day${7-P.days>1?"s":""} to see your patterns`}</small></span>${P.avg_kcal?`<span class="ar-s"><b>${P.avg_kcal.toLocaleString()}</b></span><small class="ml-u">kcal/day</small>`:""}</div>
         ${P.ready?`<button class="arow" id="mealPlan"><span class="ar-t"><b style="color:var(--tint)">Plan My Meals</b></span>${CHEV}</button>`:""}</div>`;})()}`;
@@ -770,3 +774,29 @@ async function savePic(id){const lp=(S.localPics||{})[id];if(!lp)return;
 function quickMeal(){   // Log a Meal: straight to the camera. A photo from earlier: Food → Calories → Add Photo
   return quickMealPick(IS_PHONE);
 }
+/* Orders: the email saying it arrived doesn't always come, so you say. Swipe right: Got It. Swipe left: Not Yet,
+   and Yolkee can write to the store for you (you see the email before it goes). Long-press does the same. */
+const shSwipe=(card,k,id,st)=>`<div class="sh-sw" data-k="${k}" data-id="${esc(id)}"><div class="sh-act got">${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}<span>${st==="ready_for_pickup"?"Picked Up":"Got It"}</span></div><div class="sh-act no"><span>Not Yet</span>${I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}</div><div class="sh-front">${card}</div></div>`;
+function shipSwipe(w,{got,notYet}){
+  const f=w.querySelector(".sh-front");let x0=0,y0=0,dx=0,horiz=null,fired=false,t=null;
+  const reset=()=>{f.style.transition="transform .25s";f.style.transform="";w.classList.remove("to-got","to-no");};
+  const menu=()=>actionSheet({actions:[{label:w.querySelector(".sh-act.got span").textContent,fn:got},{label:"Not Yet",fn:notYet},{label:"Cancel",style:"cancel"}]});
+  f.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;horiz=null;fired=false;f.style.transition="none";clearTimeout(t);
+    t=setTimeout(()=>{if(horiz)return;fired=true;try{navigator.vibrate?.(10);}catch{}menu();},520);},{passive:true});
+  f.addEventListener("touchmove",e=>{const mx=e.touches[0].clientX-x0,my=e.touches[0].clientY-y0;
+    if(horiz===null&&(Math.abs(mx)>8||Math.abs(my)>8)){horiz=Math.abs(mx)>Math.abs(my);clearTimeout(t);}
+    if(!horiz)return;dx=Math.max(-140,Math.min(140,mx));f.style.transform=`translateX(${dx}px)`;w.classList.toggle("to-got",dx>24);w.classList.toggle("to-no",dx<-24);},{passive:true});
+  f.addEventListener("touchend",()=>{clearTimeout(t);if(!horiz){return;}fired=true;const d=dx;reset();if(d>80)got();else if(d<-80)notYet();setTimeout(()=>{horiz=null;},0);},{passive:true});
+  f.addEventListener("click",e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false;}},true);
+  f.addEventListener("contextmenu",e=>{e.preventDefault();menu();});
+  w.dataset.swipe=1;}
+function notYetSheet(it,k){
+  const store=k==="o"?it.store:it.from, what=k==="o"?it.title:it.what, mail=k==="o"?"":it.mail||"";
+  const facts=[what?`what I ordered: ${what}`:"",it.order_no?`order number ${it.order_no}`:"",it.carrier?`carrier ${it.carrier}`:"",it.tracking?`tracking ${it.tracking}`:"",
+    it.eta?`it was due ${it.eta}`:it.label?`last status: ${it.label}`:""].filter(Boolean).join("; ");
+  actionSheet({title:what||"Your order",message:"Not here yet?",actions:[
+    {label:`Ask ${store||"the Store"} for Me`,fn:async()=>{
+      const p=`My order from ${store||"this store"} hasn't arrived (${facts}).${/^\d+$/.test(mail)?` Their email about it is mail id ${mail}: read it, and reply in that thread (reply_to ${mail}).`:" Find the store's email with them in my mail (or their support address)."} Draft a short, polite email asking where it is and when it will come, with the order details. Show me the draft; don't send it until I say so.`;
+      try{const j=await post("/api/tasks",{prompt:p,main:true,label:`Ask ${store||"the store"} where it is`});setChat?.(j.chat_id);nav("#/chat/"+j.chat_id);}catch(e){toast(e.message);}}},
+    {label:"Track It",fn:()=>{if(k==="o")orderSheet(it.id);else if(/^\d+$/.test(mail))mailSheet(mail);else toast("No tracking yet");}},
+    {label:"Cancel",style:"cancel"}]});}

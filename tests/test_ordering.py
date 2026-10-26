@@ -404,3 +404,51 @@ def test_one_chat_one_plus_one(tmp_path):
         t = d.create_task(0, f"make it shorter {i}", None, "web", None, cid)
         d.update_task(t, status="awaiting_approval", result="Draft")
     assert next(c for c in d.list_chats() if c["id"] == cid)["unread"] == 1
+
+
+def test_agent_card_pays_only_within_its_limits(tmp_path, monkeypatch):
+    """The Agent Card: a card just for Yolkee with a limit per purchase and per month. Over either, the card never
+    reaches the page; what it pays is counted."""
+    from yolkee import wallet
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(wallet, "_mac", lambda: False)
+
+    async def go():
+        core = Core(make_cfg(tmp_path))
+        webfe = WebFrontend(core)
+        filled = []
+
+        async def fill(*a, **k):
+            filled.append(a)
+            return {"ok": True}
+        monkeypatch.setattr(webfe.browser, "fill_card", fill)
+
+        async def noface(req, body):
+            return ""
+        monkeypatch.setattr(webfe, "_face_check", noface)
+        async with TestClient(TestServer(webfe.app)) as c:
+            core.db.add_login_code("w2")
+            await c.post("/api/login", json={"code": "w2"})
+            await c.post("/api/wallet", headers=H, json={"number": "4242 4242 4242 4242", "exp": "12/30", "cvc": "123"})
+            r = await (await c.post("/api/wallet", headers=H, json={"number": "5555 5555 5555 4444", "exp": "11/29", "cvc": "456",
+                                                                    "agent": True, "per": "$100", "month": "150"})).json()
+            ag = r["agent"]
+            assert ag["last4"] == "4444" and ag["per"] == 100 and ag["month"] == 150 and ag["spent"] == 0
+            assert [x["last4"] for x in r["cards"]] == ["4242"] and r["cards"][0]["default"]      # your own card stays the default
+
+            async def buy(total):
+                tid = core.db.create_task(0, "buy", None, "web", "claude", None)
+                pid, h = core.db.create_approval(tid, "purchase", {"site": "shop.example.com", "url": "https://shop.example.com/pay", "total": total})
+                core.db.claim_approval(pid, h, "approved")
+                aid, _ = core.db.create_approval(tid, "card", {"site": "shop.example.com", "url": "https://shop.example.com/pay"})
+                return await (await c.post("/api/browser/card", headers=H, json={"aid": aid, "wallet_id": ag["id"]})).json()
+            j = await buy("$120.00")
+            assert not j["ok"] and "over the Agent Card's $100 limit for one purchase" in j["message"] and filled == []
+            assert (await buy("$80.00"))["ok"] and filled[-1][0] == "5555555555554444"
+            j = await buy("$79.99")
+            assert not j["ok"] and "$150 for this month" in j["message"] and len(filled) == 1
+            v = await (await c.get("/api/wallet", headers=H)).json()
+            assert v["agent"]["spent"] == 80
+            await c.post(f"/api/wallet/{ag['id']}/limits", headers=H, json={"per": "200", "month": "500"})
+            assert (await buy("$120.00"))["ok"]
+    asyncio.run(go())

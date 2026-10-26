@@ -13,12 +13,16 @@ import re
 import secrets
 import sqlite3
 import statistics
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
 from . import switches
 
 METRICS = {   # name: (label, unit, how to combine a day's samples); shown only when there is data
+    "readiness": ("Readiness", "", "last"),
+    "sleepscore": ("Sleep score", "", "last"),
+    "strain": ("Strain", "", "last"),
     "steps": ("Steps", "", "sum"),
     "distance": ("Walking + running", "km", "sum"),
     "flights": ("Flights climbed", "", "sum"),
@@ -56,6 +60,9 @@ def db() -> sqlite3.Connection:
     con = sqlite3.connect(p, timeout=10)
     con.execute("CREATE TABLE IF NOT EXISTS daily(day TEXT, metric TEXT, value REAL, unit TEXT, PRIMARY KEY(day, metric))")
     con.execute("DELETE FROM daily WHERE metric='weight' AND COALESCE(unit,'')=''")   # old Shortcut sent bare numbers
+    # a ring or band (Oura, WHOOP, Withings: wearables.py), day by day, kept apart from Apple's numbers
+    con.execute("CREATE TABLE IF NOT EXISTS wdaily(day TEXT, metric TEXT, value REAL, unit TEXT, source TEXT, "
+                "PRIMARY KEY(day, metric, source))")
     os.chmod(p, 0o600)
     return con
 
@@ -349,16 +356,131 @@ def record_samples(payload: dict) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ showing it
+# ------------------------------------------------------------------------------------------------ a ring or band
+WEAR_FIRST = {"sleep", "hrv", "resting", "readiness", "sleepscore", "strain", "oxygen", "respiratory"}   # the ring knows these best
+
+
+def save_wearable(source: str, days: dict, units: dict) -> int:
+    """{day: {metric: value}} from Oura / WHOOP / Withings, replacing what that source said before for those days."""
+    con = db()
+    n = 0
+    try:
+        for d, vals in days.items():
+            try:
+                date.fromisoformat(d)
+            except ValueError:
+                continue
+            for k, v in vals.items():
+                if k in METRICS and v is not None and v >= 0:
+                    con.execute("INSERT OR REPLACE INTO wdaily VALUES (?,?,?,?,?)", (d, k, round(float(v), 2), units.get(k, ""), source))
+                    n += 1
+        con.commit()
+    finally:
+        con.close()
+    _now_file().parent.mkdir(parents=True, exist_ok=True)
+    st = _now_state()
+    st.setdefault(source, {})["synced"] = time.time()
+    _now_file().write_text(json.dumps(st))
+    return n
+
+
+def _now_file() -> Path:
+    return home() / "wear_now.json"
+
+
+def _now_state() -> dict:
+    try:
+        return json.loads(_now_file().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_now(source: str, now: dict) -> None:
+    st = _now_state()
+    st.setdefault(source, {}).update(now or {})
+    _now_file().write_text(json.dumps(st))
+
+
+def _merged(con, since: str) -> list[tuple]:
+    """Apple's days (today left out: it comes in batches) with the ring's (today in: last night is done) on top."""
+    today = date.today().isoformat()
+    apple = con.execute("SELECT day, metric, value, unit FROM daily WHERE day >= ? AND day < ?", (since, today)).fetchall()
+    wear = con.execute("SELECT day, metric, value, unit, source FROM wdaily WHERE day >= ? AND day <= ?", (since, today)).fetchall()
+    have = {(d, m) for d, m, *_ in wear if m in WEAR_FIRST or d == today}
+    rows = [(d, m, v, u, "Apple Health") for d, m, v, u in apple if (d, m) not in have]
+    seen = set()
+    for d, m, v, u, s in sorted(wear, key=lambda r: r[4]):
+        if (d, m) in seen or ((d, m) not in have and any(a[0] == d and a[1] == m for a in apple)):
+            continue
+        seen.add((d, m))
+        rows.append((d, m, v, u, s))
+    return sorted(rows)
+
+
+def today_card() -> dict:
+    """What your ring says about today: last night, readiness, heart now, and one line on what to do with it."""
+    con = db()
+    try:
+        rows = con.execute("SELECT day, metric, value, unit, source FROM wdaily WHERE day >= ? ORDER BY day",
+                           ((date.today() - timedelta(days=14)).isoformat(),)).fetchall()
+    finally:
+        con.close()
+    if not rows:
+        return {"wear": None}
+    source = max(rows, key=lambda r: r[0])[4]
+    mine = [r for r in rows if r[4] == source]
+    day = max(r[0] for r in mine)
+    recent = (date.today() - timedelta(days=3)).isoformat()
+    vals, days = {}, {}
+    for d, m, v, u, s in sorted(mine):                 # each number's newest reading (the ring sends them at different times)
+        if d >= recent:
+            vals[m], days[m] = v, d
+    base = {}
+    for m in ("hrv", "resting", "readiness", "sleep"):
+        xs = [v for d, mm, v, u, s in mine if mm == m and d < days.get(m, day)]
+        if xs:
+            base[m] = round(statistics.mean(xs), 1)
+    now = _now_state().get(source, {})
+    today = now.get("hr_day") == date.today().isoformat()
+    return {"wear": {"source": source, "day": day, "values": vals, "days": days, "usual": base, "synced": now.get("synced", 0),
+                     "hr": now.get("hr"), "hr_at": now.get("hr_at", ""), "hr_series": now.get("hr_series", []) if today else [],
+                     "advice": advice(vals, base)}}
+
+
+def advice(v: dict, usual: dict) -> list[dict]:
+    """A few short points from the numbers (no AI needed): how to take today. Each: an icon, a short title, one line."""
+    out = []
+    r = v.get("readiness")
+    if r is not None:
+        out.append({"icon": "bolt", "tone": "good", "title": "Push a bit today", "text": "You recovered well."} if r >= 85 else
+                   {"icon": "bolt", "tone": "ok", "title": "A normal day", "text": "Ready enough; keep effort moderate."} if r >= 70 else
+                   {"icon": "bolt", "tone": "low", "title": "Go easy today", "text": "Your body is still recovering; an early night helps most."})
+    s = v.get("sleep")
+    if s is not None and s < 6.5:
+        out.append({"icon": "moon", "tone": "low", "title": f"Short night, {int(s)}h {round((s % 1) * 60)}m",
+                    "text": "A 20-minute nap, or coffee before 2 PM, not after."})
+    if v.get("hrv") and usual.get("hrv") and v["hrv"] < usual["hrv"] * 0.8:
+        out.append({"icon": "heart", "tone": "low", "title": f"HRV low ({round(v['hrv'])} vs {round(usual['hrv'])})",
+                    "text": "Stress, alcohol or a cold coming on can do that. Hydrate and slow down."})
+    if v.get("resting") and usual.get("resting") and v["resting"] > usual["resting"] + 5:
+        out.append({"icon": "heart", "tone": "low", "title": "Resting heart rate up", "text": "Up from your usual; worth an easier day."})
+    return out[:3]
+
+
 def overview(days: int = 30) -> dict:
     since = (date.today() - timedelta(days=days - 1)).isoformat()
     con = db()
     try:
-        today = date.today().isoformat()          # data arrives in batches: today is never complete, so it's left out
-        rows = con.execute("SELECT day, metric, value, unit FROM daily WHERE day >= ? AND day < ? ORDER BY day",
-                           (since, today)).fetchall()
+        rows5 = _merged(con, since)
         last = con.execute("SELECT MAX(day) FROM daily").fetchone()[0]
+        wl = con.execute("SELECT MAX(day) FROM wdaily").fetchone()[0]
     finally:
         con.close()
+    rows = [(d, m, v, u) for d, m, v, u, s in rows5]
+    src = {}
+    for d, m, v, u, s in rows5:
+        src[m] = s
+    last = max(filter(None, [last, wl]), default=None)
     out = {}
     for key, (label, unit, _how) in METRICS.items():
         series = [(d, v) for d, m, v, u in rows if m == key]
@@ -367,10 +489,10 @@ def overview(days: int = 30) -> dict:
         u = next((u for d, m, v, u in reversed(rows) if m == key and u), unit)
         vals = [v for _d, v in series]
         week = [v for d, v in series if d >= (date.today() - timedelta(days=7)).isoformat()]
-        out[key] = {"label": label, "unit": u, "latest": series[-1][1], "latest_day": series[-1][0],
+        out[key] = {"label": label, "unit": u, "latest": series[-1][1], "latest_day": series[-1][0], "source": src.get(key, ""),
                     "avg7": round(statistics.mean(week), 1) if week else None, "avg30": round(statistics.mean(vals), 1),
                     "series": [{"day": d, "value": v} for d, v in series]}
-    res = {"metrics": out, "last_sync": last or "", "connected": bool(last)}
+    res = {"metrics": out, "last_sync": last or "", "connected": bool(last), **today_card()}
     try:
         from . import healthscore
         res["scores"] = healthscore.scores()

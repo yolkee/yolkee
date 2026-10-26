@@ -319,7 +319,8 @@ def prompt(f: dict, you: str, name: str) -> str:
             "duplicates, clashes or anything to check; never ask them to check, verify or confirm. "
             + ("Morning: help them start the day. " if f["kind"] == "morning" else
                "Evening: quick wrap-up, what's first tomorrow, then gently suggest winding down. ")
-            + "Reply with only the text.\n\nFACTS\n" + json.dumps(f, ensure_ascii=False))
+            + __import__("yolkee.lang", fromlist=["x"]).rule() + " Reply with only the text.\n\nFACTS\n"
+            + json.dumps(f, ensure_ascii=False))
 
 
 async def compose(core, kind: str) -> str:
@@ -398,6 +399,53 @@ def week_text(m: dict) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ when
+def _hello_due(st: dict, now: datetime) -> bool:
+    """Early afternoon, once a day, only if you haven't opened Yolkee since the morning (so it never nags)."""
+    if not (14 <= now.hour < 17) or st["sent"].get("hello") == now.date().isoformat() or not switches.get("brief_morning"):
+        return False
+    try:
+        at = json.loads((switches.home() / "home" / "seen.json").read_text()).get("at", 0)
+    except (OSError, ValueError):
+        at = 0
+    return at < now.replace(hour=11, minute=0, second=0, microsecond=0).timestamp()
+
+
+def hello_line(core, now: datetime) -> str:
+    """A short, warm hello with the one thing worth knowing this afternoon."""
+    try:
+        from . import brief
+        ln = brief.state().get("line") or ""
+    except Exception:
+        ln = ""
+    you = ""
+    try:
+        from . import brief as _b
+        you = _b.you_name(core.identity) or ""
+    except Exception:
+        pass
+    hi = f"Hi{', ' + you if you else ''}! Hope your afternoon is going well."
+    return (hi + (" " + ln if ln and len(ln) < 120 else " Anything I can take off your plate?"))[:170]
+
+
+def up(now: datetime) -> bool:
+    """You're up: your ring has last night (it synced after you woke), or you opened Yolkee this morning. Not before 5."""
+    if not 5 <= now.hour < 11:
+        return False
+    today = now.date().isoformat()
+    try:
+        from . import health
+        card = health.today_card().get("wear") or {}
+        if (card.get("days") or {}).get("sleep") == today and now.hour >= 6:
+            return True
+    except Exception:
+        pass
+    try:
+        a = json.loads((switches.home() / "home" / "awake.json").read_text())
+        return a.get("day") == today
+    except (OSError, ValueError):
+        return False
+
+
 def _due(st: dict, key: str, at: str, now: datetime, weekday: int | None = None) -> bool:
     """Time for this one today? Also catches up for 3 hours if the Mac was asleep at that moment."""
     try:
@@ -421,7 +469,8 @@ async def loop(core, notify) -> None:
             name = core.identity.fields().get("name") or "Yolkee"
             for kind, key in (("morning", "brief_morning"), ("evening", "brief_evening")):
                 at = switches.get(key)
-                if at and _due(st, kind, at, now):
+                early = kind == "morning" and at and st["sent"].get(kind) != now.date().isoformat() and up(now)
+                if at and (early or _due(st, kind, at, now)):
                     st["sent"][kind] = now.date().isoformat()        # mark first: a slow report never sends twice
                     save(st)
                     from . import report
@@ -430,8 +479,20 @@ async def loop(core, notify) -> None:
                     st["latest"] = {"kind": kind, "text": rep["summary"], "ts": time.time(), "report": rep["id"]}
                     save(st)
                     cid = post_brief(core, kind, rep)           # it arrives like any message, in your Briefs chat
+                    try:                                         # and Home's line is written again, from the same morning
+                        from . import brief as _brief
+                        bst = _brief.state()
+                        bst.pop("hash", None)
+                        bst["ts"] = 0
+                        _brief.save(bst)
+                    except Exception:
+                        pass
                     await notify(f"{'Morning' if kind == 'morning' else 'Evening'} brief", rep["summary"],
                                  f"/#/chat/{cid}" if cid else f"/#/report/{rep['id']}", f"daily-{kind}")
+            if _hello_due(st, now):                              # an afternoon hello, if you haven't been by today
+                st["sent"]["hello"] = now.date().isoformat()
+                save(st)
+                await notify(name, hello_line(core, now), "/#/home", f"hello-{now.date().isoformat()}")
             if switches.get("weekly_money") and _due(st, "weekly", "18:00", now, weekday=6):
                 m = await asyncio.to_thread(week_money)
                 st = state()
@@ -448,11 +509,9 @@ async def loop(core, notify) -> None:
 
 
 def _brief_chat(core) -> int:
-    cid = int(core.db.get_setting("brief_chat") or 0)
-    if not cid or not core.db.get_chat(cid):
-        cid = core.db.create_chat("Briefs")
-        core.db.set_setting("brief_chat", str(cid))
-    return cid
+    """Briefs are messages in your one conversation (reach.py), like a person texting you."""
+    from . import reach
+    return reach.main_chat(core.db)
 
 
 def post_brief(core, kind: str, rep: dict) -> int:
@@ -470,8 +529,5 @@ def post_brief(core, kind: str, rep: dict) -> int:
 
 
 def _money_chat(core) -> int:
-    cid = int(core.db.get_setting("money_chat") or 0)
-    if not cid or not core.db.get_chat(cid):
-        cid = core.db.create_chat("Finance")
-        core.db.set_setting("money_chat", str(cid))
-    return cid
+    from . import reach
+    return reach.main_chat(core.db)

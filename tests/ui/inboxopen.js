@@ -10,6 +10,7 @@ const R={"/api/ping":{ok:true,authed:true},"/api/state":{ais:["claude"],agent:{n
  "/api/mail-log":{items:[{id:"11",src:"email",from:"Ann",subject:"Lunch",state:"kept",ts:now},{id:"t5",src:"text",from:"Sam",handle:"+15555550002",why:"dinner",state:"kept",ts:now},
    {id:"t6",src:"text",from:"Bank",handle:"72000",why:"code",state:"filtered",ts:now}],kept:2,filtered:1},
  "/api/mail/11/link":{url:"message://%3Cabc@x.org%3E"},
+ "/api/mail/90":{subject:"Lab sync",from:"Wang <w@x.org>",date:"Today",body:"Join https://example.zoom.us/j/9381",actions:[{kind:"join",url:"https://example.zoom.us/j/9381",label:"Join Zoom",app:"Zoom"},{kind:"code",value:"482913",label:"Copy 482913"}]},
  "/api/mail/77":{subject:"Contract",from:"Me",date:"Mon",body:"Did you get a chance to sign the contract?"},
  "/api/mail/11":{subject:"Lunch",from:"Ann <a@x.org>",date:"Today",body:"Hi!\n\nThe full email body that the Inbox row didn't show.\n\nOn Mon, Oct 12, 2026 at 9:00 AM Me <me@x.org> wrote:\n> earlier stuff"},
  "/api/messages/thread":{with:"Sam Park",handle:"+15555550002",group:false,messages:[{from:"Sam Park",when:"5 min ago",text:"Dinner tonight?"},{from:"me",when:"now",text:"Sure"}]},
@@ -52,4 +53,8 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  w.location.hash="#/inbox";await W(800);w.eval("mailLogSheet()");await W(500);
  sh=d.querySelector("#layer .sheet");const lr=sh?.querySelectorAll("[data-lreply]").length;ok(lr===3,"Today: Reply on every email and text ("+lr+")");
  ok(sh.querySelectorAll("[data-th]").length===2&&sh.querySelectorAll("[data-mid]").length===1,"Today: every row opens");
+ [...d.querySelectorAll("#layer .navbtn.l")].forEach(b=>b.click());await W(400);
+ w.eval("mailSheet('90')");await W(500);sh=[...d.querySelectorAll("#layer .sheet")].pop();
+ const ja=sh?.querySelector(".rd-act.join");ok(ja&&ja.getAttribute("href")==="https://example.zoom.us/j/9381"&&/Join Zoom/.test(ja.textContent),"an email with a meeting link: Join Zoom, one tap, above the text");
+ ok(sh.querySelector('.rd-act.code[data-copy="482913"]'),"…and a code to copy");
  console.log(errs.length?"FAILED "+JSON.stringify(errs):"all good");process.exit(0);})();

@@ -1,4 +1,6 @@
 """This phone's own settings, plugins, and what Yolkee did by itself. Part of the web app (web.py), as a mixin of WebFrontend."""
+import re
+
 from .common import (  # shared with every part of the web app (yolkee/api/common.py)
     COOKIE, asyncio, json, os, switches, web,
 )
@@ -115,6 +117,67 @@ class PrefsRoutes:
         cid = self.core.db.create_chat(f"{u['title']} · again"[:60])
         tid, _ = await self.core.submit(usuals.prompt(u), "web", thread_id=cid, label=f"Order {u['title']} again")
         return web.json_response({"chat": cid, "task": tid})
+
+    # ------------------------------------------------------------------ Tasks: working now, and the ones that keep going (jobs.py)
+    WEB_STEP = re.compile(r"^(Open|Click|Type|Read the page|Scroll|Choose|Go back|Search|Press|Look at the page)\b|https?://|"
+                          r"\b[\w-]+\.(com|co|org|net|io|app|ai|gov|edu|cn)\b", re.I)
+
+    def _working(self) -> list[dict]:
+        db = self.core.db
+        rows = db._x("SELECT * FROM tasks WHERE status IN ('running','queued','awaiting_approval') AND thread_id IS NOT NULL "
+                     "AND source NOT IN ('helper','yolkee') ORDER BY id DESC LIMIT 20").fetchall()
+        titles = {c["id"]: c["title"] for c in db.list_chats()}
+        out = []
+        for t in rows:
+            steps = [e["text"] for e in db.events_for_task(t["id"]) if e["kind"] == "tool"]
+            out.append({"id": t["id"], "chat_id": t["thread_id"], "chat": titles.get(t["thread_id"], ""),
+                        "title": (t["label"] or "") if "label" in t.keys() and t["label"] else " ".join(t["prompt"].split())[:80],
+                        "status": t["status"], "step": steps[-1] if steps else "",
+                        "web": any(self.WEB_STEP.search(s or "") for s in steps)})
+        return out
+
+    async def jobs_view(self, request: web.Request) -> web.Response:
+        from .. import jobs, watch
+        return web.json_response({"working": await asyncio.to_thread(self._working), "jobs": jobs.view(),
+                                  "watches": [w for w in watch.items() if not w.get("done")], "every": jobs.EVERY})
+
+    async def jobs_add(self, request: web.Request) -> web.Response:
+        from .. import jobs
+        b = await request.json()
+        cid = b.get("chat_id")
+        cid = int(cid) if str(cid or "").isdigit() and self.core.db.get_chat(int(cid)) else self.core.db.create_chat(
+            " ".join(str(b.get("title") or "").split())[:60] or "Task")
+        try:
+            j = jobs.add(str(b.get("title", "")), str(b.get("prompt", "")), str(b.get("every", "")), cid,
+                         str(b.get("at", "")), str(b.get("day", "")))
+        except ValueError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        if b.get("now", True):                              # the first one right away, so you see it working
+            jobs.update(j["id"], next_at=0)
+            asyncio.create_task(jobs.tick(self.core, self._notify))
+        return web.json_response({"job": j, "chat_id": cid})
+
+    async def jobs_op(self, request: web.Request) -> web.Response:
+        from .. import jobs
+        jid = request.match_info["jid"]
+        if request.method == "DELETE":
+            return web.json_response({"ok": jobs.stop(jid)})
+        b = await request.json()
+        if b.get("op") == "run":
+            j = jobs.update(jid, next_at=0)
+            asyncio.create_task(jobs.tick(self.core, self._notify))
+        elif b.get("op") in ("pause", "resume"):
+            j = jobs.update(jid, on=b["op"] == "resume")
+        else:
+            return web.json_response({"error": "Unknown action."}, status=400)
+        return web.json_response({"job": j}) if j else web.json_response({"error": "That task is gone."}, status=404)
+
+    async def tab_dots(self, request: web.Request) -> web.Response:
+        from .. import tabnews
+        if request.method == "POST":
+            b = await request.json()
+            await asyncio.to_thread(tabnews.seen, self.core.db, str(b.get("tab", "")))
+        return web.json_response(await asyncio.to_thread(tabnews.dots, self.core.db))
 
     async def watch_stop(self, request: web.Request) -> web.Response:
         from .. import watch

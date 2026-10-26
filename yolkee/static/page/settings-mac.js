@@ -45,7 +45,7 @@ function allowAllSheet(){
     }});
 }
 async function updateFlow(){
-  const sub=$("#updSub");
+  const sub=$("#updSub")||{textContent:""};   // the sheet may have closed while it checks
   try{
     if(!S.upd?.available){sub.textContent="Checking…";S.upd=await api("/api/update");
       if(S.upd.error){sub.textContent=S.upd.error;return;}
@@ -127,8 +127,8 @@ function renderSettings(){
   const subs=["claude","codex","apple"].map(it).filter(Boolean), listed=subs.filter(i=>i.listed||S.adding===i.id);
   const off=new Set(S.setup.ai_off||[]);
   const live=S.st?.ais||[];
-  const aiDone=live.length>0, link=it("tailscale"), linkDone=link.status==="ok";
-  const mail=it("mail");
+  const aiDone=live.length>0, link=it("tailscale")||{status:"",actions:[],detail:""}, linkDone=link.status==="ok";   // a setup list without one: no crash
+  const mail=it("mail")||{status:""};
   const p=link.actions.find(a=>a.primary)||link.actions[0];
   el.innerHTML=`
 
@@ -164,10 +164,10 @@ function renderSettings(){
     <div class="section" data-pf="routines"><div class="ed-h"><h3>Routines</h3></div><div class="list">
       <button class="row tap" id="dailyRow">${ico("daily")}<span class="txt"><b>Every Day</b></span>${CHEV}</button>
       <button class="row tap" id="siriRow">${ico("siri")}<span class="txt"><b>Siri &amp; Shortcuts</b></span>${CHEV}</button>
-      <div class="row">${ico("msg")}<span class="txt"><b>Text Me</b><small>Text yourself, and ${esc(name())} answers and updates you there</small></span>${SW("text_me",!!S.st?.text_me)}</div>
-      <button class="row tap" id="actRow">${ico("activity")}<span class="txt"><b>Activity</b><small>What ${esc(name())} did, and what it may do without asking</small></span>${CHEV}</button>
-      <button class="row tap" id="plugRow">${ico("plugins")}<span class="txt"><b>Plugins</b><small>Asks and routines anyone can make</small></span>${CHEV}</button>
-      <button class="row tap" id="skillRow">${ico("plugins")}<span class="txt"><b>Skills</b><small>How ${esc(name())} does certain tasks</small></span>${CHEV}</button>
+      <div class="row">${ico("msg")}<span class="txt"><b>Text Me</b><small>Chat by iMessage</small></span>${SW("text_me",!!S.st?.text_me)}</div>
+      <button class="row tap" id="actRow">${ico("activity")}<span class="txt"><b>Activity</b><small></small></span>${CHEV}</button>
+      <button class="row tap" id="plugRow">${ico("plugins")}<span class="txt"><b>Plugins</b><small>Add-ons from others</small></span>${CHEV}</button>
+      <button class="row tap" id="skillRow">${ico("plugins")}<span class="txt"><b>Skills</b><small></small></span>${CHEV}</button>
     </div></div>
     <div class="section" data-pf="help-upd"><div class="list">
       <button class="row tap" id="devRow">${ico("dev")}<span class="txt"><b>Developer</b><small>${esc(devSub())}</small></span>${CHEV}</button>
@@ -242,13 +242,13 @@ async function siriSheet(){
   const hand=()=>sheet({title:"Build by Hand",left:"Done",body:guide({steps:[["New Shortcut",`Shortcuts → + → name it Ask ${nm}`],["Ask for Input","Text"],["Get Contents of URL","The link below · POST · JSON, key text = Provided Input"],["Speak Text","With Contents of URL"]],extra:hsLink(d.url,"ask","siriCopy")}),
     onOpen:sh=>{(sh.querySelector("#siriCopy")||{}).onclick=async()=>{if(!d.url)return;try{await navigator.clipboard.writeText(d.url);toast("Copied",true);}catch{copySheet(d.url);}};}});
   sheet({title:"",left:"Done",body:guide({mac:"shortcuts",tile:["linear-gradient(135deg,#1e1e28,#5b3cc4 60%,#ff4f9a)",SIRI_I,"#fff"],title:"Ask by voice",sub:`“Hey Siri, Ask ${nm}”`,
-      steps:[["Add the Shortcut",IS_PHONE?"Tap Add to Siri on your iPhone":"Click Add to Siri. iCloud puts it on your iPhone"],[`Say “Ask ${nm}”`,"Then ask anything. The answer is spoken."],["Approvals wait for you","Sending and buying stay in the app"]],
+      steps:[["Add the Shortcut",IS_PHONE?"Tap Add to Siri on your iPhone":"Syncs to your iPhone"],[`Say “Ask ${nm}”`,"Ask anything"],["Approvals wait for you","You approve in the app"]],
       go:["siriAdd","Add to Siri"],more:[["siriHand","Build by hand"],["siriNew","New link"]]})
-    +`<div class="hs" style="padding-top:8px">${guide({label:"When your Mac is off",steps:[["New Shortcut","Shortcuts → + → name it Yolkee Offline"],["Use Model","On-Device or Private Cloud Compute · prompt: Shortcut Input"],["Copy to Clipboard","So the answer comes back to Yolkee"],["Show Result","Or Speak Text"],["Receive Text","ⓘ → Receive input from Text"]],
-      note:"Then tap Ask iPhone's AI on the home screen."}).replace(/^<div class="hs">|<\/div>$/g,"")}</div>`+`
-    <div class="section" style="max-width:552px;margin:4px auto 30px;padding:0 16px;box-sizing:border-box"><h3>Shortcuts</h3><div class="list">
-      ${(d.always||[]).length?d.always.map(n=>`<div class="row"><span class="txt"><b style="font-weight:400">${esc(n)}</b><small>Runs without asking</small></span><button class="pill-btn" data-unalways="${esc(n)}">Ask First</button></div>`).join("")
-        :`<div class="row"><span class="txt"><small>Ask ${nm} to run any Shortcut. It asks first.</small></span></div>`}
+    +`<details class="hs-fold"><summary>When your Mac is off</summary><div class="hs" style="padding-top:8px">${guide({steps:[["New Shortcut","Shortcuts → + → name it Yolkee Offline"],["Use Model","On-Device or Private Cloud Compute · prompt: Shortcut Input"],["Copy to Clipboard","So the answer comes back to Yolkee"],["Show Result","Or Speak Text"],["Receive Text","ⓘ → Receive input from Text"]],
+      note:"Then tap Ask iPhone's AI on the home screen."}).replace(/^<div class="hs">|<\/div>$/g,"")}</div></details>`+`
+    <div class="section" style="max-width:552px;margin:4px auto 30px;padding:0 16px;box-sizing:border-box"><h3>Runs Without Asking</h3><div class="list">
+      ${(d.always||[]).length?d.always.map(n=>`<div class="row"><span class="txt"><b style="font-weight:400">${esc(n)}</b></span><button class="pill-btn" data-unalways="${esc(n)}">Ask First</button></div>`).join("")
+        :`<div class="row"><span class="txt"><small>No Shortcuts yet</small></span></div>`}
     </div></div>`,
     onOpen:(el,close)=>{el.classList.add("pg-sheet");
       el.querySelector("#siriAdd").onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="One moment…";
@@ -276,7 +276,7 @@ async function usageSheet(ai,title){
       <div class="use-big">${fmtTok(a.window)}<span> tokens in the last 5 hours</span></div>
       ${a.limit?`<span class="use-bar big"><i style="width:${pct}%;background:${pct>85?"var(--red)":pct>60?"var(--orange)":"var(--green)"}"></i></span>
         <div class="use-sub">About ${pct}% of your limit (${fmtTok(a.limit)}, learned from the last time you hit it)</div>`
-        :`<div class="use-sub">Your plan doesn't say its exact limit. The first time you hit it, ${esc(name())} learns roughly where it is and shows a bar here.</div>`}
+        :`<div class="use-sub"> ${esc(name())} learns roughly where it is and shows a bar here.</div>`}
       ${a.resets_at&&a.window?`<div class="use-sub">This window resets around ${fmtAt(a.resets_at)}.</div>`:""}
     </div>
     <div class="section"><h3>Last 7 days</h3><div class="use-days">${a.days.map(d=>`<div><i style="height:${Math.max(2,d.tokens/dmax*70)}px"></i><span>${new Date(d.day+"T12:00").toLocaleDateString("en-US",{weekday:"narrow"})}</span></div>`).join("")}</div>
@@ -296,7 +296,7 @@ async function addAiSheet(subs,keys){
   const row=(attr,title,sub)=>`<button class="row tap" ${attr}><span class="txt"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${CHEV}</button>`;
   sheet({title:"Add AI",left:"Cancel",body:`
     ${subs.filter(i=>i.id!=="apple").length?`<div class="section"><h3>Subscription</h3><div class="list">${subs.filter(i=>i.id!=="apple").map(i=>row(`data-addsub="${i.id}"`,i.title,i.id==="claude"?"Pro or Max plan":"Plus or Pro plan")).join("")}</div></div>`:""}
-    <div class="section"><h3>Built into your Apple devices</h3><div class="list">${row(`data-addsub="apple"`,"Apple Intelligence","Free and private · text answers and background help")}</div></div>
+    <div class="section"><h3>Built into your Apple devices</h3><div class="list">${row(`data-addsub="apple"`,"Apple Intelligence","Free and private")}</div></div>
     ${paid.length?`<div class="section"><h3>API key</h3><div class="list">${paid.map(p=>row(`data-addkey="${p.id}"`,p.name,"")).join("")}</div><p class="foot">Pay per use.</p></div>`:""}
     <div class="section"><h3>On this Mac</h3><div class="list">${row("data-addlocal","Local AI",S.st?.local_hint?`${S.st.local_hint.name} fits this Mac (${S.st.local_hint.ram} GB) · free and private`:"Free and private")}</div></div>`,
   onOpen:(sh,close)=>{
@@ -441,8 +441,8 @@ async function loadMac(){
   const el=$("#v-mac"), my=++macLoop;
   try{[S.setup,S.dev]=await Promise.all([api("/api/setup"),api("/api/devices")]);S.macName=S.dev.mac;S.here=S.dev.here;paint();}catch{}
   if(S.here)S.macSeg="browser";
-  if(IS_PHONE&&!S.macSeg)S.macSeg=S.chrome?.ready&&S.chrome?.use?"browser":"screen";   // the phone: your Chrome, or the screen
-  const seg=S.here?"":`<div class="seg hx-seg mac-seg"><button data-mseg="screen" class="${S.macSeg!=="browser"?"on":""}">Screen</button><button data-mseg="browser" class="${S.macSeg==="browser"?"on":""}">Browser</button></div>`;
+  if(IS_PHONE)S.macSeg="screen";   // the iPhone: your Mac's screen only (no Browser on the phone)
+  const seg=S.here||IS_PHONE?"":`<div class="seg hx-seg mac-seg"><button data-mseg="screen" class="${S.macSeg!=="browser"?"on":""}">Screen</button><button data-mseg="browser" class="${S.macSeg==="browser"?"on":""}">Browser</button></div>`;
   el.classList.toggle("br-wide",S.macSeg==="browser");document.body.classList.toggle("mac-br",S.macSeg==="browser");
   if(S.macSeg==="browser"){el.innerHTML=`${seg}<div class="section" style="margin-top:12px"><div id="webBox"></div></div><div style="height:24px"></div>`;
     el.querySelectorAll("[data-mseg]").forEach(b=>b.onclick=()=>{S.macSeg=b.dataset.mseg;loadMac();});browserPane($("#webBox"));return;}

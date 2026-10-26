@@ -31,7 +31,7 @@ async function loadDev(){
       clearTimeout(DV.poll);DV.poll=setTimeout(()=>{ping();if(tab()==="dev")loadDev();},2000);return;}   // ping reloads this phone when the new version is up
     el.innerHTML=`<div class="large">Developer</div>${failHTML(e)}`;failBind(el,()=>loadDev());return;}
   if(tab()!=="dev")return;
-  if(!d.on){el.innerHTML=`<div class="large">Developer</div><div class="section"><div class="empty">Developer mode is off.${d.here?"":" Turn it on at your Mac: Profile → Developer."}</div>
+  if(!d.on){el.innerHTML=`<div class="large">Developer</div><div class="section"><div class="empty">Developer mode is off${d.here?"":". Turn it on from your Mac"}</div>
       ${d.here?`<div style="padding:0 16px"><button class="btn-wide" id="dvOn">Turn On</button></div>`:""}</div>`;
     const b=$("#dvOn");if(b)b.onclick=()=>devSheet();return;}
   const by=k=>d.items.filter(i=>i.status===k);
@@ -145,7 +145,7 @@ const dvWhen=t=>t?new Date(t*1000).toLocaleString("en-US",{month:"short",day:"nu
 function devVersions(d){const H=d.history||[],job=d.job&&!d.job.done?d.job:null,failed=d.job&&d.job.done&&d.job.error?d.job:null;let open=-1;
   const body=()=>`<div class="section" style="margin-top:12px"><div class="list">
       ${job?`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>${esc(job.kind==="undo"?"Going back":"Updating")} · ${esc(job.step||"Starting")}</b><span style="color:var(--tint);font-weight:600">${Math.max(1,job.pct||0)}%</span></div><div class="upd-bar"><i style="width:${Math.max(2,job.pct||0)}%"></i></div></div>`
-       :d.ready?`<button class="row tap" id="dvUpd"><span class="txt"><b style="color:var(--tint)">Restart &amp; Update</b><small>${d.ready} new change${d.ready>1?"s":""}${d.auto?(d.auto_wait==="tap"?" · it changes tests or settings, so it waits for your tap":d.auto_wait?` · installs by itself once ${esc(d.auto_wait)}`:d.auto_in!=null?` · installs by itself in <span class="dv-cd" data-end="${Date.now()/1000+d.auto_in}">${ago2(d.auto_in)}</span>`:" · installs by itself"):""}</small></span><span class="pill-btn fill">Install</span></button>`
+       :d.ready?`<button class="row tap" id="dvUpd"><span class="txt"><b style="color:var(--tint)">Restart &amp; Update</b><small>${d.ready} new change${d.ready>1?"s":""}${d.auto?(d.auto_wait==="tap"?" · needs your tap":d.auto_wait?` · installs by itself once ${esc(d.auto_wait)}`:d.auto_in!=null?` · installs by itself in <span class="dv-cd" data-end="${Date.now()/1000+d.auto_in}">${ago2(d.auto_in)}</span>`:" · installs by itself"):""}</small></span><span class="pill-btn fill">Install</span></button>`
        :`<div class="row"><span class="txt"><b style="font-weight:400">Up to date ✓</b></span></div>`}
       ${failed?`<div class="row"><span class="txt"><b style="color:var(--red);font-weight:400">Last update didn't install</b><small>${esc(failed.error)}</small></span></div>`:""}</div></div>
     ${H.length?`<div class="section">${secH("Installed")}<div class="list">${H.slice(0,20).map((h,i)=>`<button class="row tap dv-v" data-dvv="${i}"><span class="txt"><b style="font-weight:400">${esc(new Date(h.at*1000).toLocaleString("en-US",{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"}))}${i===0?' <em class="dv-now-tag">Now</em>':""}</b>
@@ -193,11 +193,11 @@ async function devDetail(cid){
 }
 async function devSheet(){let d;try{d=await api("/api/dev?check=1");}catch(e){toast(e.message);return;}
   const body=()=>`<div class="section" style="margin-top:12px"><div class="list">
-      <div class="row"><span class="txt"><b>Developer Mode</b><small>${d.here?"Change Yolkee from your phone with your own AI":"Turn it on or off at your Mac"}</small></span>
+      <div class="row"><span class="txt"><b>Developer Mode</b><small>${d.here?"":"Turn it on or off at your Mac"}</small></span>
         <label class="switch"><input type="checkbox" id="dvSw" ${d.on?"checked":""} ${!d.here&&!d.on?"disabled":""}><span></span></label></div>
       ${d.on?`<button class="row tap" id="dvPick" ${d.here?"":"disabled"}><span class="txt"><b>Source Folder</b><small>${esc(d.repo||"Choose your git checkout of Yolkee")}</small></span>${d.here?CHEV:""}</button>
         ${(d.sources||[]).map(s=>`<button class="row tap" data-dvsrc="${esc(s)}"><span class="txt"><b style="font-weight:400">${esc(s.split("/").pop())}</b><small>${esc(s)}</small></span><span class="pill-btn">Use</span></button>`).join("")}
-        <div class="row"><span class="txt"><b>Install Updates Automatically</b><small>New saved changes go in by themselves (tests first)</small></span>
+        <div class="row"><span class="txt"><b>Install Updates Automatically</b><small></small></span>
           <label class="switch"><input type="checkbox" id="dvAuto" ${d.auto?"checked":""} ${!d.here&&!d.auto?"disabled":""}><span></span></label></div>
         <button class="row tap" id="dvOpen"><span class="txt"><b style="color:var(--tint)">Open Developer</b></span>${CHEV}</button>`:""}
     </div>
@@ -378,7 +378,7 @@ async function metricSheet(k){
       el.querySelectorAll("[data-hmr]").forEach(b=>b.onclick=()=>{S.hmR=b.dataset.hmr;draw();});
       el.querySelector("#hmAsk").onclick=()=>{[...document.querySelectorAll(".sheet")].pop()?.querySelector(".navbtn.l")?.click();
         const B=hmBuckets(D.points,"M").filter(b=>b.v!=null);
-        healthAllowed(()=>submit(`Look at my ${D.label.toLowerCase()} from Apple Health (${D.points.slice(-60).map(p=>p.day+": "+p.value).join("; ")}). What's the trend, is it healthy, and one thing I could do?`));};
+        healthAllowed(()=>askChat(`Look at my ${D.label.toLowerCase()} from Apple Health (${D.points.slice(-60).map(p=>p.day+": "+p.value).join("; ")}). What's the trend, is it healthy, and one thing I could do?`));};
       draw();},
     body:`<div class="pg"><div class="pg-top"><h1 class="pg-title" style="color:${col}">${esc(D.label)}</h1></div>
       <div class="seg hm-seg">${HM_R.map(([r,l])=>`<button data-hmr="${r}">${l}</button>`).join("")}</div>

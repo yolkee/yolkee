@@ -23,7 +23,7 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat/5",runScripts:"dange
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(3000);const d=dom.window.document,w=dom.window;w.eval("S.devm={on:true};devLock()");
  const btn=d.querySelector("#devBtn"),inp=d.querySelector("#input");
- ok(btn&&!btn.hidden,"Developer mode on: the </> button is in the chat");
+ ok(btn&&btn.hidden,"Developer mode on: no </> button by the field (it stays full width; Developer is in the drawer)");
  btn.click();ok(btn.classList.contains("on")&&/developer/i.test(inp.placeholder),"tap it: the message goes to the developer");
  inp.value="Ordering is still too slow";inp.dispatchEvent(new w.Event("input"));w.eval("submit()");await W(900);
  const p=posts.find(x=>x[0]==="/api/dev/tasks");

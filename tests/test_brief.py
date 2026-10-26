@@ -100,3 +100,30 @@ def test_pinned_mail_survives_age(tmp_path, monkeypatch):
     assert [i["id"] for i in mailwatch.important()] == ["m1"]
     mailwatch.done("m1")
     assert mailwatch.important() == []
+
+
+def test_opener_is_a_question_from_what_yolkee_knows():
+    from yolkee import brief
+    d = brief.parse('{"line": "Easy day.", "items": [], "opener": "How did the climbing session go on Saturday?"}')
+    assert d["opener"] == "How did the climbing session go on Saturday?"
+    assert brief.parse('{"line": "Hi.", "items": [], "opener": "What\'s on your mind today?"}')["opener"] == ""
+    assert "who_they_are" in brief.prompt({"now": "x"}, "Sam", "Yolkee") and "opener" in brief.prompt({}, "Sam", "Yolkee")
+
+
+def test_the_line_doesnt_greet_again():
+    from yolkee import brief
+    assert brief.unhello("Good morning, Chenjie! Easy Sunday ahead.", "Chenjie") == "Easy Sunday ahead."
+    assert brief.unhello("Hi Sam, lunch with Ana at 1.", "Sam") == "Lunch with Ana at 1."
+    assert brief.unhello("早上好，Chenjie！今天很轻松。", "Chenjie") == "今天很轻松。"
+    assert brief.unhello("Easy Sunday ahead.", "Chenjie") == "Easy Sunday ahead."
+    assert brief.unhello("Good morning!", "Sam") == "Good morning!"          # nothing else to say: keep it
+    assert "don't greet them" in brief.prompt({}, "Sam", "Yolkee")
+
+
+def test_no_question_from_the_ai_still_asks_about_them(tmp_path, monkeypatch):
+    from datetime import datetime
+    from yolkee import goals
+    monkeypatch.setattr(goals, "items", lambda include_done=False: [{"title": "Run a half marathon"}])
+    assert brief.fallback_opener(datetime(2026, 10, 25)) == "How's “Run a half marathon” going?"
+    monkeypatch.setattr(goals, "items", lambda include_done=False: [])
+    assert brief.fallback_opener() == ""

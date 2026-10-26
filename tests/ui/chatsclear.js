@@ -20,7 +20,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  const cb=d.querySelector("#v-chats #chatsClear");ok(cb&&cb.textContent==="Clear All","Clear All is on the page");
  const css=[...d.querySelectorAll("style")].map(s=>s.textContent).join("");
  ok(/#chatsClear\{position:fixed;right:16px;bottom:/.test(css),"pinned bottom right");
- cb.click();await W(300);ok(/Delete all conversations/.test(d.body.textContent),"asks before clearing");
+ cb.click();await W(300);ok(/Delete all chats/.test(d.body.textContent),"asks before clearing");
  R["/api/chats"]={chats:[]};w.location.hash="#/inbox";await W(400);w.location.hash="#/chats";await W(900);
  ok(!d.querySelector("#chatsClear"),"no chats: no Clear");
  console.log(errs.length?"\nFAILED: "+errs.join(" | "):"\nall good");process.exit(0);})();

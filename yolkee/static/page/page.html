@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Yolkee">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="icon" href="/icon-192.png">
@@ -24,14 +24,17 @@ const THEME={get(){try{return localStorage.getItem("yolkee.theme")||"auto";}catc
       for(const r of rules){if(!r.media)continue;const m=r.media;if(!m.__orig)m.__orig=m.mediaText;
         if(!/prefers-color-scheme/.test(m.__orig))continue;
         const wantsDark=/dark/.test(m.__orig);m.mediaText=t==="auto"?m.__orig:((t==="dark")===wantsDark?"all":"not all");}}
-    document.querySelectorAll('meta[name="theme-color"]').forEach(x=>{if(!x.__orig)x.__orig=x.media;x.media=t==="auto"?x.__orig:"all";x.content=THEME.dark()?"#000000":"#ffffff";});
+    document.querySelectorAll('meta[name="theme-color"]').forEach(x=>{if(!x.__orig)x.__orig=x.media;x.media=t==="auto"?x.__orig:"all";x.content=THEME.dark()?"#111214":"#f6f6f3";});
     if(typeof applyLook==="function")try{applyLook();}catch{}},
   set(t){try{localStorage.setItem("yolkee.theme",t);}catch{}THEME.apply();try{prefSync();}catch{}}};
 document.addEventListener("DOMContentLoaded",()=>THEME.apply());
+// the Yolkee window on the Mac (no Safari or Chrome in its name): its top edge holds the red/yellow/green buttons
+if(/Macintosh/.test(navigator.userAgent)&&!/Safari|Chrome|Firefox|Edg\//.test(navigator.userAgent))document.documentElement.classList.add("native-mac");
 </script>
 <style>
 @include style.css
 @include floating.css
+@include look.css
 </style>
 </head>
 <body>
@@ -60,12 +63,13 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
   d.innerHTML='<div><b style="font-size:20px">Yolkee didn\'t open</b><p style="color:#6e6e73;margin:8px 0 18px">Your Mac may be restarting it.</p><button style="font:inherit;font-weight:600;color:#fff;background:#0a84ff;border:0;border-radius:22px;padding:10px 26px">Reload</button></div>';
   d.querySelector("button").onclick=fresh;document.body.appendChild(d);},7000));
 </script>
-<div class="offline" id="offline" hidden>Reconnecting to your Mac… If this stays, open Tailscale on this phone.</div>
+<div class="offline" id="offline" hidden>Reconnecting…</div>
 
 <!-- desktop sidebar -->
 <aside class="side" id="side">
-  <div class="brand"><span id="sideYolkee"></span><b id="sideName">Yolkee</b></div>
-  <a class="navrow" href="#/chat" data-nav="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/></svg>Chat</a>
+  <div class="side-top" aria-hidden="true"></div>
+  <a class="navrow" href="#/home" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg>Home</a>
+  <a class="navrow" href="#/chat/main" data-nav="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/></svg>Chat<span class="badge" id="navChatBadge" hidden></span></a>
   <a class="navrow" href="#/inbox" data-nav="inbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg>Inbox<span class="badge" id="navInboxBadge" hidden></span></a>
   <a class="navrow" href="#/money" data-nav="money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 14.5h4"/></svg>Finance</a>
   <a class="navrow" href="#/food" data-nav="food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M5 8h4"/><path d="M17 21V3c-2 1.5-3 4-3 7 0 2 1 3 3 3"/></svg>Food</a>
@@ -77,15 +81,16 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
   <a class="navrow" href="#/news" data-nav="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="15" height="15" rx="2"/><path d="M18 8h2a1 1 0 0 1 1 1v8.5a2 2 0 0 1-4 0M7 9h7M7 12.5h7M7 16h4"/></svg>News</a>
   <a class="navrow" href="#/calendar" data-nav="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</a>
   <a class="navrow" href="#/notes" data-nav="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h5"/></svg>Notes</a>
+  <a class="navrow" href="#/tasks" data-nav="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg>Tasks</a>
   <a class="navrow" href="#/mac" data-nav="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>Browser</a>
-  <a class="navrow" href="#/yolkee" data-nav="yolkee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="6"/><path d="M8 16c-1 2-2 3-3 3M11 16v4M13 16v4M16 16c1 2 2 3 3 3"/></svg><span>Profile</span></a>
   <a class="navrow" href="#/dev" data-nav="dev" id="navDev" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Developer</span><span class="badge" id="navDevBadge" hidden></span></a>
-  <div id="navCustom"></div>
+  <a class="navrow nav-me" href="#/yolkee" data-nav="yolkee"><span id="sideYolkee" class="nav-av"></span>Profile</a>
   <a class="navrow" href="#/accounts" data-nav="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>Accounts</a>
-  <h4><button class="side-fold" id="sideFold"><span class="chev-s">›</span> Conversations<span class="badge" id="sideBadge" hidden></span></button><span class="side-acts"><button id="sideClear" aria-label="Clear conversations"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button><button id="sideNew" aria-label="New chat">＋</button></span></h4>
-  <div id="sideChats"></div>
+  <div id="navCustom"></div>
+  <div id="sideChats" hidden></div><button id="sideFold" hidden></button><button id="sideClear" hidden></button><button id="sideNew" hidden></button>
 </aside>
 
+<aside class="tpane" id="taskPane" hidden></aside>
 <div class="wrap">
   <header class="nav" id="nav">
     <div class="left" id="navL"></div>
@@ -96,7 +101,7 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
   <section class="login" id="v-login" hidden>
     <div id="loginYolkee" style="display:flex;justify-content:center"></div>
     <h1 style="font-size:28px;margin:10px 0 6px">Say hi to Yolkee</h1>
-    <p style="color:var(--label2)">On your Mac: Profile → Add a Device, then scan the code.</p>
+    <p style="color:var(--label2)">Scan the code from your Mac.</p>
     <input id="code" placeholder="Or type a sign-in code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false">
     <button class="btn-wide" id="loginBtn">Continue</button>
     <p id="loginErr" style="color:var(--red);font-size:15px"></p>
@@ -107,7 +112,7 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
 
   <section class="lock" id="v-lock" hidden>
     <div class="lk-mid"><div class="lk-icon" id="lockYolkee"></div>
-      <h1 class="lk-name" id="lockTitle">Locked</h1><p class="lk-sub">Your chats and everything it knows stay private.</p></div>
+      <h1 class="lk-name" id="lockTitle">Locked</h1></div>
     <div class="lk-bot"><button class="lk-go" id="unlockBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5c1.4 1.2 3.6 1.2 5 0"/></svg><span>Unlock</span></button>
       <p id="lockErr" class="lk-err"></p></div>
   </section>
@@ -124,6 +129,7 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
   <main class="view" id="v-goals" hidden></main>
   <main class="view" id="v-friends" hidden></main>
   <main class="view" id="v-travel" hidden></main>
+  <main class="view" id="v-tasks" hidden></main>
   <main class="view" id="v-news" hidden></main>
   <main class="view" id="v-food" hidden></main>
   <main class="view" id="v-shopping" hidden></main>
@@ -135,16 +141,18 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
   <main class="view" id="v-group" hidden></main>
 </div>
 
+<button class="ask-fab" id="askFab" hidden aria-label="Ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/><path d="M8.5 12h7"/></svg><span>Ask</span></button>
 <div id="composer" hidden>
+  <div class="ask-row" id="askRow" hidden></div>
   <div class="comp" id="compRow">
-    <button class="plus" id="attach" aria-label="Add photo or file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="plus devbtn" id="devBtn" aria-label="Tell the developer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></button>
     <input type="file" id="filePick" accept="image/*,application/pdf,.txt,.csv,.md,.docx,.xlsx,.pptx,.json" multiple hidden>
     <button class="hold" id="hold" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Tap to Talk</span></button>
     <div class="field" id="field">
+      <button class="plus in" id="attach" aria-label="Add photo or file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <div class="atts" id="atts" hidden></div>
-      <textarea id="input" rows="1" placeholder="Message Yolkee" enterkeyhint="send"></textarea>
-      <button class="roundbtn mic" id="mic" aria-label="Talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <textarea id="input" rows="1" placeholder="Ask Yolkee" enterkeyhint="send"></textarea>
+      <button class="roundbtn mic" id="mic" aria-label="Talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 10v4M9 7v10M13 9v6M17 6v12M21 10v4"/></svg></button>
       <button class="roundbtn stop" id="stopRun" aria-label="Stop" hidden><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.2" fill="currentColor"/></svg></button>
       <button class="roundbtn send" id="send" aria-label="Send" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
     </div>
@@ -157,7 +165,8 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
 </div>
 
 <nav class="tabs" id="tabs" hidden>
-  <a class="tab" href="#/chat" data-tab="chat"><span class="badge" id="tabBadge" hidden></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5c-4.97 0-9 3.47-9 7.75 0 2.3 1.17 4.37 3.03 5.79-.13 1.2-.6 2.38-1.53 3.36 2.06-.09 3.74-.84 4.97-1.74.8.22 1.65.34 2.53.34 4.97 0 9-3.47 9-7.75S16.97 3.5 12 3.5z"/></svg>Chat</a>
+  <a class="tab" href="#/home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg>Home</a>
+  <a class="tab" href="#/chat/main" data-tab="chat"><span class="badge" id="tabBadge" hidden></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5c-4.97 0-9 3.47-9 7.75 0 2.3 1.17 4.37 3.03 5.79-.13 1.2-.6 2.38-1.53 3.36 2.06-.09 3.74-.84 4.97-1.74.8.22 1.65.34 2.53.34 4.97 0 9-3.47 9-7.75S16.97 3.5 12 3.5z"/></svg>Chat</a>
   <a class="tab" href="#/inbox" data-tab="inbox"><span class="badge" id="inboxBadge" hidden></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg>Inbox</a>
   <a class="tab" href="#/calendar" data-tab="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</a>
   <a class="tab" href="#/notes" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h5"/></svg>Notes</a>
@@ -169,7 +178,8 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
   <a class="tab" href="#/friends" data-tab="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9.5" r="2.8"/><path d="M15.5 14.2A5 5 0 0 1 21.5 19"/></svg>People</a>
   <a class="tab" href="#/travel" data-tab="travel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5 4 11l1.5-1.5 7 1L17 6a1.8 1.8 0 0 1 2.5 2.5L15 13l1 7-1.5 1.5-2.5-6.5-3 3v2.5L7.5 21 6 18l-3-1.5L4.5 15H7z"/></svg>Travel</a>
   <a class="tab" href="#/news" data-tab="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="15" height="15" rx="2"/><path d="M18 8h2a1 1 0 0 1 1 1v8.5a2 2 0 0 1-4 0M7 9h7M7 12.5h7M7 16h4"/></svg>News</a>
-  <a class="tab" href="#/mac" data-tab="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Mac</a>
+  <a class="tab" href="#/tasks" data-tab="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span>Tasks</span></a>
+  <a class="tab" href="#/mac" data-tab="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Browser</a>
   <a class="tab" href="#/yolkee" data-tab="yolkee"><span id="tabYolkee" style="width:26px;height:26px;display:block"></span><span>Profile</span></a>
   <a class="tab" href="#/accounts" data-tab="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>Accounts</a>
 </nav>
@@ -182,6 +192,7 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
 @include home.js
 @include tabs-news.js
 @include travel-goals-notes.js
+@include tasks.js
 @include device.js
 @include health.js
 @include shopping-food.js
@@ -191,6 +202,7 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
 @include activity-groups.js
 @include settings-mac.js
 @include browser-wallet.js
+@include workspace.js
 @include start.js
 </script>
 <script>["gesturestart","gesturechange"].forEach(t=>document.addEventListener(t,e=>{if(!e.target.closest?.("#macScreen,.screen"))e.preventDefault();},{passive:false}));</script>

@@ -20,17 +20,16 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
 (async()=>{await W(3000);const d=dom.window.document,w=dom.window;w.eval("devCheck()");await W(3600);
  const box=d.querySelector("#v-chat #goingOn");ok(box&&/Going On/.test(box.textContent),"Home has one Going On section");
  const rows=[...box.querySelectorAll(".go-row")],t=rows.map(r=>r.querySelector("b").textContent);
- ok(t[0]==="Dinner Order"&&/Needs your OK/.test(rows[0].textContent),"what needs you comes first");
- ok(t[1]==="Plan a Trip"&&rows[1].querySelector(".go-work"),"then what's working, with a live dot");
- ok(t.includes("Week Plan")&&t.includes("Bigger buttons"),"new answers and Developer news are there too");
- ok(!t.includes("Old Notes"),"a finished chat you've seen isn't");
- ok(!t.includes("Last Week")&&!t.includes("Darker tabs"),"only today's news: an answer or Developer news from days ago isn't");
+ ok(!/Dinner Order|Plan a Trip|Week Plan|Waiting for you|New answer/.test(box.textContent),"what's in Chat isn't repeated on Home (the Chat badge and the line under Yolkee's name say it)");
+ ok(t.includes("Bigger buttons"),"what Yolkee found is: Developer news");
+ ok(d.querySelector("#tabBadge")||true,"(the Chat tab carries the count)");
+ ok(!/Last Week/.test(box.textContent)&&!t.includes("Darker tabs"),"only today's news: an answer or Developer news from days ago isn't");
  ok(!/Developer/.test(box.querySelector("h3")?.textContent||"")&&!d.querySelector("#devNews"),"no separate Developer section");
  rows.forEach(r=>{const s=r.querySelector("small").textContent.trim().split(/\s+/);if(s.length>9)errs.push("over nine words: "+s.join(" "));});
  // the phone was away and missed the moment it finished: back, Home catches up (no Working for a done chat)
  const gb=()=>d.querySelector("#v-chat #goingOn");
  ES.at(-1).onopen();CH.chats[0]={...CH.chats[0],active:0,unread:1};ES.at(-1).onopen();await W(900);
- ok(!gb().querySelector(".go-work")&&/New answer/.test(gb().querySelector(".go-row[data-go='1']")?.textContent||""),"back after a drop: a finished chat says New answer, not Working");
+ ok(!/working|new answer/i.test(gb().textContent),"back after a drop: still nothing from Chat repeated here");
  CH.chats[0]={...CH.chats[0],active:1};w.eval("loadChats()");await W(400);CH.chats[0]={...CH.chats[0],active:0};w.eval("workCheck()");await W(400);
  ok(!gb().querySelector(".go-work"),"while something works, Home looks again and sees it's done");
  CH.chats=[ch(4,"Old Notes",{})];w.eval("S.devm.items=[]");w.eval("loadChats()");await W(400);

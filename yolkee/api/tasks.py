@@ -38,8 +38,16 @@ class TaskRoutes:
         ai = body.get("ai") if runners.is_known(body.get("ai")) else None
         thread = body.get("chat_id")
         thread = int(thread) if str(thread or "").isdigit() else None
-        if not thread and body.get("new_chat"):          # one request: new conversation + first message
+        if not thread and body.get("main"):              # Chat: the one conversation you keep going (one per Mac)
+            thread = self._main_chat()
+        if not thread and (body.get("new_chat") or body.get("main")):   # one request: new conversation + first message
             thread = self.core.db.create_chat()
+            if body.get("main") or not self._main_chat():
+                self.core.db.set_setting("main_chat", str(thread))
+        opener = " ".join(str(body.get("opener") or "").split())[:200]
+        if opener and thread and not self.core.db.chat_tasks(thread):   # a new chat Yolkee opened with a question: keep it, so the answer has it
+            nid = self.core.db.create_task(0, "opener", None, "yolkee", None, thread)
+            self.core.db.update_task(nid, status="done", result=opener)
         label = str(body.get("label") or "")[:200]
         if not label and len(prompt) > 160:                   # a long instruction: show a short line, the rest folded away
             first = re.split(r"(?<=[.?!:])\s|\n", prompt.strip())[0]
@@ -264,9 +272,11 @@ class TaskRoutes:
 
     # ------------------------------------------------------------------ chats
     async def state(self, request: web.Request) -> web.Response:
+        from .. import brief as _brief
         f = self.core.identity.fields()
         return web.json_response({
             "agent": f, "onboarded": self.core.db.get_setting("onboarded") == "1",
+            "you": _brief.you_name(self.core.identity) or "",
             "start_done": self.core.db.get_setting("start_done") == "1",
             "ais": runners.available(self.cfg), "default_ai": self.cfg.default_backend,
             "ai_labels": {a: runners.label(a) for a in runners.available(self.cfg)},
@@ -281,7 +291,33 @@ class TaskRoutes:
     async def list_chats(self, request: web.Request) -> web.Response:
         from .. import devmode
         dev = set(devmode.dev_chats())                 # developer requests live in the Developer tab, not here
-        return web.json_response({"chats": [c for c in self.core.db.list_chats() if c["id"] not in dev]})
+        return web.json_response({"chats": [c for c in self.core.db.list_chats() if c["id"] not in dev], "main": self._main_chat()})
+
+    def _main_chat(self) -> int | None:
+        """The one conversation Chat opens on every device (like a single, continuous chat). Older ones stay in
+        History; starting a new one there makes it the main one."""
+        from .. import devmode
+        dev, have = set(devmode.dev_chats()), {c["id"] for c in self.core.db.list_chats()}
+        v = self.core.db.get_setting("main_chat")
+        if v.isdigit() and int(v) in have and int(v) not in dev:
+            return int(v)
+        last = self.core.db.last_user_chat()             # none picked yet: carry on where you last wrote
+        return last if last in have and last not in dev else None
+
+    async def set_main_chat(self, request: web.Request) -> web.Response:
+        """Make a chat the main one (an older one you picked in History), or start a fresh main one (id: "new")."""
+        b = await request.json()
+        if str(b.get("id")) == "new":
+            cid = self.core.db.create_chat()
+        else:
+            try:
+                cid = int(b.get("id"))
+            except (TypeError, ValueError):
+                return web.json_response({"error": "Which chat?"}, status=400)
+            if not any(c["id"] == cid for c in self.core.db.list_chats()):
+                return web.json_response({"error": "That chat is gone."}, status=404)
+        self.core.db.set_setting("main_chat", str(cid))
+        return web.json_response({"main": cid})
 
     async def create_chat(self, request: web.Request) -> web.Response:
         try:

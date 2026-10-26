@@ -223,7 +223,8 @@ class AccountRoutes:
             body["name"] = body.get("name") or sc["name"]
         try:
             row = await asyncio.to_thread(wallet.add, str(body.get("number", ""))[:30], str(body.get("exp", ""))[:10],
-                                          str(body.get("cvc", ""))[:6], str(body.get("name", ""))[:80], str(body.get("label", ""))[:30])
+                                          str(body.get("cvc", ""))[:6], str(body.get("name", ""))[:80], str(body.get("label", ""))[:30],
+                                          bool(body.get("agent")), body.get("per", 0), body.get("month", 0))
         except ValueError as e:
             return web.json_response({"error": str(e)}, status=400)
         except Exception as e:
@@ -257,6 +258,8 @@ class AccountRoutes:
             await asyncio.to_thread(wallet.remove, cid)
         elif act == "default":
             await asyncio.to_thread(wallet.set_default, cid)
+        elif act == "limits":
+            await asyncio.to_thread(wallet.set_limits, cid, body.get("per", 0), body.get("month", 0))
         else:
             return web.json_response({"error": "Unknown"}, status=400)
         return web.json_response({"ok": True, **wallet.view()})

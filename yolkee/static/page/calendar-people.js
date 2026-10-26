@@ -12,7 +12,7 @@ async function calSuggest(){   // events Yolkee found in your mail, duplicates t
   const D=dn.items||[], what=x=>x.kind==="added"?"Added":"Removed a duplicate of";
   box.innerHTML=(L.length?`<div class="section">${secH(`From ${esc(name())}`)}${L.map(a=>`<div class="ap-wrap">${card({...a,status:"pending"},a.mail_from)}</div>`).join("")}</div>`:"");
   const db=$("#calDoneBox")||box;   // what was done for you: at the bottom, below your calendar
-  db.innerHTML=(D.length?`<div class="section"><div class="list"><button class="row tap" id="calDone"><span class="g-ic" style="background:#34c759">${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}</span><span class="txt"><b style="font-weight:400">Done for You</b></span><span class="val">${D.length>5?5:D.length}</span><span class="g-fold ${S.calDoneOpen?"on":""}">${CHEV}</span></button>
+  db.innerHTML=(D.length?`<div class="section"><div class="list"><button class="row tap" id="calDone"><span class="g-ic" style="background:#34c759">${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}</span><span class="txt"><b style="font-weight:400">Done for You</b></span><span class="val">${D.length}</span><span class="g-fold ${S.calDoneOpen?"on":""}">${CHEV}</span></button>
       ${S.calDoneOpen?D.slice(0,5).map(x=>`<div class="row"><span class="g-ic" style="background:#34c759">${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}</span>
       <span class="txt"><b style="font-weight:400">${esc(what(x))} ${esc(x.title)}</b><small>${esc(new Date(x.start).toLocaleString("en-US",{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}</small></span>
       <button class="pill-btn" data-cundo="${x.i}">Undo</button></div>`).join(""):""}</div></div>`:"");
@@ -53,7 +53,7 @@ async function renderCal(){
       <div class="cal-grid">${cells}</div>
       <div class="cal-day"><span>${sd.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})}</span><button id="calAdd" aria-label="New event">+</button></div>
       ${d&&d.allowed===false?`<div class="section"><div class="list"><button class="row tap" id="calAllow"><span class="txt"><b style="color:var(--tint)">Allow Calendar</b></span>${CHEV}</button></div></div>`:
-        `<div class="section" style="margin-top:4px"><div class="list">${!d?'<div class="empty">Loading…</div>':day.length?day.map((e,i)=>{const r=`<button class="row tap" data-ev="${i}"><span class="cal-ev"><span class="bar" style="background:${e.color||"var(--tint)"}"></span><span class="txt"><b>${esc(e.title||"Event")}</b><small>${e.all_day?"All day":`${tm(new Date(e.start))} – ${tm(new Date(e.end))}`}${e.location?" · "+esc(e.location.split(",")[0]):""}</small></span></span></button>`;
+        `<div class="section" style="margin-top:4px"><div class="list">${!d?'<div class="empty">Loading…</div>':day.length?day.map((e,i)=>{const r=`<button class="row tap" data-ev="${i}"><span class="cal-ev"><span class="bar" style="background:${e.color||"var(--tint)"}"></span><span class="txt"><b>${esc(e.title||"Event")}</b><small>${e.all_day?"All day":`${tm(new Date(e.start))} – ${tm(new Date(e.end))}`}${e.join?" · "+esc(e.join.app):e.location?" · "+esc(e.location.split(",")[0]):""}</small></span></span>${e.join&&e.end>localISO()?`<span class="join-pill" role="link" data-join="${esc(e.join.url)}">${I(VIDEO_I)}Join</span>`:""}</button>`;
           return e.id&&e.editable!==false?`<div class="swipe" data-evsw="${i}"><div class="front">${r}</div><button class="del">${e.invited?"Decline":"Delete"}</button></div>`:r;}).join(""):'<div class="empty">No events</div>'}</div></div>`}`;
     if(!(d&&d.allowed===false)) box.insertAdjacentHTML("beforeend",`<div class="section"><div class="list"><button class="row tap" id="calShare"><span class="txt"><b><span class="ny-ic">${I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}</span>Share My Free Times</b></span>${CHEV}</button></div></div>`);
     box.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{CAL.sel=b.dataset.day;const x=new Date(CAL.sel+"T12:00");
@@ -74,6 +74,10 @@ async function renderCal(){
   if(!d){try{d=await api(`/api/calendar?start=${ymd(first)}T00:00&end=${ymd(last)}T00:00`);}catch(e){d={events:[],allowed:true};}
     if(d.allowed!==false)CAL.cache[key]=d; if(ymd(CAL.month)===key)draw();}
 }
+const localISO=()=>{const d=new Date(),p=x=>String(x).padStart(2,"0");return `${ymd(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;};   // your clock, like the events
+const VIDEO_I='<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7.5v9l-5.5-3"/>';
+document.addEventListener("click",e=>{const j=e.target.closest?.("[data-join]");if(!j)return;   // Join opens the meeting (Zoom, Meet…), not the event
+  e.preventDefault();e.stopPropagation();window.open(j.dataset.join,"_blank","noopener");},true);
 function eventSheet(e){
   const s=new Date(e.start),en=new Date(e.end);
   const when=e.all_day?s.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}):
@@ -81,7 +85,8 @@ function eventSheet(e){
   sheet({title:"Event",left:"Done",body:`<div style="padding:18px 20px 8px"><div style="font-size:24px;font-weight:700;line-height:1.2">${esc(e.title||"Event")}</div>
       <div style="color:var(--label2);margin-top:8px;line-height:1.4">${when}</div></div>
     <div class="section"><div class="list">
-      ${e.location?`<a class="row tap" href="https://maps.apple.com/?q=${encodeURIComponent(e.location)}" target="_blank" rel="noopener"><span class="txt"><b>${esc(e.location)}</b></span>${CHEV}</a>`:""}
+      ${e.join?`<a class="row tap join-row" href="${esc(e.join.url)}" target="_blank" rel="noopener"><span class="join-ic">${I(VIDEO_I)}</span><span class="txt"><b>${esc(e.join.label)}</b>${e.join.meeting_id?`<small>Meeting ID ${esc(e.join.meeting_id)}${e.join.passcode?" · passcode "+esc(e.join.passcode):""}</small>`:""}</span>${CHEV}</a>`:""}
+      ${e.location&&!/^https?:/i.test(e.location)?`<a class="row tap" href="https://maps.apple.com/?q=${encodeURIComponent(e.location)}" target="_blank" rel="noopener"><span class="txt"><b>${esc(e.location)}</b></span>${CHEV}</a>`:""}
       <div class="row"><span class="txt"><b>Calendar</b></span><span class="val"><i class="pdot" style="background:${e.color||"var(--tint)"}"></i>${esc(e.calendar)}${e.account&&e.account!==e.calendar?` · ${esc(e.account)}`:""}</span></div>
       ${(e.also||[]).length?`<div class="row"><span class="txt"><b>Also in</b></span><span class="val">${esc(e.also.join(", "))}</span></div>`:""}
     </div></div>
@@ -140,14 +145,12 @@ async function withFace(fn){   // try; if this device has Face ID Lock, confirm 
 
 /* ---------- share: a picture (for Moments, Instagram, Facebook…) or a few lines of text, through the phone's own share menu ---------- */
 const SHARE_URL="";   // set when there's a public download page
-function shareText(agent,you){
-  return `Meet ${agent}, ${you?you+"'s":"my"} personal AI agent. It reads my email and pulls out what needs me, keeps my calendar tidy, writes my meeting notes and keeps an eye on my spending. Free, private, and it runs on my own Mac.${SHARE_URL?"\n"+SHARE_URL:""}`;}
-/* four calm cards, one soft colour each; swipe to pick one */
+function shareText(){   // about Yolkee itself (the website's words), not about one person's helper
+  const link=SHARE_URL||S.st?.repo_url||"";
+  return `Yolkee: the AI agent that runs on your Mac. It works in your own Chrome with your own logins, sorts your email, keeps your calendar and money in view, and nothing is sent, bought or deleted until you approve it. Your data stays on your Mac. Free and open source.${link?"\n"+link:""}`;}
+/* one picture to share: Yolkee and its friends, what it is in a line */
 const CARDS=[
-  {bg:["#fde7d9","#fff8f3"],ink:"#9a4a28",title:a=>`Hi, I'm ${a}.`,say:(a,y)=>`${y?y+"'s":"A"} personal AI agent. I read the email and bring only what matters.`},
-  {bg:["#dcebff","#f6faff"],ink:"#2b5f9e",title:()=>"Inbox, sorted.",say:(a,y)=>`I tidy ${y?y+"'s":"my human's"} inbox and calendar, every day.`},
-  {bg:["#d9f2e4","#f5fcf8"],ink:"#2a6f50",title:()=>"Just listen.",say:(a,y)=>`I take ${y?y+"'s":"the"} meeting notes, so ${y||"they"} don't have to.`},
-  {bg:["#e9e1ff","#faf8ff"],ink:"#5b3fa6",title:()=>"Want one too?",say:()=>"Yolkee is free, private, and lives on your own Mac."}];
+  {bg:["#fde7d9","#fff8f3"],ink:"#9a4a28",title:()=>"Meet Yolkee",say:()=>"The AI agent that runs on your Mac. Your data stays home. Free and open source.",crew:["purple","pink","orange","blue","green"]}];
 const MASCOT={};
 function mascotImg(color){
   if(MASCOT[color])return MASCOT[color];
@@ -165,52 +168,57 @@ async function shareCard(f,i=0,story=false){   // 1080×1350 for posts and Momen
   let bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,K.bg[0]);bg.addColorStop(1,K.bg[1]);g.fillStyle=bg;g.fillRect(0,0,W,H);
   g.translate(0,dy);
   // a soft light behind the mascot, and its shadow on the ground
-  const glow=g.createRadialGradient(540,470,40,540,470,420);glow.addColorStop(0,"rgba(255,255,255,.95)");glow.addColorStop(1,"rgba(255,255,255,0)");
+  const glow=g.createRadialGradient(540,470,40,540,470,460);glow.addColorStop(0,"rgba(255,255,255,.95)");glow.addColorStop(1,"rgba(255,255,255,0)");
   g.fillStyle=glow;g.fillRect(0,0,W,940);
-  const M=500, mx=540-M/2, my=190;
-  g.fillStyle="rgba(0,0,0,.06)";g.beginPath();g.ellipse(540,my+M*.95,170,24,0,0,7);g.fill();
-  // the mascot, with rosy cheeks and a smile
-  const im=await mascotImg(col);
-  if(im)g.drawImage(im,mx,my,M,M);
-  const S_=M/120, X=v=>mx+v*S_, Y=v=>my+v*S_;
-  g.fillStyle="rgba(255,120,120,.38)";for(const cx of [37,83]){g.beginPath();g.ellipse(X(cx),Y(73),S_*6.5,S_*4,0,0,7);g.fill();}
-  g.strokeStyle="#0e1424";g.lineWidth=S_*2.6;g.lineCap="round";g.beginPath();g.moveTo(X(55.5),Y(73));g.quadraticCurveTo(X(60),Y(77.5),X(64.5),Y(73));g.stroke();
-  sparkle(g,250,300,26,body[2]);sparkle(g,830,250,18,body[2]);
+  // a little crowd of Yolkees, each its own colour: the middle one bigger, the others a step back
+  const crew=K.crew, n=crew.length, mid=Math.floor(n/2);
+  const spots=crew.map((c,k)=>{const d=k-mid,M=d===0?420:n>3&&Math.abs(d)>1?230:300;return {c,M,x:540+d*(n>3?190:260)-M/2,y:(d===0?210:330)+(Math.abs(d)>1?70:0)};})
+    .sort((p,q)=>p.M-q.M);   // the big one in front
+  for(const p of spots){g.fillStyle="rgba(0,0,0,.06)";g.beginPath();g.ellipse(p.x+p.M/2,p.y+p.M*.95,p.M*.34,p.M*.05,0,0,7);g.fill();
+    const im=await mascotImg(p.c);if(im)g.drawImage(im,p.x,p.y,p.M,p.M);
+    const S_=p.M/120,X=v=>p.x+v*S_,Y=v=>p.y+v*S_;
+    g.fillStyle="rgba(255,120,120,.38)";for(const cx of [37,83]){g.beginPath();g.ellipse(X(cx),Y(73),S_*6.5,S_*4,0,0,7);g.fill();}
+    g.strokeStyle="#0e1424";g.lineWidth=S_*2.6;g.lineCap="round";g.beginPath();g.moveTo(X(55.5),Y(73));g.quadraticCurveTo(X(60),Y(77.5),X(64.5),Y(73));g.stroke();}
+  sparkle(g,170,260,26,(COLORS[crew[0]]||look()).c[2]);sparkle(g,900,230,20,(COLORS[crew[n-1]]||look()).c[2]);sparkle(g,820,170,12,body[2]);
   // one big line, then a short sentence, both centred
   g.textAlign="center";g.textBaseline="alphabetic";g.fillStyle=K.ink;
   g.font=font(800,76);g.fillText(K.title(agent,you),540,890);
-  g.font=font(500,44);const words=K.say(agent,you).split(" "),lines=[];let ln="";
-  for(const w of words){const t=ln?ln+" "+w:w;if(g.measureText(t).width>800&&ln){lines.push(ln);ln=w;}else ln=t;}lines.push(ln);
+  g.font=font(500,44);const lines=[];   // each sentence starts its own line
+  for(const sent of K.say(agent,you).split(/(?<=\.)\s+/)){let ln="";
+    for(const w of sent.split(" ")){const t=ln?ln+" "+w:w;if(g.measureText(t).width>800&&ln){lines.push(ln);ln=w;}else ln=t;}lines.push(ln);}
   g.globalAlpha=.72;lines.forEach((t,k)=>g.fillText(t,540,975+k*60));
   // a quiet signature
   g.globalAlpha=.5;g.font=font(800,34);g.fillText("Yolkee",540,1270);g.globalAlpha=1;
   return new Promise(r=>c.toBlob(b=>r(b),"image/png"));
 }
-const SHARE_TO=[   // one quiet line glyph per place, all the same calm grey; the phone's share menu does the actual sending
+const SHARE_TO=[   // each place in its own colors, like its app icon, so it's found at a glance; the phone's share menu sends
   {k:"share",label:"Share Image"},
-  {k:"save",label:"Save Image",ic:'<path d="M12 3v12M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17v3h16v-3"/>'},
-  {k:"copy",label:"Copy Text",ic:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'},
-  {k:"wechat",label:"WeChat",ic:'<path d="M9.5 4C5.4 4 2 6.7 2 10c0 1.9 1.1 3.6 2.9 4.7L4.3 17l2.7-1.4c.8.2 1.6.3 2.5.3"/><path d="M15.5 9c3.6 0 6.5 2.3 6.5 5.2 0 1.6-.9 3-2.3 4l.5 1.8-2.2-1.1c-.8.2-1.6.4-2.5.4-3.6 0-6.5-2.3-6.5-5.1S11.9 9 15.5 9z"/>'},
-  {k:"moments",label:"Moments",ic:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5l3 8.5M20.5 12l-8.5 3M12 20.5l-3-8.5M3.5 12l8.5-3"/>'},
-  {k:"rednote",label:"RedNote",ic:'<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>'},
-  {k:"igstory",label:"Instagram Story",ic:'<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.2 2.4"/><path d="M12 8v8M8 12h8"/>',story:1},
-  {k:"ig",label:"Instagram",ic:'<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r=".6"/>'},
-  {k:"whatsapp",label:"WhatsApp",ic:'<path d="M20.5 11.6a8.5 8.5 0 0 1-12.4 7.5L3.5 20.5l1.4-4.4A8.5 8.5 0 1 1 20.5 11.6z"/><path d="M9 9.5c.5 2.4 2.4 4.4 5 5"/>'},
-  {k:"fbstory",label:"Facebook Story",ic:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',story:1},
-  {k:"messenger",label:"Messenger",ic:'<path d="M12 3C7 3 3 6.7 3 11.3c0 2.6 1.3 4.9 3.3 6.4V21l3-1.6c.8.2 1.7.4 2.7.4 5 0 9-3.7 9-8.4S17 3 12 3z"/>'},
-  {k:"messages",label:"Messages",ic:'<path d="M12 4c5 0 9 3.2 9 7.2s-4 7.2-9 7.2c-1 0-2-.1-2.9-.4L4.5 20l1.3-3.5C4.1 15.2 3 13.3 3 11.2 3 7.2 7 4 12 4z"/>'},
-  {k:"x",label:"X",ic:'<path d="M5 4l14 16M19 4L5 20"/>'},
-  {k:"threads",label:"Threads",ic:'<path d="M5 7h14M5 12h14M5 17h9"/>'}];
+  {k:"save",label:"Save Image",bg:"#8e8e93",ic:'<path d="M12 3v12M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17v3h16v-3"/>'},
+  {k:"copy",label:"Copy Text",bg:"#8e8e93",ic:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'},
+  {k:"messages",label:"Messages",bg:"linear-gradient(#5bf675,#0cbd2a)",fill:1,ic:'<path d="M12 4c5 0 9 3.2 9 7.2s-4 7.2-9 7.2c-1 0-2-.1-2.9-.4L4.5 20l1.3-3.5C4.1 15.2 3 13.3 3 11.2 3 7.2 7 4 12 4z"/>'},
+  {k:"whatsapp",label:"WhatsApp",bg:"#25d366",ic:'<path d="M20.5 11.6a8.5 8.5 0 0 1-12.4 7.5L3.5 20.5l1.4-4.4A8.5 8.5 0 1 1 20.5 11.6z"/><path d="M9 9.5c.5 2.4 2.4 4.4 5 5"/>'},
+  {k:"igstory",label:"Instagram Story",bg:"radial-gradient(circle at 30% 110%,#fdf497 0,#fd5949 45%,#d6249f 60%,#285aeb 90%)",ic:'<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.2 2.4"/><path d="M12 8v8M8 12h8"/>',story:1},
+  {k:"ig",label:"Instagram",bg:"radial-gradient(circle at 30% 110%,#fdf497 0,#fd5949 45%,#d6249f 60%,#285aeb 90%)",ic:'<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r=".6"/>'},
+  {k:"fbstory",label:"Facebook Story",bg:"#1877f2",ic:'<path d="M14.5 21v-7h2.4l.4-2.9h-2.8V9.3c0-.8.3-1.4 1.4-1.4h1.5V5.3a19 19 0 0 0-2.2-.1c-2.2 0-3.7 1.3-3.7 3.8v2.1H9V14h2.5v7"/>',story:1},
+  {k:"messenger",label:"Messenger",bg:"linear-gradient(135deg,#00b2ff,#006aff 50%,#a033ff)",ic:'<path d="M12 3C7 3 3 6.7 3 11.3c0 2.6 1.3 4.9 3.3 6.4V21l3-1.6c.8.2 1.7.4 2.7.4 5 0 9-3.7 9-8.4S17 3 12 3z"/><path d="M7.5 13.5 10.5 10l2 2 4-2.5-3 3.5-2-2z"/>'},
+  {k:"x",label:"X",bg:"#000",ic:'<path d="M5 4l14 16M19 4L5 20"/>'},
+  {k:"threads",label:"Threads",bg:"#000",ic:'<path d="M16.5 11.2c-.3-2.4-1.9-3.7-4.4-3.7-2.8 0-4.6 1.9-4.6 4.6s1.8 4.6 4.6 4.6c1.7 0 3-.7 3.7-1.9.5-.9.5-2-.1-2.7-.9-1.1-3.2-1.2-4.4-.4-.9.6-.8 1.9.3 2.2 2.2.5 4.8-.6 5-3.4"/>'},
+  {k:"wechat",label:"WeChat",bg:"#07c160",ic:'<path d="M9.5 4C5.4 4 2 6.7 2 10c0 1.9 1.1 3.6 2.9 4.7L4.3 17l2.7-1.4c.8.2 1.6.3 2.5.3"/><path d="M15.5 9c3.6 0 6.5 2.3 6.5 5.2 0 1.6-.9 3-2.3 4l.5 1.8-2.2-1.1c-.8.2-1.6.4-2.5.4-3.6 0-6.5-2.3-6.5-5.1S11.9 9 15.5 9z"/>',cn:1},
+  {k:"moments",label:"Moments",bg:"#07c160",ic:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5l3 8.5M20.5 12l-8.5 3M12 20.5l-3-8.5M3.5 12l8.5-3"/>',cn:1},
+  {k:"rednote",label:"RedNote",bg:"#ff2442",ic:'<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>',cn:1}];
+// Chinese apps lead only for someone in China or writing Chinese; everyone else sees Messages, WhatsApp… first
+const SHARE_CN=(()=>{try{return /^zh/i.test(navigator.language)||/Shanghai|Chongqing|Urumqi|Hong_Kong|Taipei/.test(Intl.DateTimeFormat().resolvedOptions().timeZone);}catch{return false;}})();
+const shareOrder=()=>{const L=SHARE_TO.filter(t=>t.ic);return SHARE_CN?[...L.filter(t=>!t.bg||t.bg==="#8e8e93"),...L.filter(t=>t.cn),...L.filter(t=>t.bg&&t.bg!=="#8e8e93"&&!t.cn)]:L;};
 function shareButtons(){   // one clear Share Image button, then a calm row of places to send it
   return `<div class="sh-go"><button class="hs-go" data-to="share">Share Image</button></div>
-    <div class="sh-apps">${SHARE_TO.filter(t=>t.ic).map(t=>`<button data-to="${t.k}"><span class="sh-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${t.ic}</svg></span><em>${esc(t.label)}</em></button>`).join("")}</div>`;}
+    <div class="sh-apps">${shareOrder().map(t=>`<button data-to="${t.k}"><span class="sh-ic sh-tile" style="background:${t.bg}"><svg viewBox="0 0 24 24" fill="${t.fill?"#fff":"none"}" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.ic}</svg></span><em>${esc(t.label)}</em></button>`).join("")}</div>`;}
 async function shareSheet(f){
-  const agent=f.name||"Yolkee", text=shareText(agent,S.youName||"");
+  const agent=f.name||"Yolkee", text=shareText();
   const blobs=await Promise.all(CARDS.map((_,i)=>shareCard(f,i))), urls=blobs.map(b=>URL.createObjectURL(b));
   let cur=0;
-  sheet({title:`Share ${agent}`,left:"Done",body:`
+  sheet({title:"Share Yolkee",left:"Done",body:`
       <div class="sh-car" id="shCar">${urls.map(u=>`<div class="sh-slide"><img src="${u}" alt=""></div>`).join("")}</div>
-      <div class="sh-dots" id="shDots">${urls.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>
+      <div class="sh-dots" id="shDots" ${urls.length<2?"hidden":""}>${urls.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>
       ${shareButtons()}`,
     onOpen:sh=>{
       const car=sh.querySelector("#shCar"), dots=[...sh.querySelectorAll("#shDots i")];
@@ -265,7 +273,7 @@ async function loadYolkee(){
   try{const d=await apiFast("/api/identity",()=>{if(tab()==="yolkee")loadYolkee();}), f=d.fields, P=PERSONAS[f.persona]||PERSONAS.calm;
     el.innerHTML=`<div class="large">Profile</div><div class="big-yolkee"><button class="by-halo know-halo" id="knowOpen" aria-label="What ${esc(f.name)} knows about you"><svg class="know-ring" viewBox="0 0 160 160" style="--kc:${(COLORS[f.color]||look()).c[2]}">${f.color==="rainbow"?rbRing("0 465"):""}<circle cx="80" cy="80" r="74" class="kr-t"${f.color==="rainbow"?" hidden":""}/><circle cx="80" cy="80" r="74" class="kr-p" id="knowRing" stroke-dasharray="0 465" transform="rotate(-90 80 80)"${f.color==="rainbow"?" hidden":""}/></svg>${yolkee(120,"happy")}</button><h2>${esc(f.name)}</h2><p class="pf-status" id="pfStatus"></p>
         </div></div>
-      <div class="section"><div class="pf-row"><button class="by-act" id="soulTop"><i>${I(HEART_I)}</i><span>Soul</span></button><button class="by-act" id="memTop"><i>${I(BRAIN_I)}</i><span>Memory</span></button>${S.here?"":`<button class="by-act" id="pfMac" aria-label="Where ${esc(f.name)} lives"><i>${I('<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><rect x="9" y="12.5" width="6" height="4" rx="1"/>')}</i><span>Home</span></button>`}${PF_BTNS.map(([k,l,ic])=>`<button class="by-act" data-pf-open="${k}"><i>${I(ic)}</i><span>${l}</span></button>`).join("")}<button class="by-act" id="shareMe"><i>${I('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>')}</i><span>Share</span></button></div></div>
+      <div class="section"><div class="pf-row"><button class="by-act" id="soulTop"><i>${I(HEART_I)}</i><span>Soul</span></button><button class="by-act" id="memTop"><i>${I(BRAIN_I)}</i><span>Memory</span></button>${S.here?"":`<button class="by-act" id="pfMac" aria-label="Where ${esc(f.name)} lives"><i>${I('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/>')}</i><span>Your Mac</span></button>`}${PF_BTNS.map(([k,l,ic])=>`<button class="by-act" data-pf-open="${k}"><i>${I(ic)}</i><span>${l}</span></button>`).join("")}<button class="by-act" id="shareMe"><i>${I('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>')}</i><span>Share</span></button></div></div>
       <div id="pf-ai"><div class="empty" style="padding:24px 0">Checking your Mac…</div></div>
       <div id="pfStore" hidden>
         <div id="pf-assistant">      <div class="section">${secH("Your assistant")}<div class="list">
@@ -301,19 +309,21 @@ const SAMPLE={calm:"Hi, I'm here. What can I do for you?",sunny:"Hi! I'm so read
 async function voiceSheet(){
   let v=S.voiceCfg||{}; try{v=await api("/api/voice/settings");S.voiceCfg=v;}catch{}
   const cur=v.voice||"", tick=on=>on?'<span class="ok">✓</span>':"";
-  const mac=(v.voices||[]).filter(x=>x.kind==="mac");
+  const mac=(v.voices||[]).filter(x=>x.kind==="mac"), nat=v.natural_voices||[];
   const vrow=x=>`<button class="row tap" data-voice="${esc(x.id)}"><span class="txt"><b style="font-weight:400">${esc(x.name)}</b></span>${tick(cur===x.id)}</button>`;
   sheet({title:"Voice & Sounds",left:"Done",body:`
     <div class="section" style="margin-top:12px"><h3>Sounds</h3><div class="seg" style="margin:0 16px 8px">${Object.entries(SND.sets).map(([k,l])=>`<button data-snd="${k}" class="${SND.set===k?"on":""}">${l}</button>`).join("")}</div></div>
     <div class="section"><h3>Voice</h3><div class="list">
-      <button class="row tap" data-voice=""><span class="txt"><b style="font-weight:400">Matches the personality</b></span>${tick(!cur)}</button>
-      ${mac.map(vrow).join("")}</div></div>
+      <button class="row tap" data-voice=""><span class="txt"><b style="font-weight:400">Matches the personality</b>${v.natural?"<small>Natural voice</small>":""}</span>${tick(!cur)}</button>
+      ${nat.map(vrow).join("")}${nat.length?`<div class="row"><span class="txt"><small>Mac voices</small></span></div>`:""}${mac.map(vrow).join("")}</div></div>
+    ${v.natural?"":`<div class="section"><div class="list"><button class="row tap" id="getNatural"><span class="txt"><b style="color:var(--tint)">Add Natural Voices</b><small>Free, on your Mac. Sounds like a person</small></span>${CHEV}</button></div><div class="out" id="out-natvoice"></div></div>`}
     ${v.mac_quality<2?`<div class="section"><div class="list"><button class="row tap" id="getVoice"><span class="txt"><b style="color:var(--tint)">Get a Better Mac Voice</b><small>${v.here?"Download a Premium voice, like Ava":"Opens the voices on your Mac"}</small></span>${CHEV}</button></div></div>`:""}
     <div style="padding:6px 16px 20px"><button class="btn-wide" id="vPrev">Play a Sample</button></div>`,
     onOpen:(el,close)=>{
       el.querySelectorAll("[data-snd]").forEach(b=>b.onclick=()=>{SND.set=b.dataset.snd;el.querySelectorAll("[data-snd]").forEach(x=>x.classList.toggle("on",x===b));SND.play("done",b.dataset.snd==="off"?"off":b.dataset.snd);const e=$("#voiceVal");if(e)e.textContent=SND.set==="off"?"Sounds off":SND.sets[SND.set];});
       el.querySelectorAll("[data-voice]").forEach(b=>b.onclick=async()=>{try{S.voiceCfg=await post("/api/voice/settings",{voice:b.dataset.voice});close();voiceSheet();unlockSpeech();speak(SAMPLE[S.st?.agent?.persona||"calm"]);}catch(e){toast(e.message);}});
-      const g=el.querySelector("#getVoice"); if(g) g.onclick=async()=>{await post("/api/voice/settings",{engine:"mac",open_mac_voices:true}).catch(()=>{});if(!v.here)toast("Opened Spoken Content on your Mac",true);return;toast("Open System Settings on your Mac → Accessibility → Spoken Content.");};
+      const g=el.querySelector("#getVoice"); if(g) g.onclick=()=>betterVoices();
+      const gn=el.querySelector("#getNatural"); if(gn) gn.onclick=()=>{close();runAction("install_natural","","natvoice");};
       el.querySelector("#vPrev").onclick=()=>{unlockSpeech();speak(SAMPLE[S.st?.agent?.persona||"calm"]);};
     }});
 }
@@ -652,7 +662,15 @@ async function loadFriends(){   // your people, right away: everyone you text, n
       groupForm(box,[...L,...B],null,done);setTimeout(()=>box.querySelector("#gpName")?.focus(),60);}};}   // the form opens right below the row
   el.querySelectorAll("[data-gp]").forEach(b=>b.onclick=()=>nav("#/group/"+b.dataset.gp));   // a group is a chat
   const al=$("#pplAll");if(al)al.onclick=()=>{loadFriends.all=true;loadFriends();};
-  const pm=$("#pplPerm");if(pm)pm.onclick=()=>nav("#/settings");
+  const pm=$("#pplPerm");if(pm)pm.onclick=()=>allowAllSheet();   // the permission itself, not a page about it
   const ct=$("#pplCt");if(ct)ct.onclick=async()=>{ct.disabled=true;ct.querySelector("b").textContent="Allow on your Mac…";
     try{await post("/api/people/contacts",{});toast("Contacts on",true);}catch(e){toast(e.message);}loadFriends();};
 }
+// the Mac's basic voices sound robotic; the free Premium ones sound like people. Download happens on the Mac
+function betterVoices(){
+  sheet({title:"Better Voices",left:"Done",body:`<div class="bv"><button class="btn-wide" id="bvNat">Add Natural Voices</button>
+    <p class="foot" style="text-align:center">Free and private: a small voice model that runs on your Mac (about 120 MB). Sounds like a person, for answers read aloud and your morning show.</p>
+    <p style="margin-top:22px"><b>Or</b> Apple's Premium voices: <button class="linkbtn" id="bvApple">open Voice Settings on the Mac</button>, then:</p>
+    <ol><li>Click the <b>ⓘ</b> next to <b>System Voice</b></li><li>Open <b>English</b>, download <b>Ava (Premium)</b> and <b>Evan (Premium)</b></li><li>For Chinese, open <b>Chinese</b> and download <b>Lili (Premium)</b></li></ol></div>`,
+    onOpen:(el,close)=>{el.querySelector("#bvNat").onclick=()=>{close();runAction("install_natural","","natvoice");};
+      el.querySelector("#bvApple").onclick=()=>{post("/api/voice/settings",{open_mac_voices:true}).then(()=>toast(IS_PHONE?"Opened on your Mac":"Opened",true)).catch(e=>toast(e.message));};}});}

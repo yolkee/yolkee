@@ -83,7 +83,7 @@ def test_report_is_a_gentle_letter():
     note = report.letter(f)
     assert "Lunch at 1 PM" in note and "Call mom" in note and note.endswith("Have a good day.")
     assert report.parse('ok {"summary": "Easy day.", "letter": "Hi.\\n\\nBye."}') == ("Easy day.", "Hi.\n\nBye.")
-    assert "English only" in report.prompt(f, "Sam", "Yolkee")
+    assert "Write in English" in report.prompt(f, "Sam", "Yolkee")   # the language they write in (lang.py)
 
 
 def test_brief_in_chat_is_the_whole_letter(tmp_path):
@@ -94,3 +94,17 @@ def test_brief_in_chat_is_the_whole_letter(tmp_path):
     cid = daily.post_brief(core, "morning", rep)
     row = core.db._x("SELECT result FROM tasks WHERE thread_id=?", (cid,)).fetchone()
     assert row["result"] == rep["letter"]                 # all of it, right there: no "See the details" to tap
+
+
+def test_an_old_reminder_for_a_past_day_isnt_today(tmp_path, monkeypatch):
+    """'Book club today at 12 PM' left open from last week isn't in this morning's letter; a real late to-do is, as late."""
+    from types import SimpleNamespace
+    from yolkee import apple, report, switches
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    switches.put("perm_reminders", True)
+    monkeypatch.setattr(apple, "list_reminders", lambda end, include_undated=False: [
+        {"title": "Book club today at 12 PM, Room 2-110", "due": "2026-10-23T12:00"},
+        {"title": "Renew passport", "due": "2026-10-20"}, {"title": "Call the bank", "due": "2099-01-01"}])
+    f = report.facts(SimpleNamespace(identity=None, db=None), "morning")
+    titles = {t["title"]: t["late"] for t in f["todo"]}
+    assert "Book club today at 12 PM, Room 2-110" not in titles and titles["Renew passport"] is True

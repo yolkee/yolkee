@@ -10,6 +10,7 @@ Sign-in has three layers:
 from __future__ import annotations
 
 from .api.common import (  # shared with every part of the web app (yolkee/api/common.py)
+    os,
     Actions, COOKIE, Core, LOCK_IDLE, LOCK_OK, PUBLIC, SESSION_MAX_AGE, STATIC,
     _log_path, asyncio, device_name, json, log, macicons, re, secrets,
     setup_check, switches, time, web,
@@ -75,6 +76,13 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_get("/api/ping", self.ping)
         r.add_get("/api/device/prefs", self.device_prefs)
         r.add_delete("/api/watches/{wid}", self.watch_stop)
+        r.add_get("/api/jobs", self.jobs_view)
+        r.add_post("/api/presence", self.presence)
+        r.add_get("/api/tabdots", self.tab_dots)
+        r.add_post("/api/tabdots", self.tab_dots)
+        r.add_post("/api/jobs", self.jobs_add)
+        r.add_post("/api/jobs/{jid}", self.jobs_op)
+        r.add_delete("/api/jobs/{jid}", self.jobs_op)
         r.add_get("/api/usuals", self.usuals_view)
         r.add_delete("/api/usuals/{uid}", self.usual_remove)
         r.add_post("/api/usuals/{uid}/order", self.usual_order)
@@ -165,6 +173,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/shopping/track", self.shop_track)
         r.add_post("/api/shopping/profile", self.shop_profile)
         r.add_delete("/api/shopping/order/{oid}", self.shop_order_remove)
+        r.add_post("/api/shopping/order/{oid}/got", self.shop_order_got)
         r.add_post("/api/health/apple-export", self.health_apple_export)
         r.add_get("/api/health/apple-export/status", self.health_apple_export_status)
         r.add_get("/api/health/records", self.hr_list)
@@ -239,6 +248,9 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/meetings/{mid}/jots", self.meeting_jots)
         r.add_post("/api/meetings/{mid}/mark", self.meeting_mark)
         r.add_get("/api/briefing", self.briefing_view)
+        r.add_get("/api/podcast", self.podcast_view)
+        r.add_post("/api/podcast", self.podcast_set)
+        r.add_get("/api/podcast/audio", self.podcast_audio)
         r.add_get("/api/briefing/suggest", self.briefing_suggest)
         r.add_post("/api/briefing/times", self.briefing_times)
         r.add_get("/api/briefing/archive", self.briefing_archive)
@@ -260,6 +272,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/packages/{pid}/remind", self.package_remind)
         r.add_post("/api/packages/{pid}/pin", self.package_pin)
         r.add_post("/api/packages/{pid}/picked", self.package_picked)
+        r.add_post("/api/packages/{pid}/got", self.package_got)
         r.add_get("/api/daily", self.daily_view)
         r.add_post("/api/daily", self.daily_save)
         r.add_post("/api/home/{iid}/done", self.home_done)
@@ -285,6 +298,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/calendar", self.calendar_add)
         r.add_post("/api/calendar/change", self.calendar_change)
         r.add_post("/api/accounts/google", self.accounts_google)
+        r.add_get("/api/about", self.about_view)
+        r.add_post("/api/about/refresh", self.about_refresh)
         r.add_get("/api/learned", self.learned_view)
         r.add_post("/api/learned/refresh", self.learned_refresh)
         r.add_post("/api/learned/forget", self.learned_forget)
@@ -308,6 +323,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_get("/api/chrome", self.chrome_view)
         r.add_get("/api/chrome/shot", self.chrome_shot)
         r.add_post("/api/chrome/act", self.chrome_act)
+        r.add_get("/api/chrome/live", self.chrome_live)
         r.add_post("/api/chrome/hold", self.chrome_hold)
         r.add_get("/api/chrome/url", self.chrome_url)
         r.add_get("/api/chrome/sites", self.chrome_sites)
@@ -388,7 +404,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/wallet", self.wallet_add)
         r.add_post("/api/wallet/prefer", self.wallet_prefer)
         r.add_post("/api/wallet/scan", self.wallet_scan)
-        r.add_post("/api/wallet/{cid}/{act:remove|default}", self.wallet_act)
+        r.add_post("/api/wallet/{cid}/{act:remove|default|limits}", self.wallet_act)
         r.add_post("/api/logins/keep", self.logins_keep)
         r.add_delete("/api/logins/{lid}", self.logins_remove)
         r.add_post("/api/logins/{lid}/reveal", self.logins_reveal)
@@ -421,6 +437,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/passkey/challenge", self.passkey_challenge)
         r.add_post("/api/passkey/register", self.passkey_register)
         r.add_post("/api/passkey/unlock", self.passkey_unlock)
+        r.add_post("/api/passkey/facekey", self.passkey_facekey)
+        r.add_post("/api/passkey/faceunlock", self.passkey_faceunlock)
         r.add_delete("/api/passkey", self.passkey_remove)
         r.add_get("/api/push/key", self.push_key)
         r.add_post("/api/push/subscribe", self.push_subscribe)
@@ -432,6 +450,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_get("/api/state", self.state)
         r.add_get("/api/chats", self.list_chats)
         r.add_post("/api/chats", self.create_chat)
+        r.add_post("/api/chats/main", self.set_main_chat)
         r.add_get("/api/chats/{cid:\\d+}", self.get_chat)
         r.add_post("/api/chats/{cid:\\d+}/rename", self.rename_chat)
         r.add_post("/api/chats/{cid:\\d+}/seen", self.chat_seen)
@@ -511,6 +530,12 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         try:                                     # the Chrome extension folder, always current with this version
             from . import chrome as _chrome
             _chrome.make_folder(self.cfg.web_port)
+            # Chrome not running yet (the Mac just started): start it the way Yolkee does, hidden and with pages that
+            # keep drawing out of sight, so the live view works from the first look and nothing pops up later
+            if switches.get("chrome_seen") and switches.get("use_chrome") is not False and not os.environ.get("PYTEST_CURRENT_TEST") \
+                    and _chrome.chrome_drawing_flags() is None:
+                asyncio.get_running_loop().call_later(20, lambda: _chrome.chrome_drawing_flags() is None and
+                                                      _chrome.open_chrome("--args", *_chrome.CHROME_FLAGS, back=True))
         except Exception as e:
             log.info("chrome folder: %s", e)
         from . import brief, daily, followups, mailwatch, packages, people, travel
@@ -521,6 +546,16 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         asyncio.get_running_loop().call_later(16, lambda: asyncio.create_task(people.birthday_loop(self._notify)))
         from . import onyou
         asyncio.get_running_loop().call_later(18, lambda: asyncio.create_task(onyou.loop(self._notify)))
+        from . import wearables as _wear
+        asyncio.get_running_loop().call_later(25, lambda: asyncio.create_task(_wear.loop()))
+        from . import healthday as _hday
+        asyncio.get_running_loop().call_later(29, lambda: asyncio.create_task(_hday.loop(self.core, self._notify)))
+        from . import plans as _plans
+        asyncio.get_running_loop().call_later(27, lambda: asyncio.create_task(_plans.loop(self.core, self._notify)))
+        from . import podcast as _podcast
+        asyncio.get_running_loop().call_later(23, lambda: asyncio.create_task(_podcast.loop(self.core, self._notify)))
+        from . import jobs as _jobs
+        asyncio.get_running_loop().call_later(21, lambda: asyncio.create_task(_jobs.loop(self.core, self._notify)))
         asyncio.get_running_loop().call_later(17, lambda: asyncio.create_task(packages.loop(self.core)))
         from . import lifestyle
         asyncio.get_running_loop().call_later(21, lambda: asyncio.create_task(lifestyle.loop(self.core)))
@@ -543,6 +578,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         asyncio.get_running_loop().call_later(29, lambda: asyncio.create_task(_plugins.loop(self.core, self._notify)))
         from . import watch as _watch                     # pages you asked Yolkee to keep an eye on
         asyncio.get_running_loop().call_later(31, lambda: asyncio.create_task(_watch.loop(self._notify)))
+        asyncio.get_running_loop().call_later(33, lambda: asyncio.create_task(self._gate().loop()))   # what waited out your night
         from concurrent.futures import ThreadPoolExecutor
         asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=48))   # room for slow Mac apps
         asyncio.get_running_loop().run_in_executor(None, self.warm_icons)
@@ -672,7 +708,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
                         faulthandler.dump_traceback(file=fh, all_threads=True)
                 except Exception:
                     pass
-        timers = [] if request.path in ("/api/stream",) or "/chunk" in request.path or request.path.startswith("/hook/") else \
+        timers = [] if request.path in ("/api/stream", "/api/chrome/live") or "/chunk" in request.path or request.path.startswith("/hook/") else \
             [loop.call_later(8, still, 8), loop.call_later(20, still, 20)]
         try:
             resp = await handler(request)
@@ -689,7 +725,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
                 and getattr(resp, "status", 500) < 400:   # what you type into a page (a password) is never journaled
             await self._journal(request)                     # learning from you: what you did, as one plain line
         took = time.time() - t0
-        if took > 1.5 and request.path.startswith("/api/") and request.path not in ("/api/stream",) and "/chunk" not in request.path:
+        if took > 1.5 and request.path.startswith("/api/") and request.path not in ("/api/stream", "/api/chrome/live") and "/chunk" not in request.path:
             log.info("slow: %s %s took %.1fs", request.method, _log_path(request.path), took)      # so slowness can be found and fixed
         if (type(resp) is web.Response and resp.body and len(resp.body) > 2048 and "Content-Encoding" not in resp.headers
                 and "gzip" in request.headers.get("Accept-Encoding", "")
@@ -703,7 +739,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         if request.path in ("/", "/login", "/setup"):
             resp.headers["Content-Security-Policy"] = (
                 "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.plaid.com; style-src 'self' 'unsafe-inline'; "
-                "img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self'; "
+                "img-src 'self' data: blob: https:; media-src 'self' data: blob:; "
+                f"connect-src 'self' wss://{request.host} ws://{request.host}; "     # the live view's link (older Safari)
                 "frame-src https://cdn.plaid.com; frame-ancestors 'none'")
         return resp
 

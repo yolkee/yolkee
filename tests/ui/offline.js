@@ -28,7 +28,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  ok(/Sleep by 11/.test(v.textContent)&&!v.querySelector(".fail"),"Mac off: Goals still opens from the phone's copy");
  const ob=d.querySelector("#offline");ok(ob.hidden&&/^Saved /.test(d.querySelector("#navSub em").textContent),"no Mac-offline banner: the top just says how old the saved copy is");
  v.querySelector("[data-gchk]").click();await W(600);
- ok(/Saved on this phone/.test(d.querySelector(".toast")?.textContent||""),"check in offline: saved on this phone");
+ ok(/Syncs when your Mac is back/.test(d.querySelector(".toast")?.textContent||""),"check in offline: saved on this phone");
  ok(JSON.parse(w.localStorage.getItem("yolkee.wq")||"[]").length===1,"the check-in waits in the queue");
  await W(1500);ok(v.querySelector("[data-gchk].on"),"…and still shows as done after the page redraws");
  w.eval('OFF.queue("What should I eat tonight?")');await W(100);

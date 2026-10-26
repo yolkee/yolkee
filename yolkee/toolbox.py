@@ -604,9 +604,11 @@ def read_mail(ctx: Ctx, message_id: str) -> str:
       args={"to": "email addresses", "body": "plain text, only your new text (the original is quoted automatically)",
             "reply_to": "when replying: the mail id of the email you're answering"})
 def request_send_email(ctx: Ctx, to: list[str], subject: str, body: str, cc: list[str] | None = None,
-                       reply_to: str = "") -> str:
+                       reply_to: str = "", only_sender: bool = False) -> str:
     """Create an approval card for an email. Nothing is sent now: the user sees the full email on their phone and
-    it is sent only if they tap Approve."""
+    it is sent only if they tap Approve. A reply goes to everyone who was on the email (the sender in to, the others in
+    cc are added for you); the user takes anyone off on the card. Only if the user asks to answer just the sender,
+    say so in your reply and leave cc empty with only_sender."""
     from . import switches
     if not switches.get("mail"):
         return switches.MAIL_OFF
@@ -627,12 +629,33 @@ def request_send_email(ctx: Ctx, to: list[str], subject: str, body: str, cc: lis
         if orig and all(_addr(x) in orig["people"] for x in to + cc):
             payload["reply_to"] = str(reply_to).strip()
             payload["replying"] = {"from": orig["from"][:120], "subject": orig["subject"][:160], "date": orig["date"][:60]}
+            sender = _addr(orig["from"])
+            others = sorted(orig["people"] - _mine() - {sender})
+            if others and not only_sender:                    # reply all: everyone who was on it; the card takes people off
+                have = {_addr(x) for x in to + cc}
+                payload["cc"] = cc + [x for x in others[:20] if x not in have]
         else:
             note = (" It goes as a new email, not a reply in that thread: a reply (with the original quoted under it) "
                     "only goes to people who were on that email.")
     aid, _ = ctx.db.create_approval(ctx.task_id, "send_email", payload)
     return (f"Approval #{aid} created. NOT sent yet: the email is sent only after the user approves it.{note} "
             "In your final reply, tell the user it's waiting for their OK. Do not submit it again.")
+
+
+def _mine() -> set:
+    """The user's own addresses (a reply all never goes back to yourself)."""
+    out = set()
+    try:
+        from . import mailer
+        out |= {str(a.get("email", "")).strip().lower() for a in mailer.accounts() if a.get("email")}
+    except Exception:
+        pass
+    try:
+        from . import textme
+        out |= {str(x).strip().lower() for x in textme.my_keys() if "@" in str(x)}
+    except Exception:
+        pass
+    return out
 
 
 def _addr(x: str) -> str:
@@ -1314,6 +1337,43 @@ def usuals_list(ctx: Ctx) -> str:
     rows = usuals.items()
     return json.dumps([{k: u.get(k) for k in ("id", "site", "title", "what", "total", "steps", "count")} for u in rows],
                       ensure_ascii=False) if rows else "No usual orders yet."
+
+
+# ---- tasks that keep going (jobs.py) ------------------------------------------------------------------------------
+@tool("keep", "web", say=lambda a: f"Keep doing: {short(a.get('title'), 40)}")
+def keep_doing(ctx: Ctx, title: str, prompt: str, every: str, at: str = "", day: str = "") -> str:
+    """Do something again and again for the user, on a schedule, in this chat: watch for a cheap flight, draft a
+    Xiaohongshu or WeChat post every week, check a page or a price. prompt: the full instruction for each run, as the
+    user would say it (where, what, the limit, the style). every: "hours" (every 6 hours, for prices and anything
+    that changes), "daily" or "weekly"; at: "HH:MM" (24h) for daily/weekly; day: mon…sun for weekly. title: a short
+    name ("Cheap flights to Shanghai"). Each run that finds something new tells the user once; posting, sending or
+    buying still waits for their OK. The first run starts within a minute. Use watch_page instead for one public page."""
+    if ctx.tainted():
+        return "This task read private data, so Yolkee doesn't set up a repeating task now. Ask the user to say it again in a new chat."
+    from . import jobs
+    t = ctx.db.get_task(ctx.task_id)
+    try:
+        j = jobs.add(title, prompt, every, (t["thread_id"] if t else 0) or 0, at, day)
+    except ValueError as e:
+        raise ToolError("BAD_ARGS", str(e), "every is hours, daily or weekly; give a title and the full prompt.") from None
+    jobs.update(j["id"], next_at=time.time() + 60)
+    return f"Set up “{j['title']}” (id {j['id']}), {jobs.when(j).lower()}; it's in the Tasks tab, where the user can stop it."
+
+
+@tool("read", "web", say="Check your tasks")
+def kept_tasks(ctx: Ctx) -> str:
+    """The tasks Yolkee keeps doing for the user (keep_doing): what, how often, and the last result."""
+    from . import jobs
+    rows = jobs.view()
+    return json.dumps([{k: j.get(k) for k in ("id", "title", "when", "on", "last")} for j in rows],
+                      ensure_ascii=False) if rows else "No repeating tasks."
+
+
+@tool("keep", "web", say="Stop a task")
+def kept_task_stop(ctx: Ctx, id: str) -> str:
+    """Stop a repeating task (its id from kept_tasks)."""
+    from . import jobs
+    return "Stopped." if jobs.stop(id) else ToolError("NOT_FOUND", "No task with that id.", "Use kept_tasks.").text()
 
 
 # ---- watching a page (watch.py) ----------------------------------------------------------------------------------

@@ -1,0 +1,133 @@
+"""The one-tap things hidden in text: a meeting's join link, a package's tracking page, a phone number to call, an
+address for Maps, a code to copy. Found by plain rules (no AI), everywhere Yolkee shows an event or an email, so
+you never dig through an invite for the Zoom link.
+
+  join     Zoom, Google Meet, Teams, Webex, Whereby, FaceTime links (with the Zoom meeting ID and passcode)
+  track    UPS, FedEx, USPS, DHL and Amazon tracking pages, or a bare tracking number from one of them
+  call     a phone number (US style, or with a +country code)
+  map      a street address
+  code     a verification or confirmation code next to the word "code"
+"""
+from __future__ import annotations
+
+import re
+import urllib.parse
+
+MEET = re.compile(r"https?://(?:[\w-]+\.)*(?:zoom\.us/(?:j|my|w|s)/[^\s<>\"')\]]+|zoom\.us/meeting/[^\s<>\"')\]]+|"
+                  r"meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}[^\s<>\"')\]]*|teams\.microsoft\.com/l/meetup-join/[^\s<>\"')\]]+|"
+                  r"teams\.live\.com/meet/[^\s<>\"')\]]+|[\w-]+\.webex\.com/[^\s<>\"')\]]+|whereby\.com/[^\s<>\"')\]]+|"
+                  r"facetime\.apple\.com/join[^\s<>\"')\]]+)", re.I)
+APP = {"zoom.us": "Zoom", "meet.google.com": "Google Meet", "teams.microsoft.com": "Teams", "teams.live.com": "Teams",
+       "webex.com": "Webex", "whereby.com": "Whereby", "facetime.apple.com": "FaceTime"}
+ZOOM_ID = re.compile(r"meeting id[:\s]*([\d ]{9,13})", re.I)
+ZOOM_PW = re.compile(r"pass(?:code|word)[:\s]*([\w.@*-]{4,12})", re.I)
+TRACK_URL = re.compile(r"https?://(?:www\.)?(?:ups\.com/track[^\s<>\"']*|fedex\.com/\w*/?tracking[^\s<>\"']*|"
+                       r"tools\.usps\.com/go/TrackConfirmAction[^\s<>\"']*|dhl\.com/[^\s<>\"']*track[^\s<>\"']*|"
+                       r"(?:www\.)?amazon\.com/(?:gp/your-account/ship-track|progress-tracker)[^\s<>\"']*)", re.I)
+TRACK_NO = [("UPS", re.compile(r"\b1Z[0-9A-Z]{16}\b"), "https://www.ups.com/track?tracknum={}"),
+            ("USPS", re.compile(r"\b(?:94|93|92|95)\d{20}\b"), "https://tools.usps.com/go/TrackConfirmAction?tLabels={}"),
+            ("FedEx", re.compile(r"(?i:fedex)[^\n]{0,40}?\b(\d{12}|\d{15})\b"), "https://www.fedex.com/fedextrack/?trknbr={}")]
+PHONE = re.compile(r"(?<![\w/=.-])(\+\d{1,3}[\s.-]?)?\(?\b(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})\b(?![\w/-])")
+ADDRESS = re.compile(r"\b\d{1,5}\s+(?:[A-Z][\w'.-]*\s){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|"
+                     r"Way|Court|Ct|Place|Pl|Square|Sq|Parkway|Pkwy|Highway|Hwy)\b\.?(?:,?\s+(?:Suite|Ste|Apt|Unit|#)\s*[\w-]+)?"
+                     r"(?:,\s*[A-Z][A-Za-z'-]+(?:\s[A-Z][A-Za-z'-]+)*)?(?:,?\s*[A-Z]{2}(?:\s*\d{5})?\b)?")
+CODE = re.compile(r"(?:verification|security|confirmation|one-time|access|login|sign-in)?\s*(?<!pass)code\s*(?:is|:)?\s*([A-Z0-9]{4,8})\b", re.I)
+
+
+def _app(url: str) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    return next((name for h, name in APP.items() if host == h or host.endswith("." + h)), "the meeting")
+
+
+def join(*texts: str) -> dict | None:
+    """The meeting's join link from an event's location, notes or URL (or an invite email)."""
+    blob = "\n".join(t for t in texts if t)
+    m = MEET.search(blob)
+    if not m:
+        return None
+    url = m.group(0).rstrip(".,;")
+    out = {"kind": "join", "url": url, "app": _app(url), "label": f"Join {_app(url)}"}
+    if out["app"] == "Zoom":
+        i, p = ZOOM_ID.search(blob), ZOOM_PW.search(blob)
+        if i:
+            out["meeting_id"] = " ".join(i.group(1).split())
+        if p and "pwd=" not in url:
+            out["passcode"] = p.group(1)
+    return out
+
+
+def find(text: str, limit: int = 6) -> list[dict]:
+    """Every one-tap thing in a piece of text, most useful first, each once."""
+    text = text or ""
+    out, seen = [], set()
+
+    def add(d):
+        k = (d["kind"], d.get("url") or d.get("value"))
+        if k not in seen and len(out) < limit:
+            seen.add(k)
+            out.append(d)
+    j = join(text)
+    if j:
+        add(j)
+    for m in TRACK_URL.finditer(text):
+        add({"kind": "track", "url": m.group(0).rstrip(".,;"), "label": "Track Package"})
+    for name, rx, url in TRACK_NO:
+        m = rx.search(text)
+        if m:
+            n = m.group(1) if m.groups() else m.group(0)
+            add({"kind": "track", "url": url.format(n), "label": f"Track with {name}", "value": n})
+    for m in CODE.finditer(text):
+        v = m.group(1)
+        if any(ch.isdigit() for ch in v):
+            add({"kind": "code", "value": v, "label": f"Copy {v}"})
+            break
+    for m in ADDRESS.finditer(text):
+        a = " ".join(m.group(0).split()).strip(" ,")
+        add({"kind": "map", "value": a, "url": "https://maps.apple.com/?q=" + urllib.parse.quote(a), "label": "Directions"})
+    for m in PHONE.finditer(text):
+        cc, a, b, c = m.groups()
+        num = (cc or "").replace(" ", "").replace(".", "").replace("-", "") + a + b + c
+        before = text[max(0, m.start() - 80):m.start()]
+        if MEET.search(before) or re.search(r"\d", text[m.end():m.end() + 1] or "") or (j and re.search(r"dial|tap mobile|meeting id", before, re.I)):
+            continue                                       # part of a link, a longer number, or a meeting's dial-in
+        add({"kind": "call", "value": f"({a}) {b}-{c}" if not cc else f"{cc.strip()} {a} {b} {c}", "url": f"tel:{num}",
+             "label": "Call"})
+    return out
+
+
+# ---- a meeting whose link is only in the invite email -------------------------------------------------------------
+_from_mail: dict[str, dict | None] = {}
+
+
+def join_from_mail(title: str, start: str) -> dict | None:
+    """The join link from the invite email for this meeting (same title, sent in the two weeks before), once."""
+    key = f"{title}|{start[:10]}"
+    if key in _from_mail:
+        return _from_mail[key]
+    found = None
+    t = re.sub(r"^(?:updated invitation|invitation|fwd?|re)\s*:\s*", "", title or "", flags=re.I).strip()
+    if len(t) >= 4:
+        try:
+            from . import mailindex
+            for m in mailindex.search(t[:60], 6):
+                body = (mailindex.read(m["id"], 6000) or {}).get("body", "")
+                found = join(body)
+                if found:
+                    break
+        except Exception:
+            found = None
+    _from_mail[key] = found
+    return found
+
+
+def enrich(events: list[dict], mail: bool = True, limit: int = 12) -> list[dict]:
+    """Events with their join link: from the event itself, or else its invite email (a few, the soonest first)."""
+    n = 0
+    for e in events:
+        if e.get("join") or e.get("all_day") or not mail or n >= limit:
+            continue
+        if re.search(r"meet|call|sync|1:1|interview|zoom|teams|webinar|seminar|talk|office hours|chat|standup|review|catch",
+                     e.get("title", ""), re.I) or e.get("invited") or e.get("attendees"):
+            n += 1
+            e["join"] = join_from_mail(e.get("title", ""), e.get("start", ""))
+    return events

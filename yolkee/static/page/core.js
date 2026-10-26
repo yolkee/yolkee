@@ -29,7 +29,7 @@ function look(){let k=S.st?.agent?.color;if(!k)try{k=localStorage.getItem("yolke
   return COLORS[k==="teal"?"green":k]||COLORS.rainbow;}   // teal retired; rainbow is the default (it colors only Yolkee; everything else is one calm blue) (too close to green)
 const ACCENT={blue:"#2a68f2",purple:"#7a45f0",pink:"#e8457f",orange:"#f07a12",yellow:"#e39400",green:"#2aa84b",teal:"#2aa84b",rainbow:"#0a84ff",gray:"#5f6875"};
 function applyAccent(){   // Yolkee's color is for Yolkee (and the glow around it); text, links and buttons stay the calm system blue
-  const m=document.querySelector('meta[name="theme-color"]');if(m&&!THEME.dark())m.setAttribute("content","#ffffff");}
+  const m=document.querySelector('meta[name="theme-color"]');if(m&&!THEME.dark())m.setAttribute("content","#f6f6f3");}   // the paper, same as the bottom
 const RB_CONIC="conic-gradient(from 0deg,#ff6f8e,#ffa45e,#ffd54f,#72d39a,#5eaefc,#a283ff,#ff6f8e)";
 function rbRing(dash){   // rainbow progress ring for the 160-box "know" ring: 48 colored arcs, masked by the progress stroke
   const id="r"+Math.random().toString(36).slice(2,8),R=COLORS.rainbow.rainbow.concat([COLORS.rainbow.rainbow[0]]),n=48;
@@ -115,7 +115,10 @@ function human(m){m=String(m??"");
     return "That didn't work. Please try again.";}
   if(/Load failed|Failed to fetch|NetworkError|network connection|timed out/i.test(m))return `Can't reach ${typeof name==="function"?name():"Yolkee"} on your Mac right now. Try again in a moment.`;
   return m;}
-function toast(m,good,act){m=human(m);const l=$("#layer");l.querySelectorAll(".toast").forEach(t=>t.remove());const t=document.createElement("div");t.className="toast";
+function toast(m,good,act){
+  // a dropped connection isn't a pop-up: the top already says "away", and it catches up by itself when it's back
+  if(!good&&/Load failed|Failed to fetch|NetworkError|network connection|timed out|can.t reach/i.test(String(m??""))){try{macLost();}catch{}return;}
+  m=human(m);const l=$("#layer");l.querySelectorAll(".toast").forEach(t=>t.remove());const t=document.createElement("div");t.className="toast";
   if(!good&&act===undefined)act=fixFor(m);
   t.innerHTML=(good?yolkee(26,"happy"):"")+`<span>${esc(m)}</span>`+(act?`<button class="toast-act">${esc(act.label)}</button>`:"");
   if(act)t.querySelector(".toast-act").onclick=e=>{e.stopPropagation();t.remove();act.fn();};
@@ -156,13 +159,13 @@ const WQ={
     const g=path.match(/^\/api\/goals\/([\w-]+)\/check$/);
     if(g){let st="";try{st=JSON.parse(body||"{}").status||"";}catch{}
       DEV.patch("/api/goals",v=>{const it=[...(v.goals||[])].find(x=>String(x.id)===g[1]);if(it)it.today=st;});memDrop("/api/goals");}
-    toast("Saved on this phone. It syncs when your Mac is back.",true);},
+    toast("Saved. Syncs when your Mac is back.",true);},
   async flush(){const q=WQ.q();if(!q.length||WQ.busy)return 0;WQ.busy=true;let n=0;
     try{for(const it of q){try{await api(it.path,{method:"POST",body:it.body,_noq:true});n++;}catch(e){if(!e.status)break;}
       store.set("yolkee.wq",JSON.stringify(WQ.q().filter(x=>!(x.path===it.path&&x.ts===it.ts))));}}finally{WQ.busy=false;}
     if(n)memDrop("/api/goals");return n;}};
 async function api(path,opts={}){
-  const get=!opts.method||opts.method==="GET", keep=get&&DEV.ok(path);
+  const get=!opts.method||opts.method==="GET", keep=get&&DEV.ok(path), t0=Date.now();
   let r;
   try{const ac=keep&&S.online!==true&&DEV.idx()[path]?new AbortController():null, tm=ac&&setTimeout(()=>ac.abort(),4000);   // Mac known off: don't hang, use the copy
     r=await fetch(path,{credentials:"same-origin",...(ac?{signal:ac.signal}:{}),...opts,headers:{"X-Yolkee":"1","Content-Type":"application/json",...(opts.headers||{})}});
@@ -176,7 +179,7 @@ async function api(path,opts={}){
   if(sv){macLost();S.saved=Math.min(S.saved||Infinity,sv);paint();}
   let j={};try{j=await r.json();}catch{}
   if(r.status===401){S.authed=false;DEV.clear();store.set("yolkee.snap",null);store.set("yolkee.fy",null);FY=null;route();throw new Error("Please sign in");}   // signed out: forget what was kept
-  if(r.status===423){if(!S.locked){S.locked=true;route();}throw new Error("Locked");}
+  if(r.status===423){if(!S.locked&&t0>(S.unlockedAt||0)){S.locked=true;route();}throw new Error("Locked");}   // sent before you unlocked: stale, not a new lock
   if(!r.ok){const e=new Error(j.error||j.message||("Something went wrong ("+r.status+")"));e.data=j;e.status=r.status;throw e;}
   if(keep&&!sv)DEV.put(path,j);
   return j;
@@ -254,14 +257,25 @@ function swipeable(el, onDelete, msg){
 }
 /* in-app moves replace the page instead of stacking history, so the browser's own swipe never turns pages */
 function nav(h){if(location.hash===h)return;try{location.replace(h);}catch{location.hash=h;}}
-document.addEventListener("click",e=>{   // the Chat tab: anywhere → Home; already on Home → all your chats
+document.addEventListener("click",e=>{   // the Chat tab: your conversation, from anywhere; tapped again in it, your History
   const ct=e.target.closest?.('.tabs .tab[data-tab="chat"]');if(!ct||e.defaultPrevented)return;e.preventDefault();e.stopPropagation();
-  const home=tab()==="chat"&&!S.chatId;if(home){nav("#/chats");return;}setChat(null);S.chat=null;S.msgs=[];nav("#/chat");if(tab()==="chat")route();},true);
+  if(inChat()){nav("#/chats");return;}
+  nav("#/chat/main");if(location.hash.startsWith("#/chat/main"))route();},true);
 document.addEventListener("click",e=>{if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey)return;
   const a=e.target.closest?.('a[href^="#/"]');if(!a||a.target)return;e.preventDefault();nav(a.getAttribute("href"));});
 
 /* ---------- status & routing ---------- */
-function tab(){const h=location.hash;if(h.startsWith("#/group/"))return"group";if(h.startsWith("#/t/"))return"ct";if(h.startsWith("#/activity"))return"chats";if(h.startsWith("#/yolkee"))return"yolkee";if(h.startsWith("#/accounts"))return"accounts";if(h.startsWith("#/calendar"))return"calendar";if(h.startsWith("#/inbox")||h.startsWith("#/feed"))return"inbox";if(h.startsWith("#/notes"))return"notes";if(h.startsWith("#/money"))return"money";if(h.startsWith("#/shopping"))return"shopping";if(h.startsWith("#/food"))return"food";if(h.startsWith("#/health"))return"health";if(h.startsWith("#/goals"))return"goals";if(h.startsWith("#/friends"))return"friends";if(h.startsWith("#/travel"))return"travel";if(h.startsWith("#/news"))return"news";if(h.startsWith("#/insurance"))return"health";if(h.startsWith("#/dev"))return"dev";if(h.startsWith("#/mac"))return"mac";if(h.startsWith("#/settings")||h.startsWith("#/setup"))return"yolkee";if(h.startsWith("#/chats"))return"chats";return"chat";}
+function tab(){const h=location.hash;if(h.startsWith("#/group/"))return"group";if(h.startsWith("#/t/"))return"ct";if(h.startsWith("#/activity"))return"chats";if(h.startsWith("#/yolkee"))return"yolkee";if(h.startsWith("#/accounts"))return"accounts";if(h.startsWith("#/calendar"))return"calendar";if(h.startsWith("#/inbox")||h.startsWith("#/feed"))return"inbox";if(h.startsWith("#/notes"))return"notes";if(h.startsWith("#/money"))return"money";if(h.startsWith("#/shopping"))return"shopping";if(h.startsWith("#/food"))return"food";if(h.startsWith("#/health"))return"health";if(h.startsWith("#/goals"))return"goals";if(h.startsWith("#/friends"))return"friends";if(h.startsWith("#/travel"))return"travel";if(h.startsWith("#/news"))return"news";if(h.startsWith("#/insurance"))return"health";if(h.startsWith("#/dev"))return"dev";if(h.startsWith("#/tasks"))return"tasks";if(h.startsWith("#/mac"))return"mac";if(h.startsWith("#/settings")||h.startsWith("#/setup"))return"yolkee";if(h.startsWith("#/chats"))return"chats";if(h.startsWith("#/memory"))return"yolkee";return"chat";}
+// Chat is one conversation you keep going (the same on every device); Home is the brief at the top of your day
+function inChat(){return tab()==="chat"&&(!!S.chatId||!!S.chatNew);}
+function navKey(){const t=tab();return t==="chat"?(inChat()?"chat":"home"):t==="chats"?"chat":t==="settings"?"yolkee":t;}
+// the message field: always in Chat (and the Developer's own chat). On other pages it waits behind a small Ask
+// button, so the page has the room; tap it (or have something typed) and it comes up, still knowing the page
+const NO_ASK=new Set(["mac","yolkee","accounts","settings","group","chats"]);
+function composerOn(){return tab()!=="group";}   // asked from any page, it goes to Chat (knowing the page)
+function compSync(full){const c=$("#composer"),on=!full&&composerOn();c.hidden=!on;document.body.classList.toggle("chatdock",on);
+  const f=$("#askFab");if(f)f.hidden=true;
+  if(on)requestAnimationFrame(()=>{try{grow();}catch{}});try{askRowPaint();}catch{}}
 function paint(){{const nd=$("#navDev");if(nd)nd.hidden=!S.devm?.on;}
   try{const P=look(),R=document.documentElement.style;R.setProperty("--p-soft",`rgba(${P.sh},.11)`);R.setProperty("--p-rgb",P.sh);R.setProperty("--p1",P.c[1]);applyAccent();}catch{}
   const st=S.st, t=tab(), sub=$("#navSub"), em=sub.querySelector("em");
@@ -272,44 +286,43 @@ function paint(){{const nd=$("#navDev");if(nd)nd.hidden=!S.devm?.on;}
   sub.hidden=S.online;   // the top only speaks up when the Mac is away; "working…" lives in the message field
   const ob=$("#offline");ob.hidden=S.online!==false||!!(offSnap()||S.saved||(S.chatId&&CHATS.get(S.chatId)));   // something saved: just use it, no banner
   const ago=S.saved&&isFinite(S.saved)?OFF.ago(S.saved/1000):"";
-  ob.classList.toggle("soft",!!ago);ob.textContent="Connecting to your Mac… If this stays, open Tailscale on this phone.";
-  const titles={ct:CT.cur?.title||"",chat:name(),inbox:"Inbox",notes:"Notes",calendar:"Calendar",money:"Finance",shopping:"Shopping",food:"Food",health:"Health",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",dev:"Developer",mac:IS_PHONE?`${name()}'s Home`:"Browser",yolkee:"Profile",accounts:"Accounts",settings:"Settings",chats:"Chats"};
+  ob.classList.toggle("soft",!!ago);ob.textContent="Connecting to your Mac…";
+  const titles={tasks:"Tasks",ct:CT.cur?.title||"",chat:name(),inbox:"Inbox",notes:"Notes",calendar:"Calendar",money:"Finance",shopping:"Shopping",food:"Food",health:"Health",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",dev:"Developer",mac:"Browser",yolkee:"Profile",accounts:"Accounts",settings:"Settings",chats:"History"};
   if(document.title!=="Yolkee")document.title="Yolkee";   // the window bar shows the app; the page name is already on the page
   const working=!!st?.current;
   const talking=t==="chat"&&(S.msgs||[]).length>0;   // fresh chat: the big hello is the header
-  $("#navTitle").innerHTML=t==="chat"?(talking?`<span class="hd-av">${yolkee(34,working?"typing":"idle")}</span><span class="hd-name">${esc(name())}</span>`:""):esc(titles[t]);
+  const cs=talking?chatStatus():null;   // under the name: what's going on, honestly (tap: Tasks)
+  $("#navTitle").innerHTML=t==="chat"?(talking?`<span class="hd-av">${yolkee(34,working?"typing":cs.c==="need"?"waiting":"idle")}</span><span class="hd-tx"><span class="hd-name">${esc(name())}</span>${cs.t?`<span class="hd-st ${cs.c}" role="link" tabindex="0">${esc(cs.t)}</span>`:""}</span>`:""):esc(titles[t]);
   $("#nav").classList.toggle("chathead",talking);
   document.body.classList.toggle("mac-br",t==="mac"&&S.macSeg==="browser");   // the browser fills the screen: no title bar
   if(t==="chat"&&S.online){sub.hidden=true;em.innerHTML="";sub.className="";}
   $("#navC").classList.toggle("tap",t==="chat");
   updateBadges();
-  $("#sideName").textContent=name();
-  {try{devLock();}catch{}const inp=$("#input");inp.dataset.ph=t==="dev"&&S.devm?.on?(location.hash.startsWith("#/dev/")?"Answer, or say what to change":"Tell the developer what to change"):AA_SEARCH.has(AA_TAB[t])?`Search or ask ${name()}`:`Message ${name()}`;if(!inp.disabled&&!S.devTo)inp.placeholder=st?.current?`${name()} is working…`:inp.dataset.ph;}  $("#mic").setAttribute("aria-label","Talk to "+name());
+  {try{devLock();}catch{}const inp=$("#input");inp.dataset.ph=t==="dev"&&S.devm?.on?(location.hash.startsWith("#/dev/")?"Answer, or say what to change":"Tell the developer what to change"):AA_SEARCH.has(AA_TAB[t])?`Search or ask ${name()}`:`Ask ${name()}`;if(!inp.disabled&&!S.devTo)inp.placeholder=st?.current?`${name()} is working…`:inp.dataset.ph;}  $("#mic").setAttribute("aria-label","Talk to "+name());
   $("#tabYolkee").innerHTML=yolkee(26, !S.online?"sleep":st?.current?"typing":"idle");
-  $("#sideYolkee").innerHTML=yolkee(34, !S.online?"sleep":st?.current?"typing":"idle");
+  {const sy=$("#sideYolkee");if(sy)sy.innerHTML=yolkee(22, !S.online?"sleep":st?.current?"typing":"idle");}   // Profile's little Yolkee in the sidebar
   if($("#drawer"))drawDrawer();
-  document.querySelectorAll("[data-tab],[data-nav]").forEach(a=>a.classList.toggle("active",(a.dataset.tab||a.dataset.nav)===(a.dataset.tab&&t==="chats"?"chat":a.dataset.tab&&t==="settings"?"yolkee":t)));
+  {const k=navKey();document.querySelectorAll("[data-tab],[data-nav]").forEach(a=>a.classList.toggle("active",(a.dataset.tab||a.dataset.nav)===k));}
   // nav buttons
-  if(IS_PHONE&&t==="mac"){$("#navL").innerHTML=`<button class="navbtn" id="macBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><path d="M15 5l-7 7 7 7"/></svg>Profile</button>`;$("#macBack").onclick=()=>{nav("#/yolkee");};}
-  else $("#navL").innerHTML=t==="chats"?"":t==="chat"&&S.chatId?`<button class="navbtn hide-desktop" id="toChats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Chats</button>`:"";   // no menu button: swipe right for the drawer, and the page gets the room
+  // Browser is a tab of its own now (no way "back" to Profile)
+  $("#navL").innerHTML="";   // no menu button: swipe right for the drawer, and the page gets the room
   const THEME_I={auto:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/>',
     light:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
     dark:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'};
-  $("#navR").innerHTML=t==="yolkee"?`<button class="navbtn icon" id="themeBtn" aria-label="Appearance: ${THEME.get()}">${I(THEME_I[THEME.get()]||THEME_I.auto)}</button>`:t==="chat"&&S.chatId?`<button class="navbtn icon" id="newBtn" aria-label="New chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>`:t==="feed"?`<button class="navbtn icon" id="feedRefresh" aria-label="Refresh" style="font-size:22px">↻</button>`:"";
+  $("#navR").innerHTML=t==="yolkee"?`<button class="navbtn icon" id="themeBtn" aria-label="Appearance: ${THEME.get()}">${I(THEME_I[THEME.get()]||THEME_I.auto)}</button>`:inChat()&&S.chatId?`<button class="navbtn icon" id="newBtn" aria-label="New conversation" title="New conversation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>`:t==="feed"?`<button class="navbtn icon" id="feedRefresh" aria-label="Refresh" style="font-size:22px">↻</button>`:"";
   {const tb=$("#themeBtn");if(tb)tb.onclick=()=>{const nx={auto:"light",light:"dark",dark:"auto"}[THEME.get()]||"auto";THEME.set(nx);
-    tb.innerHTML=I(THEME_I[nx]);tb.setAttribute("aria-label","Appearance: "+nx);toast({auto:"Automatic: follows your device",light:"Light",dark:"Dark"}[nx],true);};}
-  const tc=$("#toChats"); if(tc) tc.onclick=()=>{nav(S.fromActivity?"#/chats":"#/chat");};   // back to home, where your chats are
-  const nb=$("#newBtn"); if(nb) nb.onclick=()=>{S.fromActivity=false;nav("#/chat");setTimeout(()=>{$("#input").focus();},60);};
+    tb.innerHTML=I(THEME_I[nx]);tb.setAttribute("aria-label","Appearance: "+nx);toast({auto:"Automatic",light:"Light",dark:"Dark"}[nx],true);};}
+  const nb=$("#newBtn"); if(nb) nb.onclick=async()=>{try{const j=await post("/api/chats/main",{id:"new"});S.mainChat=j.main;setChat(j.main);nav("#/chat/"+j.main);setTimeout(()=>$("#input").focus(),80);}catch(e){toast(e.message);}};   // this one stays in History: no need to ask
   document.body.classList.toggle("grouped",t!=="chat");
 }
-function clearChats(){actionSheet({message:"Delete all conversations? Drafts waiting for your OK are discarded. Nothing is sent. Your groups stay.",actions:[{label:"Clear All",style:"destructive",fn:async()=>{try{const j=await post("/api/activity/clear");toast(j.deleted?"Cleared":"Nothing to clear",true);setChat(null);S.chats=[];CHATS.all&&store.set("yolkee.chats","{}");if(tab()==="chats")showChatsPage();loadSideChats();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});}
+function clearChats(){actionSheet({message:"Delete all chats? Nothing is sent.",actions:[{label:"Clear All",style:"destructive",fn:async()=>{try{const j=await post("/api/activity/clear");toast(j.deleted?"Cleared":"Nothing to clear",true);setChat(null);S.chats=[];CHATS.all&&store.set("yolkee.chats","{}");if(tab()==="chats")showChatsPage();loadSideChats();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});}
 function macLost(){if(S.online!==false){S.online=false;paint();}   // a request fell back to the kept copy: check the Mac again soon,
   if(!macLost.t)macLost.t=setTimeout(()=>{macLost.t=0;ping();},1500);}   // so "Offline" never sticks once it answers again
-async function ping(){const was=S.online;try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);   // Tailscale on cellular can take a few seconds to wake
+async function ping(){const was=S.online,t0=Date.now();try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);   // Tailscale on cellular can take a few seconds to wake
   const j=await (await fetch("/api/ping",{cache:"no-store",signal:ac.signal})).json();clearTimeout(tm);S.online=true;S.authed=j.authed;
   store.set("yolkee.wasAuthed",j.authed?"1":null);
   if(j.build){if(S.build&&j.build!==S.build){store.set("yolkee.updated","1");location.reload();return;}S.build=j.build;newCheck();}
-  if(j.locked&&!S.locked){S.locked=true;route();}
+  if(j.locked&&!S.locked&&t0>(S.unlockedAt||0)){S.locked=true;route();}
   updShow(j.upd||null);if(j.upd){clearTimeout(ping.fast);ping.fast=setTimeout(ping,1500);}}   // an update going on: watch it closely
   catch{S.online=false;if(UPD.last&&UPD.last.pct>=85)updShow({...UPD.last,step:"Restarting",pct:98,restarting:true});}paint();
   if(S.online&&S.authed===false){store.set("yolkee.snap",null);store.set("yolkee.fy",null);store.set("yolkee.queue",null);store.set("yolkee.wq",null);DEV.clear();}   // signed out: forget the copy
@@ -340,7 +353,8 @@ function pageIsCurrent(want){   // reload at most once for each new page, so a p
   try{if(sessionStorage.getItem("yolkee.pageTry")===want)return true;sessionStorage.setItem("yolkee.pageTry",want);}catch{return true;}
   return false;
 }
-async function loadState(){try{S.st=await api("/api/state");try{if(S.st?.agent?.color)localStorage.setItem("yolkee.color",S.st.agent.color);}catch{}S.stFresh=!!S.online;store.set("yolkee.st",JSON.stringify(S.st));applyLook();warmPages();if(S.st.onboarded&&!S.knowAsked){S.knowAsked=1;knowInvite();}   /* once per open, so Home has the answer before it draws */if(!S.chromeAt||Date.now()-S.chromeAt>60000){S.chromeAt=Date.now();api("/api/chrome").then(c=>{S.chrome=c;}).catch(()=>{});}
+// loadState also fetches, once, the shortcuts above Chat's field and the pages kept on Home, current from the Mac
+async function loadState(){try{S.st=await api("/api/state");setTimeout(()=>{try{tabDots();}catch{}},1500);if(S.st.you)S.youName=S.st.you;if(!S.askLoaded){S.askLoaded=1;askLoad();loadTabOrder();}try{if(S.st?.agent?.color)localStorage.setItem("yolkee.color",S.st.agent.color);}catch{}S.stFresh=!!S.online;store.set("yolkee.st",JSON.stringify(S.st));applyLook();warmPages();if(S.st.onboarded&&!S.knowAsked){S.knowAsked=1;knowInvite();}   /* once per open, so Home has the answer before it draws */if(!S.chromeAt||Date.now()-S.chromeAt>60000){S.chromeAt=Date.now();api("/api/chrome").then(c=>{S.chrome=c;}).catch(()=>{});}
   if(S.st.version){if(S.ver&&S.ver!==S.st.version){location.reload();return;}S.ver=S.st.version;}   // Mac updated: phones follow
   if(S.st.page&&!pageIsCurrent(S.st.page)){pageReload();return;}   // an older page kept on this phone: get the new one
   paint();}catch{}}
@@ -352,11 +366,16 @@ function route(){
   $("#v-start").hidden=!first;
   $("#v-login").hidden=!login; $("#v-lock").hidden=!lock; $("#v-welcome").hidden=!wel;
   $("#nav").hidden=full; $("#tabs").hidden=full; $("#side").style.visibility=full?"hidden":"";
-  for(const v of ["chat","inbox","notes","calendar","money","food","shopping","health","insurance","dev","goals","friends","travel","news","mac","yolkee","accounts","settings","chats","ct","group"]) $("#v-"+v).hidden=full||t!==v;
+  for(const v of ["chat","tasks","inbox","notes","calendar","money","food","shopping","health","insurance","dev","goals","friends","travel","news","mac","yolkee","accounts","settings","chats","ct","group"]) $("#v-"+v).hidden=full||t!==v;
+  try{taskPaneSync();}catch{}   // the side browser belongs to Chat only
+  if(location.hash.startsWith("#/tasks"))history.replaceState(null,"","#/chat/main");   // Tasks is part of Chat now
+  if(location.hash.startsWith("#/chat/main")){   // Chat: your one conversation (none yet: an empty one, made with your first message)
+    if(S.mainChat){history.replaceState(null,"","#/chat/"+S.mainChat);S.chatNew=false;}
+    else{S.chatNew=true;if(!S.mainAsked){S.mainAsked=true;loadChats().then(()=>{S.mainAsked=false;if(S.mainChat&&location.hash.startsWith("#/chat/main"))route();}).catch(()=>{S.mainAsked=false;});}}}
+  else if(!/^#\/chat\/\d+/.test(location.hash))S.chatNew=false;
   [0,300,1200].forEach(ms=>setTimeout(heroTop,ms));   // the hero is the title at the top of each tab
   [0,800].forEach(ms=>setTimeout(pageFilter,ms));   // what's in the field still filters the page you go to
-  $("#composer").hidden=full||t==="group"; nbBar(false);   // the field stays on every tab, so you can ask from anywhere (a group chat has its own)
-  document.body.classList.toggle("chatdock",!$("#composer").hidden);
+  compSync(full); nbBar(false);   // the field is where you talk: Chat; elsewhere behind the Ask button (a group chat has its own)
   try{pageTalk();}catch{}   // asked from a page: the chat it opens takes over from the hello
   $("#layer").innerHTML="";
   if(login){ $("#loginYolkee").innerHTML=yolkee(120,"idle"); return; }
@@ -370,13 +389,24 @@ function route(){
   if(!S.online&&t==="chat"&&S.chatId&&CHATS.get(S.chatId)){S.offView=true;S.chat=CHATS.get(S.chatId);S.msgs=[...(S.chat.messages||[]),...OFF.mine(S.chatId)];renderChat();return;}
   if(!S.online&&OFF.snap()&&t==="chat"&&!DEV.has("/api/home")){S.offView=true;offlineView(t);return;}   // the Mac is off and this phone kept no pages yet
   S.offView=false;
-  ({group:loadGroupChat,chat:loadChat,inbox:loadInbox,notes:loadNotes,calendar:loadCalendar,money:loadMoney,shopping:loadShopping,food:loadFood,health:loadHealth,dev:loadDev,ct:loadCTab,goals:loadGoals,friends:loadFriends,travel:loadTravel,news:loadNews,mac:loadMac,yolkee:loadYolkee,accounts:loadAccountsTab,settings:loadSettings,chats:showChatsPage})[t]();
+  ({group:loadGroupChat,tasks:loadTasks,chat:loadChat,inbox:loadInbox,notes:loadNotes,calendar:loadCalendar,money:loadMoney,shopping:loadShopping,food:loadFood,health:loadHealth,dev:loadDev,ct:loadCTab,goals:loadGoals,friends:loadFriends,travel:loadTravel,news:loadNews,mac:loadMac,yolkee:loadYolkee,accounts:loadAccountsTab,settings:loadSettings,chats:showChatsPage})[t]();
   loadSideChats();
 }
-addEventListener("hashchange",()=>{if(window.scrollY)scrollTo(0,0);route();});
+addEventListener("hashchange",()=>{if(window.scrollY)scrollTo(0,0);S.compOpen=false;route();});
 /* ---------- search: a field under the title of Inbox, Notes, Money and Health. Filters what's on the page as you
    type, and looks further on the Mac (all mail and texts, every note, all transactions, every record). ---------- */
-$("#navC").addEventListener("click",()=>{if(tab()==="chat"&&S.authed)nav("#/yolkee");});   // like any chat app: tap the name to see who you're talking to
+$("#navC").addEventListener("click",e=>{if(tab()!=="chat"||!S.authed)return;   // the name: who Yolkee is; the line under it: where it's waiting
+  if(e.target.closest(".hd-st")){const g=chatStatus().go;if(g&&g!==S.chatId){setChat(g);nav("#/chat/"+g);}else scrollTo({top:document.documentElement.scrollHeight,behavior:"smooth"});return;}
+  nav("#/yolkee");});
+// the line under the name in Chat: this conversation first (waiting on you, working), then anything elsewhere in Tasks
+function chatStatus(){const here=S.msgs||[],rows=(typeof TK!=="undefined"&&TK.rows)||[],mine=new Set(here.map(m=>m.id));
+  if(here.some(m=>(m.approvals||[]).some(a=>a.status==="pending")))return {c:"need",t:"waiting for you"};
+  const run=here.find(m=>m.id>0&&["running","queued"].includes(m.status));if(run)return {c:"work",t:"typing…"};
+  const need=rows.filter(x=>!mine.has(x.id)&&["awaiting_approval","waiting"].includes(x.status)).length,work=rows.filter(x=>!mine.has(x.id)&&["running","queued"].includes(x.status)).length;
+  const elsewhere=st=>rows.find(x=>!mine.has(x.id)&&st.includes(x.status))?.thread_id||null;
+  if(need)return {c:"need",t:"waiting for you",go:elsewhere(["awaiting_approval","waiting"])};
+  if(work)return {c:"work",t:"working on something",go:elsewhere(["running","queued"])};
+  return {c:"",t:S.online===false?"away":""};}   // idle: just the name, like a person (no tagline)   // like any chat app: tap the name to see who you're talking to
 // Like Apple's apps: the big title sits under a clear bar; once it slides under the bar, the small title shows there instead
 function heroTop(){const v=document.querySelector(".view:not([hidden])>.large"),on=!!v&&getComputedStyle(v).display!=="none";
   document.body.classList.toggle("nav-bare",!$("#navL")?.children.length&&!$("#navR")?.children.length&&!!document.querySelector(".view:not([hidden])>.large"));   // no buttons: the bar is just the status bar
@@ -405,7 +435,7 @@ async function doLogin(code,opts={}){
       S.welcome=true;
     }else{history.replaceState(null,"","/"+(location.hash||(location.pathname==="/setup"?"#/settings":"")));
       if(/Android/.test(navigator.userAgent)&&!matchMedia("(display-mode: standalone)").matches&&opts.pair)S.welcome=true;}
-    S.locked=false;await loadState();if(S.st&&!S.st.start_done)await startRefresh();connectStream();route();loadTabOrder();return true;
+    S.locked=false;S.unlockedAt=Date.now();await loadState();if(S.st&&!S.st.start_done)await startRefresh();connectStream();route();loadTabOrder();return true;
   }catch(e){$("#loginErr").textContent=e.message.includes("wrong or expired")&&(navigator.standalone)?"This sign-in expired. Scan a new code from your Mac.":e.message;}
 }
 const SHARE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
@@ -432,7 +462,7 @@ $("#loginBtn").onclick=()=>doLogin($("#code").value.trim());
 $("#code").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin($("#code").value.trim());});
 
 /* ---------- chats list ---------- */
-async function loadChats(){S.chats=(await api("/api/chats")).chats;if(S.chatId&&tab()==="chat"&&!document.hidden){const c=S.chats.find(x=>x.id===S.chatId);if(c&&c.unread)chatSeen();}updateBadges();chatArrivals();goPaint();return S.chats;}
+async function loadChats(){const j=await api("/api/chats");S.chats=j.chats;S.mainChat=j.main||null;if(S.chatId&&tab()==="chat"&&!document.hidden){const c=S.chats.find(x=>x.id===S.chatId);if(c&&c.unread)chatSeen();}updateBadges();chatArrivals();goPaint();return S.chats;}
 // A chat you're not looking at got an answer (or needs your OK): a banner and a sound, wherever you are
 function chatArrivals(){if(!ARR)return;const news=S.chats.filter(c=>unreadOf(c)&&!c.active), ids=new Set(news.map(c=>c.id));
   const fresh=ARR.ch?news.filter(c=>!ARR.ch.has(c.id)):[];ARR.ch=ids;if(fresh.length&&tab()!=="chats")arrivalBanner(fresh,"chat");}
@@ -458,7 +488,7 @@ function bindChatRows(root){
 async function showChatsPage(){
   const el=$("#v-chats");   // one row per chat; drafts and OKs live inside their chat, not repeated here
   try{await Promise.all([loadChats(),loadGroups()]);}catch(e){el.innerHTML=`${failHTML(e)}`;failBind(el,()=>showChatsPage());return;}
-  el.innerHTML=`<div class="large">Chats</div>
+  el.innerHTML=`<div class="large">History</div>
     <div class="section" style="margin-top:6px"><div class="list">${S.groups.map(groupRowHTML).join("")}${S.chats.length?S.chats.map(chatRowHTML).join(""):S.groups.length?"":`<div class="empty">No chats yet.</div>`}</div></div>
     ${S.chats.length?`<button id="chatsClear">Clear All</button>`:""}`;   // bottom right, where a thumb reaches
   bindChatRows(el);bindGroupRows(el);

@@ -3,11 +3,15 @@ const input=$("#input");
 // While Yolkee works on this chat and the field is empty, the field's one button is Stop (where Send will be);
 // typing turns it back into Send (the message waits its turn), and stopping never clears what you've written.
 function runningHere(){if(tab()!=="chat")return null;const t=(S.msgs||[]).find(m=>m.id>0&&["running","queued"].includes(m.status));return t?t.id:null;}
-function grow(){input.style.height="auto";input.style.height=Math.min(input.scrollHeight,140)+"px";const has=!!input.value.trim()||S.atts.length>0;$("#send").hidden=!has;$("#send").disabled=S.atts.some(a=>!a.id);
+// the field grows with what you type (hidden, off Chat: sized again when it shows)
+function grow(){input.style.height="auto";if(input.offsetParent)input.style.height=Math.min(input.scrollHeight,140)+"px";const has=!!input.value.trim()||S.atts.length>0;$("#send").hidden=!has;$("#send").disabled=S.atts.some(a=>!a.id);
   const run=!has&&!input.disabled&&runningHere();$("#stopRun").hidden=!run;$("#mic").hidden=has||!!run;}
 $("#stopRun").onclick=async()=>{const id=runningHere();if(!id)return grow();try{navigator.vibrate?.(8);}catch{}
   try{toast((await post(`/api/tasks/${id}/stop`)).message);}catch(e){toast(e.message);}};
-input.addEventListener("input",grow);
+input.addEventListener("input",()=>{grow();askRowPaint();});
+// the Ask button on a page: the field comes up, ready; left empty, it goes back when you're done
+$("#askFab").onclick=()=>{S.compOpen=true;compSync();setTimeout(()=>input.focus(),30);};
+input.addEventListener("blur",()=>setTimeout(()=>{if(S.compOpen&&!input.value.trim()&&!S.atts.length&&document.activeElement!==input&&!$("#composer").contains(document.activeElement)){S.compOpen=false;compSync();}},250));
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){e.preventDefault();submit();}});
 $("#send").onclick=submit;
 /* ---------- this device: location & notifications ---------- */
@@ -25,8 +29,8 @@ const LOC={
     if(!on){store.set("yolkee.loc",null);LOC.last=null;if(o){o.className="out";o.textContent="";}return false;}
     if(o){o.className="out warn";o.textContent="";}
     const r=await LOC.get(0,15000);
-    if(r.error){if(box)box.checked=false;if(o){o.className="out bad";o.textContent=r.error.code===1?(IS_PHONE?"Location is blocked. Open the iPhone Settings app → Privacy & Security → Location Services → Safari Websites → While Using, then try again.":(S.here||["127.0.0.1","localhost"].includes(location.hostname)?"Location is off for Chrome. Turn it on in System Settings → Privacy & Security → Location Services → Google Chrome, then try again.":"Location is blocked for this site in your browser settings.")):"Couldn't get your location. Try again with Wi-Fi on.";}
-      if(!o)toast(r.error.code===1?(IS_PHONE?"Location is off. Settings app → Privacy & Security → Location Services → Safari Websites.":"Location is off for this browser."):"Couldn't get your location.");return false;}
+    if(r.error){if(box)box.checked=false;if(o){o.className="out bad";o.textContent=r.error.code===1?(IS_PHONE?"Location is off. Turn it on in Settings → Privacy → Location.":(S.here||["127.0.0.1","localhost"].includes(location.hostname)?"Location is off for Chrome.":"Location is blocked for this site in your browser settings.")):"Couldn't get your location. Try again with Wi-Fi on.";}
+      if(!o)toast(r.error.code===1?(IS_PHONE?"Location is off.":"Location is off for this browser."):"Couldn't get your location.");return false;}
     store.set("yolkee.loc","1");if(o){o.className="out";o.textContent="";}return true;}
 };
 document.addEventListener("focusin",e=>{if(e.target.id==="input"&&LOC.on()&&!(LOC.last&&Date.now()-LOC.last.t<240000))LOC.get();}); // warm up while typing
@@ -39,7 +43,7 @@ const PUSH={
     try{
       if(!on){const s=await PUSH.sub();if(s){await post("/api/push/unsubscribe",{endpoint:s.endpoint});await s.unsubscribe();}S.pushOn=false;say("","");return;}
       const perm=await Notification.requestPermission();    // must run straight from the tap
-      if(perm!=="granted"){if(box)box.checked=false;say("bad",IS_PHONE?"Notifications are blocked. Open the iPhone Settings app → Notifications → Yolkee → Allow Notifications.":"Notifications are blocked for this site in your browser settings.");return;}
+      if(perm!=="granted"){if(box)box.checked=false;say("bad",IS_PHONE?"Notifications are off. Turn them on in Settings → Notifications.":"Notifications are blocked for this site in your browser settings.");return;}
       say("warn","");
       const {key}=await api("/api/push/key");const reg=await navigator.serviceWorker.ready;
       const raw=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-key.length%4)%4)),c=>c.charCodeAt(0));
@@ -80,12 +84,20 @@ FACE.assertion=async()=>{const p=FACE.pre;FACE.pre=null;const c=p&&Date.now()-p.
 async function lockShown(){   // the lock appears: get ready, then try Face ID by itself (iOS may want a tap first)
   clearInterval(lockShown.t);await FACE.prefetch();lockShown.t=setInterval(()=>{if(S.locked)FACE.prefetch();else clearInterval(lockShown.t);},80000);
   if(!lockShown.tried&&!document.hidden){lockShown.tried=true;unlockFaceID(true);}}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.locked){lockShown.tried=false;lockShown();}});
+// back in the app: try Face ID again, unless one is on its way (the Face ID sheet itself hides the page for a
+// moment; coming back from it is not a new visit, or you'd be asked twice)
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.locked&&!unlockFaceID.busy&&Date.now()-(unlockFaceID.at||0)>8000){lockShown.tried=false;lockShown();}});
 async function unlockFaceID(auto){
+  if(unlockFaceID.busy)return;unlockFaceID.busy=true;unlockFaceID.at=Date.now();
   $("#lockErr").textContent="";const b=$("#unlockBtn");b.classList.add("busy");setTimeout(()=>b.classList.remove("busy"),1600);
-  try{await post("/api/passkey/unlock",await FACE.assertion());
-    S.locked=false;lockShown.tried=false;clearInterval(lockShown.t);await loadState();connectStream();route();loadTabOrder();
+  try{const N=window.YOLKEE_NATIVE;let done=false;
+    if(N?.faceUnlock&&store.get("yolkee.faceKey")==="1"){   // the iPhone app: one Face ID, no passkey sheet
+      try{const k=await N.faceUnlock();await post("/api/passkey/faceunlock",{secret:k});done=true;}catch{store.set("yolkee.faceKey","0");}}
+    if(!done){await post("/api/passkey/unlock",await FACE.assertion());
+      if(N?.faceSave)post("/api/passkey/facekey",{}).then(j=>N.faceSave(j.secret)).then(()=>store.set("yolkee.faceKey","1")).catch(()=>{});}   // next time: just Face ID
+    S.locked=false;S.unlockedAt=Date.now();lockShown.tried=false;clearInterval(lockShown.t);await loadState();connectStream();route();loadTabOrder();
   }catch(e){if(auto){FACE.prefetch();return;}$("#lockErr").textContent=e.name==="NotAllowedError"?"Try again.":e.message;FACE.prefetch();}
+  finally{unlockFaceID.busy=false;unlockFaceID.at=Date.now();}
 }
 
 /* ---------- photos & files ---------- */
@@ -127,16 +139,27 @@ function askLocation(){   // first time a message needs your location: ask right
 function autoLabel(p){p=String(p||"").trim();if(p.length<=70)return "";
   let t=p.split(/\n|(?<=[a-z)"]{2}[.?!:])\s/)[0].replace(/\s*\(.*$/,"").replace(/[:.,;]+$/,"").trim();
   if(t.length>44)t=t.slice(0,42).replace(/\s+\S*$/,"")+"…";return t;}
-function askChat(prompt,label){nav("#/chat");setTimeout(()=>submit(prompt,false,label),300);}   // a new chat with Yolkee about this
+// Asked from any page (Health, News, a sheet…): a new conversation about it, and you land right in it, your
+// message there and the answer coming. Never Chat's home with nothing in it.
+async function askChat(prompt,label){
+  if(askChat.busy)return;askChat.busy=true;
+  try{const j=await post("/api/tasks",{prompt,new_chat:true,label:label||autoLabel(prompt)||undefined});
+    try{SND.play("sent");}catch{}
+    setChat(j.chat_id);S.chatNew=false;S.msgs=[];nav("#/chat/"+j.chat_id);memDrop?.("/api/chats");loadSideChats?.();return j.chat_id;}
+  catch(e){toast("Couldn't send: "+e.message);}
+  finally{askChat.busy=false;}}
 async function submit(spoken,isVoice,label){
+  const op=document.querySelector("#msgs .ce [data-opener]")?.textContent||"";   // the question a new chat opened with: your answer is to that
   let prompt=(typeof spoken==="string"?spoken:input.value).trim(); if(!prompt&&!S.atts.length) return;
   label=label||(typeof spoken==="string"&&!isVoice?autoLabel(prompt):"");
+  if(typeof spoken==="string"&&!isVoice&&prompt&&!S.atts.length&&!/^#\/(chat\/(\d+|main)|dev)/.test(location.hash)&&!(tab()==="chat"&&S.chatId&&inChat()))
+    return askChat(prompt,label);   // an ask from a page (a button, a card, a reply): its own conversation, and you're in it
   if(S.report?.ask&&!S.chatId){S.report.ask=false;label=prompt||"A screenshot";prompt=reportPrompt(prompt||"(see the screenshot)");}   // Report a Problem: your words, Yolkee writes it up
   if(S.voiceAsk){S.voiceAsk=false;                     // "yes" to setting up voice: do it right here
     if(/^(yes|yeah|yep|sure|ok(ay)?|please|go ahead|do it|\u597d|\u597d\u7684|\u53ef\u4ee5|\u884c|\u55ef)\b/i.test(prompt)){if(typeof spoken!=="string"){input.value="";grow();}
-      S.msgs=[...(S.msgs||[]),{id:-Date.now(),prompt,status:"done",result:"On it. Setting up voice on your Mac now; it takes about a minute. Then just hold the button and talk to me.",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000,local:true}];
+      S.msgs=[...(S.msgs||[]),{id:-Date.now(),prompt,status:"done",result:"Setting up voice. About a minute.",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000,local:true}];
       renderChat();flip("voice",true).catch(()=>{});return;}}
-  if(!S.online){if(S.atts.length)return toast("Photos and files need your Mac. Send them when it's back.");
+  if(!S.online){if(S.atts.length)return toast("Photos need your Mac.");
     if(!prompt)return;OFF.queue(prompt);if(typeof spoken!=="string"){input.value="";grow();}return;}
   if(S.sending) return;                              // a second tap while sending does nothing (no duplicates)
   if(S.devTo&&S.devm?.on){if(!prompt)return;const to=S.devTo;S.sending=true;   // Developer: the change goes to your Mac's developer, its progress shows here
@@ -159,7 +182,10 @@ async function submit(spoken,isVoice,label){
   if((typeof spoken!=="string"||isVoice)&&prompt&&!label&&!S.atts.length){   // typed or said on a page: Yolkee knows which page
     if(tab()==="shopping"){if(typeof spoken!=="string"){input.value="";grow();}return shopGuide(prompt);}   // Shopping: what you need → guided picks
     const p=pageAsk(tab(),prompt);if(p){label=prompt;prompt=p;}}
-  if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}   // asked from Inbox or elsewhere: it happens in a new chat
+  if(!/^#\/chat\/\d+/.test(location.hash)){   // typed on Home or another page: you land in the conversation it goes to, never Chat's empty home
+    const id=S.chatId||S.mainChat;
+    if(id){setChat(id);S.chatNew=false;history.replaceState(null,"","#/chat/"+id);route();}
+    else if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}}
   if(navigator.geolocation&&!LOC.on()&&NEEDS_LOC.test(prompt)&&Date.now()-(+store.get("yolkee.locask")||0)>864e5) await askLocation();
   if(S.atts.some(a=>!a.id)) return toast("Still uploading…");
   S.sending=true; $("#send").disabled=true;
@@ -171,8 +197,8 @@ async function submit(spoken,isVoice,label){
   try{
     const location=await Promise.race([LOC.now(),new Promise(r=>setTimeout(()=>r(null),1200))]).catch(()=>null);
     SND.play("sent");
-    const made=await post("/api/tasks",{prompt,chat_id:S.chatId||undefined,new_chat:!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||undefined});
-    if(!S.chatId&&made.chat_id){setChat(made.chat_id);history.replaceState(null,"","#/chat/"+made.chat_id);}
+    const made=await post("/api/tasks",{prompt,chat_id:S.chatId||undefined,main:!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||undefined,opener:op||undefined});
+    if(!S.chatId&&made.chat_id){setChat(made.chat_id);S.mainChat=S.mainChat||made.chat_id;S.chatNew=false;history.replaceState(null,"","#/chat/"+made.chat_id);paint();}
     if(isVoice&&made?.id)S.voiceTasks.add(made.id);
     await loadChat();loadSideChats();
   }catch(e){S.msgs=S.msgs.filter(x=>x!==temp);renderChat();toast("Couldn't send: "+e.message);if(typeof spoken!=="string"&&!input.value)input.value=prompt;}
@@ -186,7 +212,7 @@ function hint(t){const h=$("#hint");h.hidden=!t;h.innerHTML=t||"";
   const fx=t&&fixFor(String(t).replace(/<[^>]+>/g,""));if(fx){const b=document.createElement("button");b.className="linkbtn";b.style.marginLeft="8px";b.textContent=fx.label;b.onclick=()=>{hint("");fx.fn();};h.appendChild(b);}}
 /* voice first: the big button talks to Yolkee and sends; the keyboard button switches to typing */
 S.mode="text"; S.voiceTasks=new Set();
-function setMode(){}   // one composer now: always a text box, the mic sits where Send appears
+function setMode(m){if(m==="text"&&S.inMode==="voice")setInMode("text");}   // asked to type (Something else, Write a Note): the keyboard, even from voice
 const SILENT="data:audio/mp4;base64,AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAAhmcmVlAAAAAG1kYXQ=";
 S.audio=new Audio(); S.audio.preload="auto";
 function unlockAudio(){try{if(!S.audioReady){S.audio.src=SILENT;S.audio.play().catch(()=>{});S.audioReady=true;}}catch{}}
@@ -272,7 +298,7 @@ async function record(opts={}){
     const held=(Date.now()-t0)/1000;
     if(held<0.45)return toast("Say something, then tap ↑");
     const blob=new Blob(chunks,{type:rec.mimeType||type||"audio/webm"});
-    if(blob.size<1200){micDrop();return voiceReply("Hmm, your microphone didn't give me any sound. Could you try once more?","🎙");}
+    if(blob.size<1200){micDrop();return voiceReply("I didn't hear anything. Try again?","🎙");}
     // a voice message goes to Yolkee like a text: the Mac hears it and answers; you see your voice note and the answer
     if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}
     const secs=Math.max(1,Math.round((Date.now()-t0)/1000));
@@ -299,7 +325,7 @@ function voiceReply(text,me){   // Yolkee answers in the conversation, like a pe
   S.msgs=[...(S.msgs||[]),{id:-Date.now(),prompt:me||"🎙",voice:(me||"🎙")==="🎙",status:"done",result:text,steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000,local:true}];
   renderChat();hint("");try{Promise.resolve(speak(text)).catch(()=>{});}catch{}}
 function voiceMiss(why){
-  if(why&&/voice is off/i.test(why)){S.voiceAsk=true;return voiceReply("I can't listen to voice messages yet: it needs a quick one-time setup on your Mac, and then it stays free and private. Want me to set it up? Just say yes, or type to me for now.");}
+  if(why&&/voice is off/i.test(why)){S.voiceAsk=true;return voiceReply("Voice needs a quick setup. Set it up?");}
   voiceReply(why&&!/catch|hear|understand/i.test(why)?`Sorry, something went wrong on my side. Could you try that again?`:VOICE_SORRY[Math.floor(Math.random()*VOICE_SORRY.length)]);}
 /* Voice, one simple way: tap "Tap to Talk" → it listens right away (red dot, your voice moves the waveform)
    → tap ↑ to send, or ✕ to throw it away. Nothing to hold, nothing to remember. */

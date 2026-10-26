@@ -1,6 +1,6 @@
 // With your Chrome connected, Mac → Browser is your Chrome itself, live (no second browser): its bar and its page.
 const fs=require("fs");const {JSDOM}=require("jsdom");const posts=[];
-const dom=new JSDOM(fs.readFileSync(process.argv[2]||"yolkee/static/index.html","utf8"),{runScripts:"dangerously",pretendToBeVisual:true,url:"http://localhost/#/mac",beforeParse(w){w.EventSource=function(){};w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addListener(){},addEventListener(){}});
+const dom=new JSDOM(fs.readFileSync(process.argv[2]||"yolkee/static/index.html","utf8"),{runScripts:"dangerously",pretendToBeVisual:true,url:"http://localhost/#/mac",beforeParse(w){w.EventSource=function(){};w.WebSocket=undefined;w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addListener(){},addEventListener(){}});
  w.fetch=async(u,o)=>{const p=new URL(u,"http://localhost/").pathname;const J=x=>({ok:true,status:200,json:async()=>x,headers:{get:()=>null}});
    if(o&&o.method&&o.method!=="GET"){posts.push(p+" "+(o.body||""));return J({ok:true});}
    if(p==="/api/chrome")return J({connected:true,ready:true,use:true,email:"me@example.com"});

@@ -1,9 +1,11 @@
 /* ---------- your tab order: drag in the Mac's sidebar; the first 6 are the iPhone's tab bar, the rest under More ---------- */
 // One fixed order everywhere. iPhone tab bar: Inbox · Calendar · Health · Chat · Goals · Finance · Profile; the rest in the drawer.
-const TAB_DEFAULT=["chat","inbox","calendar","notes","health","mac","yolkee","food","shopping","travel","goals","friends","news","money","accounts"];
-const TAB_GROUPS=[["chat","inbox","calendar","notes"],["health","money","food","shopping","travel"],["goals","friends","news"],["mac","accounts","yolkee"]];   // Mac sidebar
-const TAB_LABEL={dev:"Developer",chat:"Chat",inbox:"Inbox",calendar:"Calendar",notes:"Notes",health:"Health",money:"Finance",shopping:"Shopping",food:"Food",yolkee:"Profile",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",mac:"Mac",accounts:"Accounts"};
-const PHONE_OK=k=>k!=="mac";       // your Mac is a button in Profile
+const TAB_DEFAULT=["home","chat","yolkee","tasks","mac","inbox","calendar","notes","health","mac","yolkee","food","shopping","travel","goals","friends","news","money","accounts"];
+// Mac sidebar: the five you live in, then everything else under More (folded until you open it)
+const TAB_MAIN=["home","chat","yolkee"];   // the three you live in; every other page is one list below (Mac) or the drawer (iPhone)
+const TAB_GROUPS=[["tasks","mac","inbox","calendar","notes"],["health","money","food","shopping","travel"],["goals","friends","news"],["accounts"]];
+const TAB_LABEL={home:"Home",tasks:"Tasks",dev:"Developer",chat:"Chat",inbox:"Inbox",calendar:"Calendar",notes:"Notes",health:"Health",money:"Finance",shopping:"Shopping",food:"Food",yolkee:"Profile",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",mac:"Browser",accounts:"Accounts"};
+const PHONE_OK=k=>k!=="mac";   // no Browser on the iPhone (your Mac's screen is under Profile → Your Mac)
 let TAB_ORDER=[...TAB_DEFAULT];
 function tabOrder(){return [...TAB_DEFAULT];}   // fixed: the same order for everyone, always
 // iPhone: five tabs to start (Inbox · Calendar · Chat · Health · Profile), everything else in a drawer from the left
@@ -11,25 +13,34 @@ function tabOrder(){return [...TAB_DEFAULT];}   // fixed: the same order for eve
 const BAR_DEFAULT=["chat","inbox","calendar","health"], BAR_MAX=6;   // everyone starts here; yours is kept on the Mac (tabs.json) through every update
 let BAR=(()=>{try{const v=JSON.parse(localStorage.getItem("yolkee.bar")||"null");return Array.isArray(v)?v:null;}catch{return null;}})();
 // Chat always sits in the middle of the bar, Profile always last
-function phoneBar(){const b=(BAR||BAR_DEFAULT).filter(k=>TAB_DEFAULT.includes(k)&&PHONE_OK(k)&&k!=="yolkee"&&k!=="chat").slice(0,BAR_MAX-1);
-  b.splice(Math.floor((b.length+1)/2),0,"chat");return [...b,"yolkee"];}
-const FIXED_TAB=k=>k==="yolkee"||k==="chat";   // these two stay where they are
-async function saveBar(b){BAR=b;try{localStorage.setItem("yolkee.bar",JSON.stringify(b));}catch{}applyTabOrder();if($("#drawer"))drawDrawer();paint();
+// iPhone: three tabs, the same for everyone (Home · Chat · Profile); every other page is in the drawer (swipe in from the left)
+function phoneBar(){return ["home","chat","yolkee"];}
+const FIXED_TAB=k=>phoneBar().includes(k);   // the three tabs stay where they are
+// Home pins: up to 6 pages you keep on Home (hold one in the drawer, or right-click it in the Mac's sidebar). Kept on
+// the Mac (tabs.json), the same on every device.
+const PINS_MAX=6;
+function homePins(){return (BAR||[]).filter(k=>TAB_DEFAULT.includes(k)&&!phoneBar().includes(k)).slice(0,PINS_MAX);}
+async function saveBar(b){BAR=b;try{localStorage.setItem("yolkee.bar",JSON.stringify(b));}catch{}applyTabOrder();if($("#drawer"))drawDrawer();homePinsPaint();
   try{await post("/api/tabs",{order:b});}catch(e){toast(e.message);}}
-function tabMenu(k){   // long-press a tab: in the bar → move it to the sidebar; in the sidebar → bring it to the bar
-  const nm=TAB_LABEL[k]||k, bar=phoneBar().filter(x=>!FIXED_TAB(x));
-  if(FIXED_TAB(k))return;   // Chat and Profile just stay where they are: nothing pops up
-  if(bar.includes(k))return actionSheet({title:nm,message:"Hold and slide a tab to move it left or right. Or keep it in the sidebar (swipe right or tap ☰).",actions:[
-    {label:"Move to Sidebar",fn:()=>saveBar(bar.filter(x=>x!==k))},{label:"Cancel",style:"cancel"}]});
-  if(bar.length<BAR_MAX-1)return actionSheet({title:nm,actions:[{label:"Show in Tab Bar",fn:()=>{closeDrawer();saveBar([...bar,k]);}},{label:"Cancel",style:"cancel"}]});
-  actionSheet({title:`Show ${nm} in the tab bar`,message:`The bar holds ${BAR_MAX} plus Profile. Which one should move to the sidebar?`,
-    actions:[...bar.map(x=>({label:`Instead of ${TAB_LABEL[x]||x}`,fn:()=>{closeDrawer();saveBar(bar.map(y=>y===x?k:y));}})),{label:"Cancel",style:"cancel"}]});
+function tabMenu(k){   // hold a page: add it to Home (or take it off)
+  const nm=TAB_LABEL[k]||k, pins=homePins();
+  if(FIXED_TAB(k)||!TAB_LABEL[k])return;
+  if(pins.includes(k))return actionSheet({title:nm,actions:[{label:"Remove from Home",style:"destructive",fn:()=>saveBar(pins.filter(x=>x!==k))},{label:"Cancel",style:"cancel"}]});
+  if(pins.length<PINS_MAX)return actionSheet({title:nm,actions:[{label:"Add to Home",fn:()=>{closeDrawer();saveBar([...pins,k]);toast(`${nm} is on Home`,true);}},{label:"Cancel",style:"cancel"}]});
+  actionSheet({title:`Add ${nm} to Home`,message:`Home holds ${PINS_MAX}. Which one should it replace?`,
+    actions:[...pins.map(x=>({label:`Instead of ${TAB_LABEL[x]||x}`,fn:()=>{closeDrawer();saveBar(pins.map(y=>y===x?k:y));}})),{label:"Cancel",style:"cancel"}]});
 }
+// the pins on Home: plain tiles (the page's own icon, its name); hold one to take it off
+function homePinsHTML(){const P=homePins();if(!P.length)return `<p class="hp-hint">Hold any page in the menu to add it here.</p>`;
+  const ic=k=>(document.querySelector(`.side [data-nav="${k}"] svg`)||document.querySelector(`.tabs .tab[data-tab="${k}"] svg`))?.outerHTML||"";
+  return `<div class="hp-grid">${P.map(k=>`<a class="hp-t" href="#/${k}" data-pin="${k}">${ic(k)}<span>${esc(TAB_LABEL[k]||k)}</span></a>`).join("")}</div>`;}
+function homePinsPaint(){const b=$("#homePins");if(b)b.innerHTML=homePinsHTML();try{paintTabDots();}catch{}}
+document.addEventListener("contextmenu",e=>{const r=e.target.closest?.(".side .navrow[data-nav], .hp-t");if(!r)return;e.preventDefault();tabMenu(r.dataset.nav||r.dataset.pin);});   // Mac: right-click
 (function tabLongPress(){   // long-press a tab: in the bar, pick it up and slide it left or right (lift it up to send it
   // to the sidebar; let go without moving for the menu). In the sidebar: the menu to bring it to the bar.
   let t=null,fired=false,x0=0,y0=0,drag=null;
-  const target=e=>e.target.closest?.(".tabs .tab[data-tab], #drawer .dr-list .dr-row");
-  const keyOf=el=>el.dataset.tab||(el.getAttribute("href")||"").slice(2);
+  const target=e=>e.target.closest?.(".tabs .tab[data-tab], #drawer .dr-list .dr-row, .hp-t");
+  const keyOf=el=>el.dataset.tab||el.dataset.pin||(el.getAttribute("href")||"").slice(2);
   const pick=el=>{const bar=el.closest(".tabs"),tabs=[...bar.querySelectorAll(":scope > .tab[data-tab]:not(.pt-off)")];
     drag={el,k:el.dataset.tab,tabs,mid:tabs.map(x=>{const r=x.getBoundingClientRect();return r.left+r.width/2;}),dx:0,dy:0};
     bar.classList.add("arranging");el.classList.add("lifted");};
@@ -59,14 +70,25 @@ function tabMenu(k){   // long-press a tab: in the bar → move it to the sideba
   document.addEventListener("click",e=>{if(fired&&target(e)){e.preventDefault();e.stopPropagation();fired=false;}},true);
   document.addEventListener("contextmenu",e=>{if(target(e))e.preventDefault();},true);
 })();
-function phoneRest(){const top=phoneBar(),r=TAB_ORDER.filter(PHONE_OK).filter(k=>!top.includes(k));   // Notes never leads the drawer
+function phoneRest(){const top=[...phoneBar(),...homePins()],r=TAB_ORDER.filter(PHONE_OK).filter(k=>!top.includes(k));   // what's on Home isn't in the drawer too; Notes never leads it
   return r.includes("notes")?[...r.filter(k=>k!=="notes"),"notes"]:r;}
 let DR_CHATS=false;   // the drawer's chats start folded, every time it opens
 function applyTabOrder(){
-  const first=document.querySelector(".navrow[data-nav]"); if(first){const par=first.parentNode, rows=[...par.querySelectorAll(":scope > .navrow[data-nav]")];
-    const anchor=rows[rows.length-1].nextSibling; par.querySelectorAll(":scope > .nav-cut,:scope > .nav-gap").forEach(x=>x.remove());
-    TAB_GROUPS.forEach((g,gi)=>{if(gi){const d=document.createElement("div");d.className="nav-gap";par.insertBefore(d,anchor);}
-      g.forEach(k=>{const r=rows.find(x=>x.dataset.nav===k);if(r){r.draggable=false;par.insertBefore(r,anchor);}});});}
+  const first=document.querySelector(".side .navrow[data-nav]"); if(first){const par=$("#side"), rows=[...par.querySelectorAll(".navrow[data-nav]")];
+    par.querySelectorAll(".nav-cut,.nav-gap,.side-more,#moreFold").forEach(x=>{if(x.classList.contains("side-more"))[...x.children].forEach(c=>par.appendChild(c));x.remove();});
+    const anchor=par.querySelector("#navCustom");
+    TAB_MAIN.forEach(k=>{const r=rows.find(x=>x.dataset.nav===k);if(r){r.draggable=false;par.insertBefore(r,anchor);}
+      if(k==="chat"){let h=par.querySelector("#navHist");if(!h){h=document.createElement("a");h.id="navHist";h.className="navsub";h.href="#/chats";h.textContent="History";}par.insertBefore(h,anchor);}});
+    const fold=document.createElement("button");fold.id="moreFold";fold.className="side-morebtn";fold.innerHTML='<span class="chev-s">›</span> More';
+    const more=document.createElement("div");more.className="side-more";
+    par.insertBefore(fold,anchor);par.insertBefore(more,anchor);
+    TAB_GROUPS.forEach((g,gi)=>{if(gi){const d=document.createElement("div");d.className="nav-gap";more.appendChild(d);}
+      g.forEach(k=>{const r=rows.find(x=>x.dataset.nav===k);if(r){r.draggable=false;r.hidden=homePins().includes(k);more.appendChild(r);}});});   // pinned on Home: not listed here too
+    const dv=rows.find(x=>x.dataset.nav==="dev");if(dv)more.appendChild(dv);
+    let open=false;try{open=localStorage.getItem("yolkee.more")==="1";}catch{}
+    const set=o=>{par.classList.toggle("more-open",o);try{localStorage.setItem("yolkee.more",o?"1":"0");}catch{}};
+    set(open||rows.some(r=>r.parentNode===more&&r.classList.contains("active")));
+    fold.onclick=()=>set(!par.classList.contains("more-open"));}
   const bar=document.querySelector(".tabs"); if(!bar)return;
   const top=phoneBar();
   bar.querySelectorAll(":scope > .tab[data-tab]").forEach(t=>t.classList.toggle("pt-off",!top.includes(t.dataset.tab)));
@@ -80,9 +102,9 @@ function drawDrawer(){
     return `<a class="dr-row ${t===k?"on":""}" href="#/${k}">${ic?ic.outerHTML:""}<span>${esc(TAB_LABEL[k]||k)}</span>${k==="inbox"?'<i class="badge" id="drInboxBadge" hidden></i>':k==="dev"?'<i class="badge" id="drDevBadge" hidden></i>':""}</a>`;}).join("");
   const C=(S.chats||[]).slice(0,8), G=(S.groups||[]).slice(0,6);
   const un=C.reduce((n,c)=>n+(unreadOf(c)||0),0);
-  dr.querySelector(".dr-chats").innerHTML=C.length||G.length?`<button class="dr-h dr-fold ${DR_CHATS?"on":""}" id="drFold"><span>Chats</span>${un?`<i class="cr-n">${un}</i>`:""}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>${!DR_CHATS?"":`${G.map(g=>`<a class="dr-row dr-chat ${location.hash==="#/group/"+g.id?"on":""}" href="#/group/${esc(g.id)}"><span>${esc(g.name)}</span><span class="gp-tag">Group</span></a>`).join("")}${C.map(c=>`<a class="dr-row dr-chat ${S.chatId===c.id&&t==="chat"?"on":""}" href="#/chat/${c.id}"><span>${esc(c.title||"Chat")}</span>${c.active?workTag(c):unreadOf(c)?`<i class="cr-n">${unreadOf(c)}</i>`:c.pending?`<i class="dr-dot"></i>`:""}</a>`).join("")}<a class="dr-row dr-chat dr-all" href="#/chats"><span>All Chats</span></a>`}`:"";
-  const fb=dr.querySelector("#drFold");if(fb)fb.onclick=()=>{DR_CHATS=!DR_CHATS;drawDrawer();};updateBadges();
+  dr.querySelector(".dr-chats").innerHTML="";updateBadges();   // conversations: tap Chat in the tab bar again for History (not repeated here)
   dr.querySelectorAll(".dr-row").forEach(a=>a.onclick=()=>closeDrawer());
+  try{paintTabDots();}catch{}
 }
 function openDrawer(){
   let dr=$("#drawer");
@@ -101,7 +123,9 @@ function closeDrawer(){$("#drawer")?.classList.remove("open");}
     const R=document.documentElement.style, r=comp.getBoundingClientRect(), up=document.body.classList.contains("kb");R.setProperty("--compH",Math.round(r.height)+"px");
     const bar=document.body.classList.contains("chatdock")&&!up?$("#tabs"):null, bt=bar&&!bar.hidden?bar.getBoundingClientRect().top:0;
     // with the keyboard up, room is made for where the field is going, not where it is mid-way: the chat can follow it all the way
-    const top=up?innerHeight-K-r.height:bt>0?Math.min(bt,r.top):r.top;if(top>0)R.setProperty("--compSpace",Math.max(0,innerHeight-top)+"px");};
+    let top=up?innerHeight-K-r.height:bt>0?Math.min(bt,r.top):r.top;
+    const ar=$("#askRow");if(ar&&!ar.hidden&&!up){const at=ar.getBoundingClientRect().top;if(at>0)top=Math.min(top,at);}   // the shortcuts above the dock too
+    if(top>0)R.setProperty("--compSpace",Math.max(0,innerHeight-top)+"px");};
   try{new ResizeObserver(set).observe(comp);}catch{} addEventListener("resize",set); setInterval(set,1500);
   // iPhone keyboard: the field rides on top of it (like Messages); the tab bar steps aside
   const vv=window.visualViewport; if(!vv) return;
@@ -152,7 +176,7 @@ function closeDrawer(){$("#drawer")?.classList.remove("open");}
 
 async function loadTabOrder(){TAB_ORDER=tabOrder();ctLoad();
   try{const j=await api("/api/tabs");if(Array.isArray(j.order)&&j.order.length){BAR=j.order;try{localStorage.setItem("yolkee.bar",JSON.stringify(BAR));}catch{}}}catch{}
-  applyTabOrder();}
+  applyTabOrder();homePinsPaint();}   // Home's pins, now that the Mac's list is here
 setTimeout(applyTabOrder,0);
 
 
@@ -163,7 +187,7 @@ const BROWSE_SITES=[["LinkedIn","https://www.linkedin.com/feed/","linkedin.com"]
 let NEWS={rss:{items:[],sources:[],suggested:[]},top:[]};
 async function loadNews(force){   // News = Yolkee's own research on the topics you pick (no feeds that can't open)
   const el=$("#v-news");
-  if(!el.querySelector("#brBox")){el.innerHTML=`<div class="large">News</div><div id="nwTop"></div><div id="brBox"></div><div style="height:28px"></div>`;}
+  if(!el.querySelector("#brBox")){el.innerHTML=`<div class="large">News</div><div id="nwTop"></div><div id="podBox"></div><div id="brBox"></div><div style="height:28px"></div>`;}
   loadBriefing();   // the stories come at once; your picks fill in beside them (never waiting on every feed)
   const r=await api("/api/news?only=prefs").catch(()=>({prefs:{}}));
   const top=el.querySelector("#nwTop"); if(tab()!=="news"||!top)return;
@@ -183,3 +207,14 @@ function newsSourceSheet(){
       el.querySelector("#rsGo").onclick=()=>{const u=el.querySelector("#rsU").value.trim();if(!u)return toast("Paste the feed address");add(el.querySelector("#rsN").value.trim(),u);};}});
 }
 
+/* a dot on a page with something new since you last opened it (tabnews.py): News, Shopping, Tasks. What you
+   already saw in a chat or a notification doesn't leave one; opening the page clears it everywhere */
+S.dots={};
+async function tabDots(){if(!S.authed)return;try{S.dots=await api("/api/tabdots");}catch{return;}tabDotsSeen();paintTabDots();}
+function paintTabDots(){const D=S.dots||{};
+  for(const k of Object.keys(D))document.querySelectorAll(`.side [data-nav="${k}"],.dr-row[href="#/${k}"],.hp-t[data-pin="${k}"]`).forEach(x=>x.classList.toggle("has-new",!!D[k]));
+  const any=Object.entries(D).some(([k,v])=>v&&!phoneBar().includes(k));
+  document.querySelectorAll('#moreFold,.tabs .tab[data-tab="home"]').forEach(x=>x.classList.toggle("has-new",any));}   // iPhone: on Home, where the drawer swipes in
+function tabDotsSeen(){const t=tab();if(S.dots?.[t]&&!document.hidden){S.dots[t]=false;paintTabDots();post("/api/tabdots",{tab:t}).then(j=>{S.dots=j;paintTabDots();}).catch(()=>{});}}
+addEventListener("hashchange",()=>setTimeout(tabDotsSeen,200));
+setInterval(()=>{if(!document.hidden)tabDots();},90000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tabDots();});

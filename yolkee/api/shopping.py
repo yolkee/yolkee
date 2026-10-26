@@ -168,6 +168,12 @@ class ShoppingRoutes:
                                                          b.get("email", ""), b.get("address"), b.get("notes", ""),
                                                          str(b.get("choice", "")), saved, me))
 
+    async def shop_order_got(self, request: web.Request) -> web.Response:
+        """You swiped "Got It" on an order Yolkee placed: delivered, even with no email to say so."""
+        from .. import shopping
+        o = await asyncio.to_thread(shopping.update_order, request.match_info["oid"], status="delivered", delivered_at=time.time())
+        return web.json_response({"ok": True}) if o else web.json_response({"error": "That order is gone."}, status=404)
+
     async def shop_order_remove(self, request: web.Request) -> web.Response:
         from .. import shopping
         oid = request.match_info["oid"]

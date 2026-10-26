@@ -170,7 +170,7 @@ async def loop(core, notify) -> None:
         try:
             if switches.get("leave_alerts"):
                 for a in await asyncio.to_thread(check, core.identity) + await asyncio.to_thread(flights):
-                    await notify(a["title"], a["body"], "/#/calendar", a["key"][:60])
+                    await notify(a["title"], a["body"], "/#/calendar", "leave-" + a["key"][:54])
         except Exception as e:
             log.warning("travel: %s", e)
         await asyncio.sleep(300)

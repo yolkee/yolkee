@@ -15,7 +15,7 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat",runScripts:"dangero
       "/api/identity":{fields:{name:"Yolkee"}},"/api/approvals":{approvals:[]},"/api/chrome/url":{url:pageUrl},"/api/chrome/act":{ok:true}};
     if(p==="/api/chrome/shot")return pageUrl?{ok:true,status:200,blob:async()=>new w.Blob(["jpg"])}:{ok:false,status:404,json:async()=>({error:"No page yet."})};
     return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>JSON.parse(JSON.stringify(R[p]||{}))};};
-  w.EventSource=class{close(){}addEventListener(){}};}});
+  w.EventSource=class{close(){}addEventListener(){}};w.WebSocket=undefined;   /* the request-by-request way (tests/ui/chromelive.js has the live link) */}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(2500);const d=dom.window.document,w=dom.window;
  const box=d.createElement("div");d.body.appendChild(box);w.eval("window.__alive=()=>true");

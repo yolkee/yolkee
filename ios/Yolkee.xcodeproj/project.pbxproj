@@ -199,6 +199,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Yolkee;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCameraUsageDescription = "To scan the code on your Mac, and to take meal photos.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "To open Yolkee with one look.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To send voice messages and record meeting notes.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -235,6 +236,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Yolkee;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCameraUsageDescription = "To scan the code on your Mac, and to take meal photos.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "To open Yolkee with one look.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To send voice messages and record meeting notes.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

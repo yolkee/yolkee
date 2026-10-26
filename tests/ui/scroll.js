@@ -20,5 +20,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
   msgs=[...msgs,{id:4,prompt:"Q4",status:"running",result:"",steps:[],approvals:[],files:[],attachments:[],created_at:now}];
   await w.submit("Q4");await W(500);console.log("sent → scrolls:",scrolls.length>0);scrolls.length=0;
   msgs[3]={...msgs[3],status:"done",result:"A4 long answer"};w.loadChat();await W(400);console.log("answer done → scrolls:",scrolls.length);
+  {const t=[...d.querySelectorAll("#msgs .turn")].pop();if(!t.classList.contains("fresh-r"))errs.push("the reply should slide in on its own: "+t.className);
+   const old=d.querySelector("#msgs .turn");if(old.classList.contains("fresh")||old.classList.contains("fresh-r"))errs.push("an old message moved");}
   w.location.hash="#/chat";await W(800);console.log("home row:",d.querySelector("#homeChats")?.textContent.replace(/\s+/g," ").trim());
   console.log("errors:",errs);process.exit(0);})();

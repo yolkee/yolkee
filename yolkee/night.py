@@ -181,6 +181,11 @@ async def run(core, now: datetime | None = None) -> dict:
         done["memory"] = await tidy(core)
     except Exception as e:
         log.info("night: memory skipped (%s)", type(e).__name__)
+    try:                                                     # then one summary of who you are, not a longer list
+        from . import digest
+        done["about"] = await digest.run(core)
+    except Exception as e:
+        log.info("night: summary skipped (%s)", type(e).__name__)
     st["done"] = {k: v for k, v in done.items() if k != "index"} | {"index": sum((done.get("index") or {}).values())}
     _save(st)
     return done

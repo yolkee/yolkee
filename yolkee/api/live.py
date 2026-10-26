@@ -29,14 +29,64 @@ class LiveRoutes:
             url = f"/#/chat/{t['thread_id']}" if t and t["thread_id"] else "/#/chats"
             asyncio.create_task(self._tell(name, f"Can I use your {what}? Tap to answer.", url, tag=f"ask-{tid}"))
 
+    def _badge_count(self) -> int:
+        """The number on the app icon: chats with something new, and what's waiting for your OK."""
+        chats = [dict(c) for c in self.core.db.list_chats()]
+        return sum(1 for c in chats if c.get("unread") or int(c.get("pending") or 0) > 0)
+
     def _reachable(self) -> bool:
         return bool(self.push and self.push.devices()) or bool(switches.get("text_me"))
 
+    # what's on screen right now: a chat you're looking at doesn't also buzz you with what you're reading
+    HERE_FOR = 45
+
+    async def presence(self, request: web.Request) -> web.Response:
+        import time as _t
+        b = await request.json()
+        here = self.__dict__.setdefault("_here", {})
+        dev = str(b.get("device") or "")[:40]
+        try:
+            here[dev] = (int(b.get("chat") or 0), _t.time())
+        except (TypeError, ValueError):
+            here.pop(dev, None)
+        if b.get("visible"):                                            # when you last had Yolkee open (daily.py's hello)
+            try:
+                (switches.home() / "home" / "seen.json").write_text(json.dumps({"at": _t.time()}))
+            except OSError:
+                pass
+        if b.get("visible") and 5 <= _t.localtime().tm_hour < 11:      # opened this morning: you're up (daily.up)
+            import json as _j
+            p = switches.home() / "home" / "awake.json"
+            day = _t.strftime("%Y-%m-%d")
+            try:
+                if _j.loads(p.read_text()).get("day") == day:
+                    return web.json_response({"ok": True})
+            except (OSError, ValueError):
+                pass
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(_j.dumps({"day": day, "at": _t.time()}))
+        return web.json_response({"ok": True})
+
+    def _seeing(self, url: str) -> bool:
+        import re as _re
+        import time as _t
+        m = _re.search(r"#/chat/(\d+)", url or "")
+        if not m:
+            return False
+        cid = int(m.group(1))
+        return any(c == cid and _t.time() - at < self.HERE_FOR for c, at in self.__dict__.get("_here", {}).values())
+
     async def _tell(self, title: str, body: str, url: str = "/", tag: str = "") -> None:
         """Yolkee's own news (done, needs you): a notification where they're on, and with Text Me on, a text in
-        your chat with yourself too, so you hear it even with the app closed."""
+        your chat with yourself too, so you hear it even with the app closed. Not when that chat is on your screen."""
+        if getattr(self, "_seeing", None) and self._seeing(url):
+            return
         if self.push:
-            await self.push.send(title, body, url, tag=tag)
+            try:
+                badge = self._badge_count()
+            except Exception:
+                badge = None
+            await self.push.send(title, body, url, tag=tag, badge=badge)
         if not switches.get("text_me"):
             return
         from .. import textme

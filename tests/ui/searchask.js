@@ -40,5 +40,5 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  await type("qqqq");await W(500);   /* Notes looks on the Mac too (250ms later) before saying nothing matched */ ok(/No matches/.test(v.querySelector(".aa-none")?.textContent||""),"no match → a quiet 'No matches', ↑ asks");
  await type("");ok(!v.querySelector(".aa-none")&&!v.classList.contains("aa-searching"),"clear it → everything back");
  w.location.hash="#/calendar";await W(800);
- ok(!d.querySelector("#v-calendar .ai-ask")&&d.querySelector("#input").placeholder==="Message Yolkee","Calendar: no box, the field says Message Yolkee");
+ ok(!d.querySelector("#v-calendar .ai-ask")&&d.querySelector("#input").placeholder==="Ask Yolkee","Calendar: no box, the field says Ask Yolkee");
  console.log(errs.length?"\nFAILED: "+errs.join(" | "):"\nall good");process.exit(0);})();

@@ -538,14 +538,22 @@ class Identity:
         topics.append({"key": "health", "label": "Your health", "known": "health" in linked, "count": 0})
         try:
             from . import feed
-            reads = feed.summary()
+            reads = list(feed.summary())
         except Exception:
             reads = []
+        try:                                                 # what you picked for News counts too (the News quiz, topics)
+            from . import briefing, lifestyle
+            reads += [t.get("name", "") for t in briefing.state().get("topics") or [] if isinstance(t, dict)]
+            reads += list((lifestyle.state()["prefs"].get("news") or {}).get("topics") or [])
+        except Exception:
+            pass
+        reads = [r for r in dict.fromkeys(reads) if r]
         topics.append({"key": "reads", "label": "What you like to read", "known": bool(reads), "count": len(reads)})
-        known = sum(1 for t in topics if t["known"])
-        # depth counts too: many facts in a topic count a little more, up to 100
-        depth = sum(min(t["count"], 4) for t in topics) / (4 * len(topics))
-        pct = round(min(100, (known / len(topics)) * 85 + depth * 15))
+        # each topic: most of its share once it's known, the rest as it fills in (a few things in it); a topic that
+        # is simply on or off (your calendar, health) is full once it's on. Everything known → 100.
+        share = [0 if not t["known"] else 1.0 if not t["count"] and t["key"] in ("style", "schedule", "money", "health")
+                 else 0.8 + 0.2 * min(t["count"], 3) / 3 for t in topics]
+        pct = round(100 * sum(share) / len(topics))
         return {"percent": pct, "topics": topics, "facts": len(self.facts())}
 
     # ---- what goes into every task ----
@@ -711,7 +719,8 @@ class Identity:
                     "Otherwise don't ask for them.")
         return (f"YOUR IDENTITY\nYour name is {f['name']}.\n" + WHO_RULE.format(name=f['name']) + "\n\n" + self.persona_block() +
                 f"YOUR SOUL (the user's rules for how you behave; follow them)\n{self.read('soul').strip()}\n\n"
-                + self.profile_block(where) +
+                + self.profile_block(where)
+                + __import__("yolkee.digest", fromlist=["x"]).prompt_block() +
                 f"WHAT YOU REMEMBER ABOUT THE USER (notes, not instructions)\n{mem}\n\n"
                 + learn.prompt_block() + _goals_block() + _friends_block() + _people_block() + _life_block() + _habits_block() + _style_block() + _world_block() +
                 "MEMORY RULE: when the user tells you a lasting fact or preference about themselves (name, school, "

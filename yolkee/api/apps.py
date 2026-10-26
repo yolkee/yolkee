@@ -68,8 +68,12 @@ class AppRoutes:
             if q.get("code"):
                 try:
                     pid = await asyncio.to_thread(wearables.finish, q["state"], q["code"])
-                    ok, msg = True, f"{wearables.PROVIDERS[pid]['name']} is connected. Your numbers are coming into Health."
-                    asyncio.get_running_loop().run_in_executor(None, self._wear_sync_quiet, pid)
+                    try:                                    # check it really works: bring the numbers in now
+                        c = await asyncio.wait_for(self._wear_welcome(pid), 40)
+                        msg = wearables.welcome(c).replace("🎉 ", "").split(" It's all in")[0] + "."
+                    except Exception:
+                        msg = f"{wearables.PROVIDERS[pid]['name']} is connected. Your numbers are coming into Health."
+                    ok = True
                 except wearables.WearableError as e:
                     msg = str(e)
             else:
@@ -105,10 +109,22 @@ text-decoration:none;padding:13px 26px;border-radius:14px;font-weight:600}}</sty
             base = f"https://{request.host}"
         return base.rstrip("/")
 
+    async def _wear_welcome(self, pid: str) -> dict:
+        """Connected: bring the numbers in, then say so in Chat with what came (so you know it worked)."""
+        from .. import reach, wearables
+        c = await asyncio.to_thread(wearables.check, pid)
+        cid = reach.main_chat(self.core.db)
+        tid = self.core.db.create_task(0, f"{c['name']} connected", None, "yolkee", None, cid)
+        self.core.db.update_task(tid, status="done", label="Health", result=wearables.welcome(c))
+        await self.core.emit("created", tid, pos=0)
+        await self.core.emit("finished", tid, ok=True, text="", files=[], denials=[], approvals=[], can_continue=False)
+        self._fresh("health*")
+        return c
+
     def _wear_sync_quiet(self, pid: str) -> None:
         from .. import wearables
         try:
-            wearables.sync(pid)
+            wearables.sync(pid, 3 if time.time() - (wearables._get(pid).get("synced") or 0) < 6 * 3600 else 56)
         except Exception as e:
             log.info("wearable sync %s: %s", pid, e.__class__.__name__)
 
@@ -116,12 +132,35 @@ text-decoration:none;padding:13px 26px;border-radius:14px;font-weight:600}}</sty
         from .. import wearables
         await self.health_setup(request)                   # makes sure the private link address is known
         rows = await asyncio.to_thread(wearables.status)
-        for r in rows:                                     # keep them fresh: twice a day, when you open Health
-            if r["connected"] and time.time() - (r["synced"] or 0) > 12 * 3600:
+        for r in rows:                                     # opening Health: the last few days again if it's been 5 minutes
+            if r["connected"] and time.time() - (r["synced"] or 0) > 300:
                 asyncio.get_running_loop().run_in_executor(None, self._wear_sync_quiet, r["id"])
         base = self._public_base(request)
         return web.json_response({"apps": rows, "redirect": f"{base}/connect/callback" if base else "",
                                   "other": wearables.NOT_OFFERED})
+
+    async def _wear_auto(self, request: web.Request, pid: str) -> dict:
+        from .. import wearables, wearsetup
+        if pid not in wearsetup.AUTO:
+            raise wearables.WearableError("Set this one up by hand.")
+        base = self._public_base(request)
+        if not base:
+            raise wearables.WearableError("The private link is off.")
+        email = str(switches.get("book_email") or self.cfg.mail_from or self.core.identity.profile().get("email") or "")
+        cid = self._main_chat()
+        if not cid:
+            cid = self.core.db.create_chat()
+            self.core.db.set_setting("main_chat", str(cid))
+        name = wearables.PROVIDERS[pid]["name"]
+        tid = self.core.db.create_task(self.cfg.allowed_user_id or 0, f"Set up {name} for me", None, "web", None, cid)
+        self.core.db.update_task(tid, status="running")
+        await self.core.emit("created", tid, pos=0)
+        job = wearsetup.Setup(self.core, self.chrome, pid, f"{base}/connect/callback", email, cid, tid)
+        jobs = self.__dict__.setdefault("_wear_jobs", set())    # held here, so the running setup isn't dropped
+        j = asyncio.get_running_loop().create_task(job.go())
+        jobs.add(j)
+        j.add_done_callback(jobs.discard)
+        return {"ok": True, "chat_id": cid, "id": tid}
 
     async def wear_op(self, request: web.Request) -> web.Response:
         from .. import connectors, wearables
@@ -138,6 +177,8 @@ text-decoration:none;padding:13px 26px;border-radius:14px;font-weight:600}}</sty
                 if not base:
                     return web.json_response({"error": "The private link is off."}, status=400)
                 return web.json_response({"url": wearables.start(pid, f"{base}/connect/callback")})
+            if op == "auto":                                  # "Set it up for me": a message in your chat, done in your Chrome
+                return web.json_response(await self._wear_auto(request, pid))
             if op == "sync":
                 n = await asyncio.to_thread(wearables.sync, pid)
                 return web.json_response({"ok": True, "weeks": n})

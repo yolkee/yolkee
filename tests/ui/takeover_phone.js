@@ -1,5 +1,5 @@
-// On iPhone, Take Over opens the page itself (full size, in Safari or the site's own app), not a picture of the Mac:
-// one button, then Done tells Yolkee to carry on.
+// On iPhone, Take Over opens the page full screen, live and laid out for the phone (your Mac's Chrome, signed in as
+// you): one button, then Done tells Yolkee to carry on.
 process.on("unhandledRejection",e=>{console.log("REJ",e&&e.message);});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2]||"yolkee/static/index.html","utf8");const errs=[];
@@ -20,21 +20,16 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat/5",runScripts:"dange
   w.URL.createObjectURL=()=>"blob:x";w.URL.revokeObjectURL=()=>{};w.EventSource=class{close(){}addEventListener(){}};}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(3000);const d=dom.window.document,w=dom.window;w.eval("S.chrome={connected:true,ready:true,use:true};renderChat()");await W(400);
- const take=()=>d.querySelector('[data-lwopen="77"]');
- ok(take()&&take().tagName==="A"&&take().href==="https://food.example.com/checkout"&&take().target==="_blank","while it works: Take Over is the page's own address");
- take().dispatchEvent(new w.MouseEvent("click",{bubbles:true,cancelable:true}));await W(300);
+ const take=()=>d.querySelector('[data-lwfull="77"]');
+ ok(take()&&/Take Over/.test(take().textContent),"while it works: one Take Over");
+ take().click();await W(400);
  ok(posts.some(p=>p[0]==="/api/chrome/hold"&&/"on":true/.test(p[1])),"…and Yolkee waits while it's yours");
- const ctl=d.querySelector('[data-lwctl="77"]');
- ok(ctl&&/Your turn on iPhone/.test(ctl.textContent)&&!ctl.querySelector("[data-lwform]")&&ctl.querySelector("[data-lwdone]"),"no tiny remote page: just Open and Done");
- ctl.querySelector("[data-lwdone]").click();await W(300);
- ok(posts.some(p=>p[0]==="/api/chrome/hold"&&/"on":false/.test(p[1])),"Done: Yolkee carries on");
+ ok(d.querySelector(".tkfull .cp"),"the page full screen on the iPhone, live");
+ d.querySelector("#tkfDone").click();await W(400);
+ ok(posts.some(p=>p[0]==="/api/chrome/hold"&&/"on":false/.test(p[1]))&&!d.querySelector(".tkfull"),"Done: Yolkee carries on");
  w.eval("S.msgs.forEach(m=>{if(m.id===77)m.approvals=["+JSON.stringify(TK)+"]});renderChat()");await W(400);
- const card=d.querySelector('.card[data-kind="takeover"]'),open=card&&card.querySelector("[data-tkopen]");
- ok(d.querySelectorAll('[data-lwopen],[data-lwtake],[data-act="takeover"],[data-tkopen]').length===1,"asked to take over: one button, not two");
- ok(open&&open.href==="https://food.example.com/checkout"&&/Open on iPhone/.test(open.textContent),"the card opens the page on the iPhone");
- open.dispatchEvent(new w.MouseEvent("click",{bubbles:true,cancelable:true}));await W(100);
- const done=card.querySelector('[data-act="approve"]');
- ok(open.hidden&&done&&!done.hidden,"after opening it: Done");
- done.click();await W(400);
- ok(posts.some(p=>p[0]==="/api/approvals/9/approve"),"Done tells Yolkee to carry on");
- console.log(errs.length?"\nFAILED: "+errs.join(" | "):"\nall good");process.exit(0);})();
+ const card=d.querySelector('.card[data-kind="takeover"]');
+ ok(d.querySelectorAll('[data-lwfull],[data-lwtake],[data-act="takeover"],[data-tkopen]').length===1,"asked to take over: one button, not two");
+ card.querySelector('[data-act="takeover"]').click();await W(500);
+ ok(d.querySelector(".tkfull"),"the card's Take Over opens it full screen too");
+ console.log(errs.length?"\nFAILED: "+errs.join(" | "):"\nall good");process.exit(errs.length?1:0);})();

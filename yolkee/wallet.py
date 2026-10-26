@@ -114,7 +114,8 @@ def _del_secret(cid: str) -> None:
         pass
 
 
-def add(number: str, exp: str, cvc: str = "", name: str = "", label: str = "") -> dict:
+def add(number: str, exp: str, cvc: str = "", name: str = "", label: str = "", agent: bool = False, per: float = 0,
+        month: float = 0) -> dict:
     d = re.sub(r"\D", "", number or "")
     if not luhn(d) or len(d) > 19:
         raise ValueError("That card number doesn't look right.")
@@ -130,19 +131,80 @@ def add(number: str, exp: str, cvc: str = "", name: str = "", label: str = "") -
         _put_secret(cid, json.dumps({"number": d, "cvc": c}))
         row = {"id": cid, "brand": brand(d), "last4": d[-4:], "exp": f"{mm}/{yy}", "name": " ".join(str(name).split())[:60],
                "label": " ".join(str(label).split())[:30], "added": (old or {}).get("added", int(time.time()))}
+        if agent:                                          # the one card just for Yolkee, with its own limits
+            for r in rows:
+                r.pop("agent", None)
+            row.update(agent=True, per=_amount(per), month=_amount(month), spent=(old or {}).get("spent", []))
         rows = [r for r in rows if r["id"] != cid] + [row]
-        if not any(r.get("default") for r in rows):
+        if not agent and not any(r.get("default") for r in rows if not r.get("agent")):
             row["default"] = True
         _save(rows)
     d = c = ""
     return row
 
 
+# ---- the Agent Card: a card made just for Yolkee (a virtual card from your bank, Privacy.com and the like), with a
+# limit for each purchase and for each month. A purchase over either is stopped before the card reaches the page.
+def _amount(v) -> float:
+    try:
+        return max(0.0, round(float(re.sub(r"[^\d.]", "", str(v or "")) or 0), 2))
+    except ValueError:
+        return 0.0
+
+
+def dollars(text: str) -> float | None:
+    """$1,234.50 → 1234.5 (the largest amount in the text: the total)."""
+    vals = [float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d{1,2})?", str(text or ""))]
+    return max(vals) if vals else None
+
+
+def agent_card() -> dict | None:
+    return next((r for r in items() if r.get("agent")), None)
+
+
+def _this_month(row: dict, now: float | None = None) -> float:
+    m = time.strftime("%Y-%m", time.localtime(now or time.time()))
+    return round(sum(a for t, a in row.get("spent", []) if time.strftime("%Y-%m", time.localtime(t)) == m), 2)
+
+
+def agent_check(cid: str, amount: float | None) -> str:
+    """Why this purchase can't go on the Agent Card ("" when it can)."""
+    row = next((r for r in items() if r["id"] == cid), None)
+    if not row or not row.get("agent"):
+        return ""
+    if amount is None:
+        return "The Agent Card needs the order total first."
+    if row.get("per") and amount > row["per"]:
+        return f"${amount:,.2f} is over the Agent Card's ${row['per']:,.0f} limit for one purchase."
+    if row.get("month") and _this_month(row) + amount > row["month"]:
+        return f"That would go over the Agent Card's ${row['month']:,.0f} for this month."
+    return ""
+
+
+def agent_spend(cid: str, amount: float, now: float | None = None) -> None:
+    with _lock:
+        rows = items()
+        for r in rows:
+            if r["id"] == cid and r.get("agent"):
+                r["spent"] = [s for s in r.get("spent", []) if (now or time.time()) - s[0] < 400 * 86400] + [[now or time.time(), amount]]
+        _save(rows)
+
+
+def set_limits(cid: str, per, month) -> None:
+    with _lock:
+        rows = items()
+        for r in rows:
+            if r["id"] == cid and r.get("agent"):
+                r["per"], r["month"] = _amount(per), _amount(month)
+        _save(rows)
+
+
 def remove(cid: str) -> None:
     with _lock:
         rows = [r for r in items() if r["id"] != cid]
-        if rows and not any(r.get("default") for r in rows):
-            rows[0]["default"] = True
+        normal = [r for r in rows if not r.get("agent")]
+        if normal and not any(r.get("default") for r in normal):
+            normal[0]["default"] = True
         _save(rows)
         _del_secret(cid)
 
@@ -176,8 +238,10 @@ def prefer() -> str:
 
 def view() -> dict:
     rows = sorted(items(), key=lambda r: (not r.get("default"), -r.get("added", 0)))
-    return {"cards": [{k: r.get(k, "") for k in ("id", "brand", "last4", "exp", "name", "label")} | {"default": bool(r.get("default"))}
-                      for r in rows], "prefer": prefer()}
+    out = lambda r: {k: r.get(k, "") for k in ("id", "brand", "last4", "exp", "name", "label")} | {"default": bool(r.get("default"))}
+    ag = agent_card()
+    return {"cards": [out(r) for r in rows if not r.get("agent")], "prefer": prefer(),
+            "agent": out(ag) | {"per": ag.get("per", 0), "month": ag.get("month", 0), "spent": _this_month(ag)} if ag else None}
 
 
 # ---- scan a card: a photo read on this Mac by Apple's own text recognition. The photo is never kept and never sent to

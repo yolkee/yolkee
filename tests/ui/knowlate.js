@@ -18,7 +18,7 @@ knowAt=Date.now()+4000;   // Home is drawn and settled well before this
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(2500);const d=dom.window.document,w=dom.window,v=d.querySelector("#v-chat");
  const heads=()=>[...v.querySelectorAll("h3")].map(x=>x.textContent.trim());
- const first=heads();ok(first.includes("Ask Yolkee")&&!first.includes("Right Now"),"Home is on screen, no Right Now yet: "+first.join(", "));
+ const first=heads();ok(v.querySelector("#helloH")&&!first.includes("Right Now"),"Home is on screen, no Right Now yet: "+first.join(", "));
  const seen=[];const mo=new w.MutationObserver(()=>seen.push(heads().join(",")));mo.observe(v,{childList:true,subtree:true});
  await W(2500);mo.disconnect();
  ok(!seen.some(h=>/Right Now/.test(h)),"the answer comes in late: nothing pops in above Ask");

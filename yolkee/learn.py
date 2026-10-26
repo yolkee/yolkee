@@ -388,6 +388,9 @@ async def loop(core) -> None:
         try:
             if core.current is None and core.queue.empty() and await asyncio.to_thread(due):
                 await run(core)
+            from . import digest                                 # no summary yet: make the first one now, not tonight
+            if core.current is None and core.queue.empty() and not digest.text() and len(core.identity.facts()) >= 5:
+                await digest.run(core)
         except Exception as e:                                   # never take the service down
             log.warning("learning failed: %s", e)
         await asyncio.sleep(1800)

@@ -628,11 +628,8 @@ class HealthRoutes:
         return random.choice(["No worries 💛 ", "That's okay, rest is part of it 💛 ", "All good 💛 "]) + alt
 
     def _goal_chat(self) -> int:
-        cid = int(self.core.db.get_setting("goal_chat") or 0)
-        if not cid or not self.core.db.get_chat(cid):
-            cid = self.core.db.create_chat("Goals")
-            self.core.db.set_setting("goal_chat", str(cid))
-        return cid
+        from .. import reach
+        return reach.main_chat(self.core.db)
 
     @staticmethod
     def nudge_text(g: dict) -> str:

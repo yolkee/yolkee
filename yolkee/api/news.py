@@ -21,13 +21,49 @@ class NewsRoutes:
         if st and st["paragraphs"]:
             return web.json_response(st)
         url = request.query.get("url", "")
+        got = self.__dict__.setdefault("_arts", {}).get(url)
+        if got:                                            # read ahead while you were on the list: instant
+            return web.json_response(got)
         if not switches.get("browser"):
             return web.json_response({"error": "off"}, status=400)
         try:
-            art = await asyncio.wait_for(self.browser.read_article(url), 40)
+            art = await self._read_once(url)
         except Exception as e:
             return web.json_response({"error": str(e)[:200]}, status=400)
         return web.json_response(art)
+
+    async def _read_once(self, url: str) -> dict:
+        """One story read on the Mac, kept for the day (the same story is never read twice at once)."""
+        arts, busy = self.__dict__.setdefault("_arts", {}), self.__dict__.setdefault("_arts_busy", {})
+        if url in arts:
+            return arts[url]
+        if url not in busy:
+            busy[url] = asyncio.ensure_future(asyncio.wait_for(self.browser.read_article(url), 40))
+        try:
+            art = await asyncio.shield(busy[url])
+        finally:
+            if busy.get(url) is not None and busy[url].done():
+                busy.pop(url, None)
+        if art and art.get("paragraphs"):
+            if len(arts) > 150:
+                arts.pop(next(iter(arts)))
+            arts[url] = art
+        return art
+
+    async def _read_ahead(self, urls: list[str]) -> None:
+        """Today's stories, read one at a time in the background, so opening one doesn't wait."""
+        if self.__dict__.get("_ahead_on"):
+            return
+        self._ahead_on = True
+        try:
+            for u in urls[:10]:
+                if u and u not in self.__dict__.get("_arts", {}) and switches.get("browser"):
+                    try:
+                        await self._read_once(u)
+                    except Exception:
+                        pass
+        finally:
+            self._ahead_on = False
 
     async def feed_key(self, request: web.Request) -> web.Response:
         from .. import feed
@@ -87,8 +123,20 @@ class NewsRoutes:
         return web.json_response({"ok": True, **out})
 
     async def _notify(self, title: str, body: str, url: str = "/", tag: str = "") -> None:
-        if self.push and self.push.devices():
-            await self.push.send(title, body, url, tag=tag)
+        """Every nudge from Yolkee: through one gate (reach.py) for timing, how many, and your language."""
+        await self._gate()(title, body, url, tag)
+
+    def _gate(self):
+        g = self.__dict__.get("_reach")
+        if g is None:
+            from .. import reach
+            g = self._reach = reach.Gate(self._push_now)
+        return g
+
+    async def _push_now(self, title: str, body: str, url: str = "/", tag: str = "") -> None:
+        """Out through every way you're reachable: a notification, and (with Text Me on) a text to yourself, which
+        reaches your iPhone even when the app isn't on your Home Screen (a browser can't get notifications)."""
+        await self._tell(title, body, url, tag)
 
     # ------------------------------------------------------------------ files and photos found for you
     async def file_get(self, request: web.Request) -> web.Response:
@@ -153,6 +201,14 @@ class NewsRoutes:
         if not i:
             raise web.HTTPNotFound()
         return web.json_response({"ok": True, "what": i.get("what", "")})
+
+    async def package_got(self, request: web.Request) -> web.Response:
+        from .. import packages
+        i = await asyncio.to_thread(packages.got, request.match_info["pid"])
+        if not i:
+            raise web.HTTPNotFound()
+        self._fresh("home")
+        return web.json_response({"ok": True})
 
     async def package_pin(self, request: web.Request) -> web.Response:
         from .. import packages
@@ -284,10 +340,8 @@ class NewsRoutes:
             except Exception as e:
                 log.warning("meeting notes: %s", e)
                 out = {"ok": False, "text": "I couldn't write up that meeting. The transcript is saved on your Mac."}
-            cid = int(self.core.db.get_setting("meetings_chat") or 0)
-            if not cid or not self.core.db.get_chat(cid):
-                cid = self.core.db.create_chat("Meetings")
-                self.core.db.set_setting("meetings_chat", str(cid))
+            from .. import reach
+            cid = reach.main_chat(self.core.db)
             tid = self.core.db.create_task(0, f"Notes: {out.get('title') or m['title']}", None, "yolkee", None, cid)
             self.core.db.update_task(tid, status="done", result=out["text"])
             await self.core.emit("done", tid)
@@ -300,7 +354,45 @@ class NewsRoutes:
     # ------------------------------------------------------------------ briefing: AI research on your topics
     async def briefing_view(self, request: web.Request) -> web.Response:
         from .. import briefing
-        return web.json_response(await asyncio.to_thread(briefing.view))
+        v = await asyncio.to_thread(briefing.view)
+        try:
+            asyncio.create_task(self._read_ahead([it.get("url", "") for it in v.get("items", [])]))
+        except Exception:
+            pass
+        return web.json_response(v)
+
+    # ------------------------------------------------------------------ the morning show (podcast.py)
+    async def podcast_view(self, request: web.Request) -> web.Response:
+        from .. import podcast
+        ep = podcast.latest()
+        busy = bool(self.__dict__.get("_pod_busy"))
+        return web.json_response({"settings": podcast.settings(), "lengths": list(podcast.LENGTHS), "making": busy,
+                                  "episode": ({k: ep[k] for k in ("date", "title", "secs", "minutes", "made", "hosts", "lines")}
+                                              | {"url": f"/api/podcast/audio?date={ep['date']}"}) if ep else None})
+
+    async def podcast_set(self, request: web.Request) -> web.Response:
+        from .. import podcast
+        b = await request.json()
+        s = podcast.set_settings(**{k: b[k] for k in ("minutes", "on", "at") if k in b})
+        if b.get("make") and not self.__dict__.get("_pod_busy"):     # make one now (a few minutes)
+            async def go():
+                self._pod_busy = True
+                try:
+                    await podcast.make(self.core, s["minutes"])
+                except Exception as e:
+                    log.warning("morning show: %s", e)
+                finally:
+                    self._pod_busy = False
+                    self._fresh("news")
+            asyncio.create_task(go())
+        return web.json_response({"settings": s, "making": bool(b.get("make")) or bool(self.__dict__.get("_pod_busy"))})
+
+    async def podcast_audio(self, request: web.Request) -> web.StreamResponse:
+        from .. import podcast
+        p = podcast.audio(request.query.get("date", ""))
+        if not p:
+            raise web.HTTPNotFound()
+        return web.FileResponse(p, headers={"Content-Type": "audio/mp4", "Cache-Control": "private, max-age=86400"})
 
     async def briefing_times(self, request: web.Request) -> web.Response:
         """When your news comes (up to 4 times a day, or none)."""
@@ -527,7 +619,7 @@ class NewsRoutes:
         from .. import report
         return web.json_response({"reports": await asyncio.to_thread(report.recent, 14),
                                   "morning": switches.get("brief_morning") or "", "evening": switches.get("brief_evening") or "",
-                                  "chat": int(self.core.db.get_setting("brief_chat") or 0)})
+                                  "chat": __import__("yolkee.reach", fromlist=["x"]).main_chat(self.core.db)})
 
     async def report_get(self, request: web.Request) -> web.Response:
         from .. import report
@@ -605,7 +697,7 @@ class NewsRoutes:
                 who = re.sub(r"\s*<.*", "", f["from"]).strip('" ') or "Email"
                 who = {"call": f"Missed call · {who}", "text": who}.get(f.get("src"), who)
                 more = f" (+{len(found) - 3} more)" if k == 2 and len(found) > 3 else ""
-                await self.push.send(who, (f["why"] or f["subject"]) + more, "/#/inbox", tag=f"mail-{f['id']}")
+                await self._notify(who, (f["why"] or f["subject"]) + more, "/#/inbox", tag=f"mail-{f['id']}")
 
     async def mail_link(self, request: web.Request) -> web.Response:
         from .. import mailindex
@@ -642,6 +734,8 @@ class NewsRoutes:
             m = await asyncio.to_thread(mailer.read_mail, mid, 20000)
         except mailer.MailError as e:
             return web.json_response({"error": str(e)}, status=400)
+        from .. import links                                    # join, track, call, directions, copy a code: one tap each
+        m["actions"] = links.find(f"{m.get('subject', '')}\n{m.get('body', '')}")
         return web.json_response(m)
 
     async def calendar_change(self, request: web.Request) -> web.Response:
@@ -672,6 +766,22 @@ class NewsRoutes:
         msg = ("Choose Google and sign in. Turn on Mail, Contacts and Calendars." if self.on_mac(request) else
                "Opened on your Mac. Choose Google there and sign in.")
         return web.json_response({"ok": True, "message": msg})
+
+    async def about_view(self, request: web.Request) -> web.Response:
+        from .. import digest
+        return web.json_response({**digest.view(), "running": bool(self.__dict__.get("_about_busy"))})
+
+    async def about_refresh(self, request: web.Request) -> web.Response:
+        """Update now (it also rewrites itself each night while you're away)."""
+        from .. import digest
+        if self.__dict__.get("_about_busy"):
+            return web.json_response({**digest.view(), "running": True})
+        self._about_busy = True
+        try:
+            ok = await digest.run(self.core)
+        finally:
+            self._about_busy = False
+        return web.json_response({**digest.view(), "ok": ok, "running": False})
 
     async def learned_view(self, request: web.Request) -> web.Response:
         from .. import learn

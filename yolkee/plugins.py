@@ -242,7 +242,7 @@ async def loop(core, notify=None) -> None:
         try:
             for p, r in due():
                 mark_ran(p["id"], r["id"], datetime.now().strftime("%Y-%m-%d"))
-                cid = core.db.create_chat(f"{p['name']} · {r['label']}"[:60])
+                cid = __import__("yolkee.reach", fromlist=["x"]).main_chat(core.db)   # your one conversation
                 source = "plugin" if "your-data" in p["capabilities"] else "plugin-web"
                 await core.submit(routine_prompt(p, r), source, core.cfg.allowed_user_id, thread_id=cid,
                                   label=r["label"])
