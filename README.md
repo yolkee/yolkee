@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  <sub>English · <a href="docs/readme/README.zh-CN.md">中文</a></sub>
+</p>
+
+<p align="center">
   <strong>The AI agent that runs on your Mac.</strong><br/>
   It works in your own Chrome, with your mail, calendar and files, using the AI you already have.<br/>
   Ask from your iPhone. Your data stays home.
@@ -21,6 +25,18 @@
 <p align="center">
   <img src="docs/assets/readme/hero.jpg" alt="Yolkee on iPhone: the Home screen, a chat with an approval card, and today's health" width="960" />
 </p>
+
+## Not another cloud agent
+
+Yolkee works where your logins, files and AI already live.
+
+| | **Yolkee** | Cloud agents |
+|---|---|---|
+| Runs on | Your Mac | Their servers |
+| Browser | Your own Chrome, signed in | A fresh one, signed out |
+| Your data | Stays on your Mac | Uploaded to them |
+| The AI | The one you already have, or a free one on your Mac | A new subscription |
+| Code | Open source | Closed |
 
 ## Features
 
@@ -110,13 +126,20 @@ up when there's something new.
 - **Money (optional).** Read-only bank and card data through your own Plaid keys. It never moves money.
 - **An Agent Card.** Give Yolkee its own card with a per-purchase and monthly limit, for the shopping you let it do.
 - **Take Over.** Watch the agent's Chrome from your phone and take the wheel when a site needs you.
-- **Friends, Yolkee to Yolkee.** Plans and gifts worked out over iMessage between your Yolkee and theirs, signed
-  with their key. Nothing is booked until you both say yes.
 - **Connections.** Notion, GitHub, Linear, Stripe and more in one tap, Zapier for 7,000+ apps, any MCP server.
 - **Share your free times.** A link that shows when you're busy (never what); people pick a time.
 - **Your other computers.** Join a Linux box, a Windows PC or another Mac as a node, with a Docker sandbox.
 - **Works when the Mac is off.** Pages you opened stay on your phone; messages wait until the Mac is back.
 - **AG-UI.** Bring your own front end at `POST /api/agui`, with the same sign-in and approval cards.
+
+### Friends: your Yolkee works it out with theirs
+
+Plans, gifts and favours between friends happen over iMessage, Yolkee to Yolkee. You just say yes.
+
+- Only friends you add, checked by their key
+- Shares when you're free, never what you're doing
+- Nothing is booked until you both say yes
+- No server in between
 
 ---
 
@@ -141,7 +164,7 @@ phone numbers and card numbers for stand-ins before anything leaves the Mac. Mor
 
 ---
 
-## Install
+## Hatch your own
 
 **Mac:** macOS 14 or later, Apple silicon or Intel, with Google Chrome. **iPhone (optional):** Safari, and
 [Tailscale](https://tailscale.com) (free) so the phone reaches your Mac privately.
@@ -179,6 +202,14 @@ How it's protected: [SECURITY.md](SECURITY.md).
 
 ---
 
+## Roadmap
+
+| Now | Next | Later |
+|---|---|---|
+| **First public release:** Mac, iPhone and Chrome | **More skills:** add-ons made by the community | **All your computers:** Windows and Linux, too |
+
+The details are in [docs/ROADMAP.md](docs/ROADMAP.md). Ideas are welcome in [issues](https://github.com/yolkee/yolkee/issues).
+
 ## Community & support
 
 - **Ideas and bugs:** [open an issue](https://github.com/yolkee/yolkee/issues), or in the app: **Profile → Report a
@@ -202,6 +233,10 @@ tests/             pytest with fake AI tools: python3 -m pytest -q
 <a href="https://github.com/yolkee/yolkee/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=yolkee/yolkee" alt="Yolkee contributors" />
 </a>
+
+<p align="center">
+  <a href="https://star-history.com/#yolkee/yolkee&Date"><img src="https://api.star-history.com/svg?repos=yolkee/yolkee&type=Date" alt="Star history for yolkee/yolkee" width="720" /></a>
+</p>
 
 ## License
 
