@@ -125,11 +125,11 @@ _from_mail: dict[str, tuple[float, dict | None]] = {}
 def join_from_mail(title: str, start: str, personal: bool = False) -> dict | None:
     """The join link from this meeting's email (same title, sent in the two weeks before). personal: only your own
     link from the registration confirmation (never another registration page). Found once; a miss is looked at
-    again every two minutes, since the confirmation comes by mail a little after you register."""
+    again the moment new mail arrives (forget_misses), or after ten minutes."""
     import time as _t
     key = f"{title}|{start[:10]}|{personal}"
     hit = _from_mail.get(key)
-    if hit and (hit[1] or _t.time() - hit[0] < 120):
+    if hit and (hit[1] or _t.time() - hit[0] < 600):          # new mail clears a miss at once (forget_misses)
         return hit[1]
     found = None
     t = re.sub(r"^(?:updated invitation|invitation|fwd?|re)\s*:\s*", "", clean_title(title or ""), flags=re.I).strip()
@@ -145,6 +145,13 @@ def join_from_mail(title: str, start: str, personal: bool = False) -> dict | Non
             found = None
     _from_mail[key] = (_t.time(), found)
     return found
+
+
+def forget_misses() -> None:
+    """New mail arrived: every meeting whose link wasn't found yet is looked for again right away (a registration
+    confirmation turns Register into Join within seconds of landing)."""
+    for k in [k for k, (_, v) in _from_mail.items() if v is None]:
+        _from_mail.pop(k, None)
 
 
 def enrich(events: list[dict], mail: bool = True, limit: int = 12) -> list[dict]:

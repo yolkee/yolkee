@@ -128,7 +128,9 @@ def test_a_registration_link_says_register_then_your_own_link_from_the_confirmat
     ev = lambda: links.enrich([{"title": reg, "start": "2026-10-27T13:00", "invited": True}])[0]
     box.append("Register here: https://example.zoom.us/meeting/register/tJ0kcuGorz8sE9aB")   # the invite itself
     assert ev()["join"].get("register")                               # not registered yet: still Register
-    links._from_mail.clear()
+    box.append("Hi Alex, an unrelated note.")
+    assert ev()["join"].get("register")                               # looked at once; not looked at again until…
+    links.forget_misses()                                             # …new mail arrives: then at once
     box.append("Hi Alex, thank you for registering for Lab training. Join from PC, Mac, iPad: "
                "https://example.zoom.us/w/93012345678?tk=AbCdEf123 Passcode: 449120")
     e = ev()
