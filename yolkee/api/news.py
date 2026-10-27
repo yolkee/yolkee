@@ -551,7 +551,8 @@ class NewsRoutes:
                 raise ValueError("Check the hours.")
             name = (brief.you_name(self.core.identity) or "").split(" ")[0]
             out = await asyncio.to_thread(booking.make_link, name, email, minutes, days, hours,
-                                          bool(body.get("weekends")), str(body.get("tz", ""))[:60])
+                                          bool(body.get("weekends")), str(body.get("tz", ""))[:60], None,
+                                          bool(body.get("group")), str(body.get("title", ""))[:60])
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
         except Exception as e:
@@ -561,6 +562,11 @@ class NewsRoutes:
             switches.put("book_email", email)
         log.info("free-times link made: %s min, %s days", minutes, days)
         return web.json_response(out)
+
+    async def booking_groups(self, request: web.Request) -> web.Response:
+        """Your group links: who replied and the best times so far."""
+        from .. import booking
+        return web.json_response({"groups": await asyncio.to_thread(booking.groups)})
 
     async def mail_important(self, request: web.Request) -> web.Response:
         from .. import mailwatch

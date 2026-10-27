@@ -73,3 +73,35 @@ def test_without_a_page_the_times_go_as_text(tmp_path, monkeypatch):
     monkeypatch.setattr(booking, "page_url", lambda: "")
     out = booking.make_link("Sam", "sam@example.org", 30, 7, (9, 18), False, now=datetime(2026, 10, 16, 8, 20))
     assert out["url"] == "" and "Mon, Oct 19: 9–10 AM, 1–6 PM" in out["text"] and "Sat" not in out["text"]
+
+
+def test_a_group_link_tallies_everyones_times(tmp_path, monkeypatch):
+    now = datetime.now().replace(minute=0, second=0, microsecond=0) + timedelta(days=1)
+    now = now.replace(hour=8)
+    make_booking(tmp_path, monkeypatch, [])
+    out = booking.make_link("Alex", "alex@example.org", 60, 7, (9, 18), True, "", now=now, group=True, title="Book club")
+    d = unpack(out["url"])
+    assert d["g"] == 1 and d["t"] == "Book club" and "busy" not in json.dumps(d)
+    s0 = d["s"]
+    tue2, wed10 = int((now + timedelta(hours=6)).timestamp()), int((now + timedelta(days=1, hours=2)).timestamp())
+    off = lambda t: _b36(t // 60 - s0)
+
+    def reply(who, addr, *ts):
+        line = f"YK-POLL v1 k={d['k']} d=60 at={'.'.join(off(t) for t in ts)} name={who}"
+        return booking.handle(f"{who} <{addr}>", "These times work.\n" + line)
+    r = reply("Sam", "sam@example.org", tue2, wed10)
+    assert r["ok"] and r["poll"] and r["people"] == 1 and "Book club" in r["why"]
+    r = reply("Mia", "mia@example.org", tue2)
+    assert r["best"][0]["at"] == tue2 and r["best"][0]["n"] == 2 and set(r["best"][0]["who"]) == {"Sam", "Mia"}
+    r = reply("Sam", "sam@example.org", wed10)                       # Sam changed their mind: the latest counts
+    assert r["people"] == 2 and r["best"][0]["n"] == 1
+    g = booking.groups()[0]
+    assert g["title"] == "Book club" and {p["email"] for p in g["people"]} == {"sam@example.org", "mia@example.org"}
+    assert not booking.handle("X <x@example.org>", "YK-POLL v1 k=notmine12 d=60 at=a name=X")["ok"]
+    monkeypatch.setattr(booking, "_busy", lambda a, b: [(tue2, tue2 + 3600)])           # you got busy at that time
+    r = reply("Leo", "leo@example.org", tue2, wed10)                                    # so Leo's Tuesday isn't kept
+    assert r["best"][0]["at"] == wed10 and set(r["best"][0]["who"]) == {"Sam", "Leo"}
+
+
+def _b36(n):
+    return booking._b36(n)

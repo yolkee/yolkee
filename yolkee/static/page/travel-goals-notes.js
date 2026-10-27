@@ -540,12 +540,15 @@ function bindHello(el){
 
 async function freeTimesSheet(){   // a link others open to pick a time; they see only when you're busy, never what
   let info={email:"",emails:[]}; try{info=await api("/api/booking");}catch{}
-  const st={minutes:30,days:7,from:9,to:18,weekends:false};
+  const st={minutes:30,days:7,from:9,to:18,weekends:false,group:0};
   const seg=(k,opts)=>`<div class="seg" data-seg="${k}" style="margin:0 16px 4px">${opts.map(([v,l])=>`<button data-v="${v}" class="${st[k]==v?"on":""}">${l}</button>`).join("")}</div>`;
   const hr=h=>new Date(2026,0,1,h).toLocaleTimeString("en-US",{hour:"numeric"});
   const sel=(id,v,r)=>`<select class="ft-sel" id="${id}">${r.map(h=>`<option value="${h}" ${h===v?"selected":""}>${hr(h)}</option>`).join("")}</select>`;
   sheet({title:"Share My Free Times",left:"Cancel",body:`<div id="ftBox">
-      <div class="section" style="margin-top:12px"><h3>Meeting length</h3>${seg("minutes",[[15,"15 min"],[30,"30 min"],[45,"45 min"],[60,"1 hour"]])}</div>
+      <div class="section" style="margin-top:12px"><h3>With</h3>${seg("group",[[0,"One Person"],[1,"A Group"]])}
+        <div id="ftTW" hidden><div class="list" style="margin-top:8px"><label class="row ft-row"><span class="txt"><b style="font-weight:400">For</b></span>
+          <input class="ft-sel" id="ftTitle" placeholder="Book club" maxlength="60" autocomplete="off" style="text-align:right"></label></div></div></div>
+      <div class="section"><h3>Meeting length</h3>${seg("minutes",[[15,"15 min"],[30,"30 min"],[45,"45 min"],[60,"1 hour"]])}</div>
       <div class="section"><h3>Show</h3>${seg("days",[[7,"Next week"],[14,"Two weeks"]])}</div>
       <div class="section"><div class="list">
         <label class="row ft-row"><span class="txt"><b style="font-weight:400">From</b></span>${sel("ftFrom",9,[...Array(16)].map((_,i)=>i+6))}</label>
@@ -557,14 +560,18 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
       <p class="foot" id="ftErr" style="color:var(--red);text-align:center" hidden></p>
       <div style="padding:4px 16px 20px"><button class="btn-wide" id="ftGo">Create Link</button></div></div>`,
     onOpen:sh=>{
-      sh.querySelectorAll("[data-seg]").forEach(g=>g.querySelectorAll("button").forEach(b=>b.onclick=()=>{st[g.dataset.seg]=+b.dataset.v;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));}));
+      sh.querySelectorAll("[data-seg]").forEach(g=>g.querySelectorAll("button").forEach(b=>b.onclick=()=>{st[g.dataset.seg]=+b.dataset.v;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+        sh.querySelector("#ftTW").hidden=!st.group;}));   // a group: everyone marks what works, Yolkee finds the best time
       sh.querySelector("#ftGo").onclick=async e=>{const b=e.currentTarget,err=sh.querySelector("#ftErr");err.hidden=true;
         if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sh.querySelector("#ftEmail").value.trim())){err.textContent="Add the email address requests should go to.";err.hidden=false;sh.querySelector("#ftEmail").focus();return;}
         if(+sh.querySelector("#ftFrom").value>=+sh.querySelector("#ftTo").value){err.textContent="Pick an end time after the start.";err.hidden=false;return;}
         b.disabled=true;b.textContent="Making your link…";
         try{const j=await post("/api/booking/link",{minutes:st.minutes,days:st.days,from:+sh.querySelector("#ftFrom").value,to:+sh.querySelector("#ftTo").value,
-            weekends:sh.querySelector('[data-sw="ftWk"]')?.checked||false,email:sh.querySelector("#ftEmail").value.trim(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone});
-          const msg=j.url?`Here's when I'm free. Pick a time that works for you: ${j.url}`:`Here's when I'm free:\n\n${j.text}\n\nLet me know what works for you.`;
+            weekends:sh.querySelector('[data-sw="ftWk"]')?.checked||false,email:sh.querySelector("#ftEmail").value.trim(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,
+            group:!!st.group,title:sh.querySelector("#ftTitle").value.trim()});
+          const what=sh.querySelector("#ftTitle").value.trim();
+          const msg=j.url?(st.group?`${what?what+": w":"W"}hich times work for you? Tap them here and I'll find the one that suits everyone: ${j.url}`
+            :`Here's when I'm free. Pick a time that works for you: ${j.url}`):`Here's when I'm free:\n\n${j.text}\n\nLet me know what works for you.`;
           sh.querySelector("#ftBox").innerHTML=`<div style="display:flex;justify-content:center;padding:18px 0 4px">${yolkee(70,"happy")}</div>
             <p style="text-align:center;font-size:20px;font-weight:600;margin:4px 0 2px">${j.url?"Your link is ready":"Your free times"}</p>
             ${j.url?"":`<div class="section"><div class="list"><div class="row" style="padding:12px 16px"><span class="txt" style="white-space:pre-line;font-size:15px">${esc(j.text||"No free times in this range.")}</span></div></div></div>`}

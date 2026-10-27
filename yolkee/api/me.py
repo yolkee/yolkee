@@ -183,6 +183,30 @@ class MeRoutes:
             raise web.HTTPNotFound()
         return web.json_response(self.core.identity.set_verified(kind, ""))
 
+    async def circle_view(self, request: web.Request) -> web.Response:
+        """Your people (partner, children, parents…): what helps Yolkee book and plan for them."""
+        from .. import circle
+        return web.json_response({"people": await asyncio.to_thread(circle.view), "relations": list(circle.RELATIONS)})
+
+    async def circle_add(self, request: web.Request) -> web.Response:
+        from .. import circle
+        try:
+            r = await asyncio.to_thread(circle.add, await request.json())
+        except ValueError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        return web.json_response({"person": r})
+
+    async def circle_op(self, request: web.Request) -> web.Response:
+        from .. import circle
+        pid = request.match_info["pid"]
+        if request.method == "DELETE":
+            return web.json_response({"ok": await asyncio.to_thread(circle.remove, pid)})
+        try:
+            r = await asyncio.to_thread(circle.update, pid, await request.json())
+        except ValueError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        return web.json_response({"person": r}) if r else web.json_response({"error": "They're not in your people."}, status=404)
+
     async def vault_add(self, request: web.Request) -> web.Response:
         from .. import vault
         body = await request.json()

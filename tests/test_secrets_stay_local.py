@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "yolkee"
 READERS = re.compile(r"\b(logins\.password|keychain\.get|vault\.get|_secret_get)\s*\(")
 ALLOWED = {"toolbox.py", "connectors.py", "feed.py", "friends.py", "logins.py",   # toolbox: the only AI-facing reader (use_private_info)
-           "wallet.py", "money.py",
+           "wallet.py", "money.py", "circle.py",   # circle: moves someone's private details when they're renamed
            "providers.py", "vault.py", "keychain.py", "web.py", "wearables.py"}   # yolkee/api/ (the web app's parts) reads none
 
 

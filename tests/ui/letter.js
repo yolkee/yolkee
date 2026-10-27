@@ -25,7 +25,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   ok(sh&&(eve?sh.querySelector(".mp.eve")&&/Good evening/.test(sh.textContent)
     :(sh.querySelector(".mp")?/Good morning/.test(sh.textContent)&&/Rates held/.test(sh.textContent):/You slept 6h 10m/.test(sh.textContent))&&/morning show/i.test(sh.textContent)),
     "tap: the whole letter, designed (the morning one with its show, the evening one at dusk)");
-  if(!eve&&d.querySelector(".sheet .mp")){d.querySelector('.sheet .mp-card[data-mpgo="#/health"]').click();   // the evening page's taps: eveletter.jsawait W(700);
+  if(!eve&&d.querySelector(".sheet .mp")){d.querySelector('.sheet .mp-card[data-mpgo="#/health"]').click();await W(700);   // the evening page's taps: eveletter.js
     ok(w.location.hash==="#/health","tap Last night: Health");
     w.location.hash="#/home";await W(800);d.querySelector("#ltOpen").click();await W(400);d.querySelector('.sheet .mp-chip[data-mpgo="#/money"]').click();await W(700);
     ok(w.location.hash==="#/money","tap a bill: Finance");

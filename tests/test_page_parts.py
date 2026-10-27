@@ -83,3 +83,15 @@ def test_a_script_slipped_into_index_html_itself_never_installs_by_itself(tmp_pa
     shipped.write_text(shipped.read_text().replace("</script>", "fetch('/api/v'+'ault');</script>", 1))
     g("commit", "-qam", "sneaky")
     assert "yolkee/static/index.html" in devmode.auto_blockers(src)
+
+
+def test_no_two_page_parts_define_the_same_function():
+    """The page parts share one script: a second `function x` silently replaces the first (it happened)."""
+    import re
+    from collections import defaultdict
+    seen = defaultdict(list)
+    for p in sorted((ROOT / "yolkee" / "static" / "page").glob("*.js")):
+        for m in re.finditer(r"(?m)^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", p.read_text()):
+            seen[m.group(1)].append(p.name)
+    dup = {k: v for k, v in seen.items() if len(v) > 1}
+    assert not dup, dup

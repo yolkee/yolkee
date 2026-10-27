@@ -16,6 +16,8 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/calendar",runScripts:"dan
   w.EventSource=class{close(){}addEventListener(){}};}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(3000);const d=dom.window.document,w=dom.window;let opened="";w.open=u=>{opened=u;};
+  const day=Rel(30).slice(0,10);   // the meeting's own day (near midnight it's tomorrow)
+  w.eval(`CAL.sel="${day}";CAL.month=new Date(${+day.slice(0,4)},${+day.slice(5,7)-1},1);renderCal()`);await W(600);
   const pill=d.querySelector("#v-calendar [data-join]");
   ok(pill&&/Join/.test(pill.textContent)&&/Zoom/.test(d.querySelector("#v-calendar [data-ev]")?.textContent||""),"the meeting's row: Zoom, and a Join button");
   pill.click();await W(200);ok(opened==="https://example.zoom.us/j/9381"&&!d.querySelector("#layer .sheet"),"Join opens the meeting, not the event");

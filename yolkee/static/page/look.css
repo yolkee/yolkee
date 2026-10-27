@@ -410,3 +410,7 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .mp-chip[data-mpgo],.mp-news[data-mpnews]{cursor:pointer}
 /* share: each app as its own icon tile, like on the Home Screen */
 .sh-ic.sh-tile{border-radius:14px;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}.sh-ic.sh-tile svg{width:26px;height:26px}
+
+/* your people */
+.ci-rel{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}.ci-rel .chip.on{background:var(--tint);color:var(--me-ink,#fff)}
+.ci-priv{margin:2px 0 10px}.ci-del{margin-top:8px;width:100%;background:var(--cell);border-radius:var(--r-lg)}

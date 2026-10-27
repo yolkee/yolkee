@@ -2541,6 +2541,10 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .mp-chip[data-mpgo],.mp-news[data-mpnews]{cursor:pointer}
 /* share: each app as its own icon tile, like on the Home Screen */
 .sh-ic.sh-tile{border-radius:14px;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}.sh-ic.sh-tile svg{width:26px;height:26px}
+
+/* your people */
+.ci-rel{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}.ci-rel .chip.on{background:var(--tint);color:var(--me-ink,#fff)}
+.ci-priv{margin:2px 0 10px}.ci-del{margin-top:8px;width:100%;background:var(--cell);border-radius:var(--r-lg)}
 </style>
 </head>
 <body>
@@ -5228,12 +5232,15 @@ function bindHello(el){
 
 async function freeTimesSheet(){   // a link others open to pick a time; they see only when you're busy, never what
   let info={email:"",emails:[]}; try{info=await api("/api/booking");}catch{}
-  const st={minutes:30,days:7,from:9,to:18,weekends:false};
+  const st={minutes:30,days:7,from:9,to:18,weekends:false,group:0};
   const seg=(k,opts)=>`<div class="seg" data-seg="${k}" style="margin:0 16px 4px">${opts.map(([v,l])=>`<button data-v="${v}" class="${st[k]==v?"on":""}">${l}</button>`).join("")}</div>`;
   const hr=h=>new Date(2026,0,1,h).toLocaleTimeString("en-US",{hour:"numeric"});
   const sel=(id,v,r)=>`<select class="ft-sel" id="${id}">${r.map(h=>`<option value="${h}" ${h===v?"selected":""}>${hr(h)}</option>`).join("")}</select>`;
   sheet({title:"Share My Free Times",left:"Cancel",body:`<div id="ftBox">
-      <div class="section" style="margin-top:12px"><h3>Meeting length</h3>${seg("minutes",[[15,"15 min"],[30,"30 min"],[45,"45 min"],[60,"1 hour"]])}</div>
+      <div class="section" style="margin-top:12px"><h3>With</h3>${seg("group",[[0,"One Person"],[1,"A Group"]])}
+        <div id="ftTW" hidden><div class="list" style="margin-top:8px"><label class="row ft-row"><span class="txt"><b style="font-weight:400">For</b></span>
+          <input class="ft-sel" id="ftTitle" placeholder="Book club" maxlength="60" autocomplete="off" style="text-align:right"></label></div></div></div>
+      <div class="section"><h3>Meeting length</h3>${seg("minutes",[[15,"15 min"],[30,"30 min"],[45,"45 min"],[60,"1 hour"]])}</div>
       <div class="section"><h3>Show</h3>${seg("days",[[7,"Next week"],[14,"Two weeks"]])}</div>
       <div class="section"><div class="list">
         <label class="row ft-row"><span class="txt"><b style="font-weight:400">From</b></span>${sel("ftFrom",9,[...Array(16)].map((_,i)=>i+6))}</label>
@@ -5245,14 +5252,18 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
       <p class="foot" id="ftErr" style="color:var(--red);text-align:center" hidden></p>
       <div style="padding:4px 16px 20px"><button class="btn-wide" id="ftGo">Create Link</button></div></div>`,
     onOpen:sh=>{
-      sh.querySelectorAll("[data-seg]").forEach(g=>g.querySelectorAll("button").forEach(b=>b.onclick=()=>{st[g.dataset.seg]=+b.dataset.v;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));}));
+      sh.querySelectorAll("[data-seg]").forEach(g=>g.querySelectorAll("button").forEach(b=>b.onclick=()=>{st[g.dataset.seg]=+b.dataset.v;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+        sh.querySelector("#ftTW").hidden=!st.group;}));   // a group: everyone marks what works, Yolkee finds the best time
       sh.querySelector("#ftGo").onclick=async e=>{const b=e.currentTarget,err=sh.querySelector("#ftErr");err.hidden=true;
         if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sh.querySelector("#ftEmail").value.trim())){err.textContent="Add the email address requests should go to.";err.hidden=false;sh.querySelector("#ftEmail").focus();return;}
         if(+sh.querySelector("#ftFrom").value>=+sh.querySelector("#ftTo").value){err.textContent="Pick an end time after the start.";err.hidden=false;return;}
         b.disabled=true;b.textContent="Making your link…";
         try{const j=await post("/api/booking/link",{minutes:st.minutes,days:st.days,from:+sh.querySelector("#ftFrom").value,to:+sh.querySelector("#ftTo").value,
-            weekends:sh.querySelector('[data-sw="ftWk"]')?.checked||false,email:sh.querySelector("#ftEmail").value.trim(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone});
-          const msg=j.url?`Here's when I'm free. Pick a time that works for you: ${j.url}`:`Here's when I'm free:\n\n${j.text}\n\nLet me know what works for you.`;
+            weekends:sh.querySelector('[data-sw="ftWk"]')?.checked||false,email:sh.querySelector("#ftEmail").value.trim(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,
+            group:!!st.group,title:sh.querySelector("#ftTitle").value.trim()});
+          const what=sh.querySelector("#ftTitle").value.trim();
+          const msg=j.url?(st.group?`${what?what+": w":"W"}hich times work for you? Tap them here and I'll find the one that suits everyone: ${j.url}`
+            :`Here's when I'm free. Pick a time that works for you: ${j.url}`):`Here's when I'm free:\n\n${j.text}\n\nLet me know what works for you.`;
           sh.querySelector("#ftBox").innerHTML=`<div style="display:flex;justify-content:center;padding:18px 0 4px">${yolkee(70,"happy")}</div>
             <p style="text-align:center;font-size:20px;font-weight:600;margin:4px 0 2px">${j.url?"Your link is ready":"Your free times"}</p>
             ${j.url?"":`<div class="section"><div class="list"><div class="row" style="padding:12px 16px"><span class="txt" style="white-space:pre-line;font-size:15px">${esc(j.text||"No free times in this range.")}</span></div></div></div>`}
@@ -8700,12 +8711,28 @@ async function renderCal(){
     $("#calToday").onclick=()=>{CAL.month=null;CAL.sel=null;renderCal();};
     $("#calAdd").onclick=()=>newEventSheet(CAL.sel||ymd(new Date()));       // add to the day you're looking at
     const sh=$("#calShare"); if(sh) sh.onclick=()=>freeTimesSheet();
+    findTimeRows(box);
     const al=$("#calAllow"); if(al) al.onclick=()=>allowAllSheet();
   };
   draw();
   if(!d){try{d=await api(`/api/calendar?start=${ymd(first)}T00:00&end=${ymd(last)}T00:00`);}catch(e){d={events:[],allowed:true};}
     if(d.allowed!==false)CAL.cache[key]=d; if(ymd(CAL.month)===key)draw();}
 }
+/* group links: who replied and the time that suits the most people; Book asks Yolkee to put it on the calendar
+   and email the invite (that still waits for your OK, like any email) */
+const gWhen=iso=>{const d=new Date(iso);return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})+", "+tm(d);};
+async function findTimeRows(box){let G=[];try{G=(await api("/api/booking/groups")).groups||[];}catch{return;}
+  G=G.filter(g=>g.people.length);if(!G.length||!box.isConnected)return;box.querySelector("#calGroups")?.remove();
+  box.insertAdjacentHTML("beforeend",`<div class="section" id="calGroups">${secH("Finding a Time")}<div class="list">${G.map((g,i)=>`<button class="row tap" data-grp="${i}">
+    <span class="txt"><b>${esc(g.title)}</b><small>${g.people.length} replied${g.best[0]?` · ${esc(gWhen(g.best[0].start))} works for ${g.best[0].n}`:""}</small></span>${CHEV}</button>`).join("")}</div></div>`);
+  box.querySelectorAll("[data-grp]").forEach(b=>b.onclick=()=>findTimeSheet(G[+b.dataset.grp]));}
+function findTimeSheet(g){const all=g.people.length;
+  sheet({title:g.title,left:"Done",body:`<div class="section" style="margin-top:12px">${secH("Best Times")}<div class="list">${g.best.map((b,i)=>`<div class="row">
+      <span class="txt"><b>${esc(gWhen(b.start))}</b><small>${b.n} of ${all}: ${esc(b.who.join(", "))}</small></span>
+      <button class="pill-btn ${i?"":"fill"}" data-book="${i}">Book</button></div>`).join("")}</div></div>
+    <div class="section">${secH("Replied")}<div class="list">${g.people.map(p=>`<div class="row"><span class="txt"><b>${esc(p.who)}</b>${p.email?`<small>${esc(p.email)}</small>`:""}</span></div>`).join("")}</div></div>`,
+    onOpen:(el,close)=>el.querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>{const t=g.best[+b.dataset.book],to=g.people.map(p=>p.email).filter(Boolean);
+      close();askChat(`Book “${g.title}” on ${gWhen(t.start)} for ${g.minutes} minutes: add it to my calendar, then draft one invite email to ${to.join(", ")||"everyone who replied"} with the time.`,`Book ${g.title}`);})});}
 const localISO=()=>{const d=new Date(),p=x=>String(x).padStart(2,"0");return `${ymd(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;};   // your clock, like the events
 const VIDEO_I='<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7.5v9l-5.5-3"/>';
 document.addEventListener("click",e=>{const j=e.target.closest?.("[data-join]");if(!j)return;   // Join opens the meeting (Zoom, Meet…), not the event
@@ -9245,9 +9272,38 @@ const bdayDate=b=>new Date(`2000-${b}T12:00`).toLocaleDateString("en-US",{month:
 function pplBdayText(p){if(!p)return;   // they matter: a happy-birthday text in your voice, sent only when you say so
   askChat(`Draft a short, warm happy-birthday text to ${p.name} (${p.handle}) in my own voice${p.bday_in?` for their birthday on ${bdayDate(p.birthday)}`:""}. Keep it natural, the way I'd write it. Show me the draft and send nothing until I say so.`,`Happy Birthday, ${p.name.split(" ")[0]}`);}
 function pplGift(p){shopGuide(`a gift for ${p.name}${(p.likes||[]).length?` (likes ${p.likes.slice(0,3).join(", ")})`:""}`);}
+/* your people: partner, children, parents… with what helps Yolkee book and plan for them; their private details
+   (passport, date of birth…) go to the Keychain under their name, like yours, and the AI only sees they're saved */
+const CI_PRIV=["Date of birth","Passport number","Passport expiry","Known Traveler Number","Frequent flyer number"];
+function circleSheet(c,rels){const o=c||{},R=rels||["Partner","Spouse","Child","Mom","Dad","Parent","Sibling","Friend","Other"];let rel=o.relation||"";
+  const has=new Set(o.private||[]);
+  sheet({title:c?o.name:"Add Someone",right:c?"Save":"Add",body:`<div class="me-box">
+      <div class="me-sec">Name</div><input class="me-in" id="ciN" value="${esc(o.name||"")}" placeholder="Their name" autocomplete="off">
+      <div class="me-sec">They're your</div><div class="ci-rel">${R.map(r=>`<button type="button" class="chip ${r===rel?"on":""}" data-rel="${esc(r)}">${esc(r)}</button>`).join("")}</div>
+      <div class="me-sec">Birthday</div><input class="me-in" id="ciB" type="date" value="${esc(/^\d{4}-/.test(o.birthday||"")?o.birthday:"")}">
+      <div class="me-sec">Phone</div><input class="me-in" id="ciP" type="tel" value="${esc(o.phone||"")}" autocomplete="off">
+      <div class="me-sec">Email</div><input class="me-in" id="ciE" type="email" value="${esc(o.email||"")}" autocomplete="off">
+      <div class="me-sec">About them</div><textarea class="me-in" id="ciA" style="min-height:84px;font-family:var(--font)" placeholder="Allergic to shellfish. Aisle seat. Shoe size 8.">${esc(o.about||"")}</textarea>
+      ${c?`<div class="me-sec">Private details</div><div class="list ci-priv">${CI_PRIV.map(k=>`<button type="button" class="row tap" data-cipv="${esc(k)}"><span class="txt"><b style="font-weight:400">${esc(k)}</b></span>
+        <span class="val">${has.has(k)?"Saved":"Add"}</span></button>`).join("")}</div>
+      <button type="button" class="row tap ci-del" id="ciDel"><span class="txt"><b style="color:var(--red)">Remove ${esc(o.name)}</b></span></button>`:""}</div>`,
+    onOpen:(el,close)=>{el.querySelectorAll("[data-rel]").forEach(b=>b.onclick=()=>{rel=rel===b.dataset.rel?"":b.dataset.rel;el.querySelectorAll("[data-rel]").forEach(x=>x.classList.toggle("on",x.dataset.rel===rel));});
+      if(!c)setTimeout(()=>el.querySelector("#ciN").focus(),150);
+      el.querySelectorAll("[data-cipv]").forEach(b=>b.onclick=()=>{const what=b.dataset.cipv;   // goes straight to the Keychain
+        sheet({title:what,right:"Save",body:`<div class="me-box"><div class="me-sec">${esc(o.name)}'s ${esc(what.toLowerCase())}</div>
+          <input class="me-in" id="pvV" ${/date|expiry/i.test(what)?'type="date"':'autocomplete="off"'}></div>`,
+          onOpen:e2=>setTimeout(()=>e2.querySelector("#pvV").focus(),150),
+          onRight:async e2=>{const v=e2.querySelector("#pvV").value.trim();if(!v)return false;
+            await post("/api/vault",{label:`${o.name} · ${what}`,value:v});b.querySelector(".val").textContent="Saved";toast("Saved to your Keychain",true);}});});
+      const dl=el.querySelector("#ciDel");if(dl)dl.onclick=()=>actionSheet({message:`Remove ${o.name}? Their private details are deleted too.`,actions:[
+        {label:"Remove",style:"destructive",fn:async()=>{await del("/api/circle/"+o.id);close();loadFriends();}},{label:"Cancel",style:"cancel"}]});},
+    onRight:async el=>{const v=k=>el.querySelector(k).value.trim();
+      const b={name:v("#ciN"),relation:rel,birthday:v("#ciB"),phone:v("#ciP"),email:v("#ciE"),about:el.querySelector("#ciA").value.trim()};
+      if(!b.name){toast("Add their name");return false;}
+      await post(c?"/api/circle/"+o.id:"/api/circle",b);toast(c?"Saved":`${b.name} added`,true);loadFriends();}});}
 async function loadFriends(){   // your people, right away: everyone you text, newest first (Messages + Contacts, no AI)
   const el=$("#v-friends"); if(!el)return;
-  let d,P; try{[d,P]=await Promise.all([api("/api/friends").catch(()=>({on:false})),api("/api/people")]);}
+  let d,P,CI; try{[d,P,CI]=await Promise.all([api("/api/friends").catch(()=>({on:false})),api("/api/people"),api("/api/circle").catch(()=>({people:[]}))]);}
   catch(e){el.innerHTML=`<div class="large">People</div>${failHTML(e)}`;failBind(el,()=>loadFriends());return;}
   if(tab()!=="friends")return; P={people:[],book:[],...P}; FRD=d; PPL=P;
   const L=P.people, B=P.book, all=loadFriends.all, W=P.remind??7, closeK=new Set(L.map(p=>p.key));
@@ -9263,6 +9319,10 @@ async function loadFriends(){   // your people, right away: everyone you text, n
     ${soon.length?`<div class="section" id="pplBd"><div class="list"><button class="row tap" id="pplBdOpen"><span class="pp-avw"><span class="fr-av pp-inv pp-bd">🎂</span></span><span class="txt"><b>Birthdays</b></span><span class="val">${soon.length}</span><span class="g-fold ${S.pplBdOpen?"on":""}">${CHEV}</span></button>
       ${!S.pplBdOpen?"":soon.map(p=>`<div class="row pp-row"><button class="txt pp-open" data-pb="${esc(p.key)}">${pplAv(p,40)}<span><b>${esc(p.name)}</b><small>${esc(bd(p))} · ${esc(bdayDate(p.birthday))}</small></span></button>
         <button class="pill-btn" data-pbtext="${esc(p.key)}">Text</button></div>`).join("")}</div></div>`:""}
+    <div class="section" id="pplCircle">${secH("Important People")}<div class="list">
+      ${(CI.people||[]).map((c,i)=>`<button class="row tap" data-ci="${i}">${pplAv({name:c.name},40)}<span class="txt"><b>${esc(c.name)}</b>
+        <small>${esc([c.relation,c.private?.length?`${c.private.length} private detail${c.private.length>1?"s":""} saved`:""].filter(Boolean).join(" · "))}</small></span>${CHEV}</button>`).join("")}
+      <button class="row tap" id="ciAdd"><span class="g-ic" style="background:var(--tint)">${I('<path d="M12 5v14M5 12h14"/>')}</span><span class="txt"><b style="color:var(--tint)">Add Someone</b></span></button></div></div>
     <div class="section">${secH("Groups")}<div class="list">
       ${(P.groups||[]).map(g=>`<button class="row tap gp-row" data-gp="${esc(g.id)}">${gpAv(g)}<span class="txt"><b>${esc(g.name)}</b><small>${esc(g.members.map(m=>m.name.split(" ")[0]).join(", "))}</small></span>${CHEV}</button>`).join("")}
       <button class="row tap gp-row" id="pplGroup"><span class="g-ic" style="background:#34c759">${I('<circle cx="9" cy="9" r="3.2"/><circle cx="16.5" cy="10" r="2.6"/><path d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6M14.5 14.6c2.6-.3 4.9 1.2 5.6 4.4"/>')}</span><span class="txt"><b style="color:var(--tint)">New Group</b></span></button>
@@ -9289,6 +9349,8 @@ async function loadFriends(){   // your people, right away: everyone you text, n
   const bo=$("#pplBdOpen");if(bo)bo.onclick=()=>{S.pplBdOpen=!S.pplBdOpen;loadFriends();};   // birthdays coming up: folded until you tap
   const cl=$("#pplClose");if(cl)cl.onclick=()=>{S.pplCloseOpen=!S.pplCloseOpen;loadFriends();};   // the people you text most: folded too
   const bk=$("#pplBook");if(bk)bk.onclick=()=>{S.pplBookOpen=!S.pplBookOpen;loadFriends();};   // everyone else in your Contacts: folded until you want them
+  el.querySelectorAll("[data-ci]").forEach(b=>b.onclick=()=>circleSheet(CI.people[+b.dataset.ci],CI.relations));
+  {const a=$("#ciAdd");if(a)a.onclick=()=>circleSheet(null,CI.relations);}
   {const gb=$("#pplGroup"),box=$("#gpInline");if(gb&&box)gb.onclick=()=>{const open=box.hidden;box.hidden=!open;gb.classList.toggle("on",open);
     if(open){const done=j=>{box.hidden=true;gb.classList.remove("on");if(j){toast(`✓ ${j.name} is ready`,true);nav("#/group/"+j.id);}};done.inline=true;
       groupForm(box,[...L,...B],null,done);setTimeout(()=>box.querySelector("#gpName")?.focus(),60);}};}   // the form opens right below the row

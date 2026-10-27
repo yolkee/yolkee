@@ -23,8 +23,10 @@ from datetime import datetime, timedelta
 
 from . import switches
 
-BOOK_PAGE = ""   # where the static page (docs/book) is hosted, e.g. https://you.github.io/yolkee/book/ ; set book_page
+BOOK_PAGE = "https://yolkee.dev/book/"   # where the static page (docs/book) is hosted; your own: set book_page
 MAX_BOOKINGS = 5
+MAX_PEOPLE = 30                           # a group link: replies kept (one per person, the latest)
+POLL = re.compile(r"YK-POLL v1 k=([A-Za-z0-9_-]{8,32}) d=(\d{2,3}) at=([0-9a-z.]{1,4000})(?: name=([^\r\n]{1,160}))?")
 LINE = re.compile(r"YK-BOOK v1 k=([A-Za-z0-9_-]{8,32}) at=(\d{10}) d=(\d{2,3})(?: name=([^\r\n]{1,160}))?")
 
 
@@ -71,8 +73,9 @@ def _busy(start: datetime, end: datetime) -> list[tuple[int, int]]:
 
 
 def make_link(name: str, email: str, minutes: int = 30, days: int = 7, hours: tuple[int, int] = (9, 18),
-              weekends: bool = False, tz: str = "", now: datetime | None = None) -> dict:
-    """A new link. Your busy times go into the link itself, as of now."""
+              weekends: bool = False, tz: str = "", now: datetime | None = None, group: bool = False, title: str = "") -> dict:
+    """A new link. Your busy times go into the link itself, as of now. group: everyone marks the times that work for
+    them (like when-to-meet) and Yolkee finds the one that suits the most people; otherwise one guest books one time."""
     if minutes not in (15, 30, 45, 60, 90):
         raise ValueError("Pick 15, 30, 45, 60 or 90 minutes.")
     if days not in (7, 14):
@@ -91,12 +94,14 @@ def make_link(name: str, email: str, minutes: int = 30, days: int = 7, hours: tu
     data = {"v": 1, "k": k, "n": (name or "").strip()[:40], "e": email, "m": minutes, "s": s0,
             "x": int(end.timestamp()) // 60 - s0, "h": list(hours), "w": 1 if weekends else 0, "tz": tz,
             "b": ",".join(_b36(x) for x in flat)}
+    if group:
+        data.update(g=1, t=" ".join(str(title or "").split())[:60])
     blob = base64.urlsafe_b64encode(zlib.compress(json.dumps(data, separators=(",", ":")).encode(), 9)).decode().rstrip("=")
     links = _load()
     cut = time.time() - 60 * 86400
     links = {kk: v for kk, v in links.items() if v.get("made", 0) > cut}
     links[k] = {"made": time.time(), "from": start.timestamp(), "to": end.timestamp(), "minutes": minutes,
-                "booked": [], "name": data["n"]}
+                "booked": [], "name": data["n"], **({"group": True, "title": data.get("t", ""), "replies": {}} if group else {})}
     _save(links)
     return {"url": (page_url() + "#" + blob) if page_url() else "", "code": k, "until": end.isoformat(timespec="minutes"),
             "text": free_text(busy, start, end, minutes, hours, weekends, now)}
@@ -146,11 +151,66 @@ def _b36(n: int) -> str:
 
 
 def is_request(subject: str, body: str) -> bool:
-    return "YK-BOOK v1" in (body or "")
+    return "YK-BOOK v1" in (body or "") or "YK-POLL v1" in (body or "")
+
+
+def tally(ln: dict) -> list[dict]:
+    """Each time someone could make, best first: how many, and who."""
+    count: dict[int, list[str]] = {}
+    for r in (ln.get("replies") or {}).values():
+        for at in r["at"]:
+            count.setdefault(at, []).append(r["who"])
+    return [{"at": at, "n": len(who), "who": who} for at, who in sorted(count.items(), key=lambda x: (-len(x[1]), x[0]))]
+
+
+def handle_poll(sender: str, body: str, busy=None) -> dict:
+    """Someone's times from a group link. Kept (one reply per person, the latest), then the best times so far."""
+    m = POLL.search(body or "")
+    if not m:
+        return {"ok": False, "why": "Not a reply to a group link"}
+    k, d = m.group(1), int(m.group(2))
+    links = _load()
+    ln = links.get(k)
+    if not ln or not ln.get("group"):
+        return {"ok": False, "why": "That link isn't one of yours"}
+    if d != ln["minutes"]:
+        return {"ok": False, "why": "The length doesn't match the link"}
+    s0 = int(ln["from"]) // 60
+    try:
+        offs = {int(x, 36) for x in m.group(3).split(".") if x}
+    except ValueError:
+        return {"ok": False, "why": "The times couldn't be read"}
+    ats = sorted(t for t in ((s0 + o) * 60 for o in offs) if ln["from"] <= t and t + d * 60 <= ln["to"] + 60)[:400]
+    if not ats:
+        return {"ok": False, "why": "No times inside the link"}
+    who = m.group(4) or re.sub(r"\s*<.*", "", sender or "").strip('" ')
+    who = re.sub(r"[^\w .,'()&@+-]", "", who, flags=re.U).strip()[:60] or "Someone"
+    am = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", sender or "")
+    addr = am.group(0).lower() if am else ""
+    replies = ln.setdefault("replies", {})
+    key = addr or who.lower()
+    if key not in replies and len(replies) >= MAX_PEOPLE:
+        return {"ok": False, "why": "This link has enough replies"}
+    taken = (busy or _busy)(datetime.fromtimestamp(ats[0]), datetime.fromtimestamp(ats[-1] + d * 60))
+    ats = [t for t in ats if not any(a < t + d * 60 and b > t for a, b in taken)]   # you got busy since: not offered
+    replies[key] = {"who": who, "email": addr or "", "at": ats, "when": time.time()}
+    _save(links)
+    best = tally(ln)[:3]
+    title = ln.get("title") or "your group"
+    if best:
+        b = best[0]
+        line = f"{datetime.fromtimestamp(b['at']):%a %b %-d, %-I:%M %p}".replace(":00 ", " ")
+        why = f"{who} replied to {title}. Best so far: {line}, {b['n']} of {len(replies)}."
+    else:
+        why = f"{who} replied to {title}, but none of their times are free for you now."
+    return {"ok": True, "poll": True, "who": who, "title": title, "people": len(replies), "best": best, "why": why,
+            "emails": [r["email"] for r in replies.values() if r.get("email")], "minutes": d, "k": k}
 
 
 def handle(sender: str, body: str, add=None, busy=None) -> dict:
     """A booking request from your mail. Returns {"ok": bool, "why": short text, ...}. Adds the event when ok."""
+    if POLL.search(body or ""):                        # a group link: someone's times, tallied (nothing is booked)
+        return handle_poll(sender, body, busy)
     m = LINE.search(body or "")
     if not m:
         return {"ok": False, "why": "Not a booking"}
@@ -181,6 +241,19 @@ def handle(sender: str, body: str, add=None, busy=None) -> dict:
     _save(links)
     return {"ok": True, "who": who, "start": s.isoformat(timespec="minutes"),
             "why": f"{who} booked {s:%a %b %-d, %-I:%M %p}. It's on your calendar."}
+
+
+def groups() -> list[dict]:
+    """Your group links still open: who replied, and the best times so far (for the Calendar page)."""
+    out = []
+    for k, ln in _load().items():
+        if not ln.get("group") or ln.get("to", 0) < time.time():
+            continue
+        out.append({"k": k, "title": ln.get("title") or "Group", "minutes": ln["minutes"], "made": ln.get("made", 0),
+                    "people": [{"who": r["who"], "email": r.get("email", "")} for r in (ln.get("replies") or {}).values()],
+                    "best": [{"start": datetime.fromtimestamp(b["at"]).isoformat(timespec="minutes"), "n": b["n"], "who": b["who"]}
+                             for b in tally(ln)[:3]]})
+    return sorted(out, key=lambda g: -g["made"])
 
 
 def _add(title: str, start: str, end: str, notes: str) -> None:
