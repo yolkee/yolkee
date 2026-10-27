@@ -402,7 +402,7 @@ function srcIcon(k,sz){const m=(SRC_META[k]||SRC_META.mail)[1], f=SRC_FALL[k]||S
    with the morning show one tap away. Read it here; it's also in Chat ---------- */
 function meetingHTML(){const m=S.home?.meeting;if(!m||!m.join)return "";const st=new Date(m.start),mins=Math.round((st-Date.now())/6e4);
   const when=mins>1?`in ${mins} min`:mins>=-1?"starting now":"on now";
-  return `<a class="lt join-now" href="${esc(m.join.url)}" target="_blank" rel="noopener"><span class="lt-row"><span class="lt-i join-ic">${I(VIDEO_I)}</span><span class="lt-t"><b>${esc(m.title)}</b><small>${esc(when)} · ${esc(m.join.app)}</small></span></span><span class="join-pill big">Join</span></a>`;}
+  return `<a class="lt join-now" href="${esc(m.join.url)}" target="_blank" rel="noopener"><span class="lt-row"><span class="lt-i join-ic">${I(VIDEO_I)}</span><span class="lt-t"><b>${esc(m.title)}</b><small>${esc(when)} · ${esc(m.join.app)}</small></span></span><span class="join-pill big">${m.join.register?"Register":"Join"}</span></a>`;}
 function letterHTML(){const r=homeNow().report;if(!r||!r.letter)return "";
   const h=new Date().getHours();if(r.kind==="morning"&&h>=14)return "";
   return `<div class="lt ${r.kind}"><button class="lt-row" id="ltOpen"><span class="lt-i">${I(LETTER_I)}</span>
@@ -430,7 +430,7 @@ function morningPage(r){const P=r.parts||{},sl=r.sleep||{},n=sl.numbers||{},u=sl
   const day=new Date((r.date||ymd(new Date()))+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
   const wx=String(r.weather||""), cold=/snow|freez/i.test(wx), wet=/rain|shower|drizzle|storm/i.test(wx);
   const rd=n.readiness, tone=rd==null?"":rd>=85?"good":rd>=70?"ok":"low";
-  const items=[...(r.events||[]).map(e=>({t:e.time,x:e.title,w:e.where,j:e.join})),...(r.plans||[]).map(p=>({t:"",x:p}))];
+  const items=[...(r.events||[]).map(e=>({t:e.time,x:e.title,w:e.where,j:e.join,jr:e.register})),...(r.plans||[]).map(p=>({t:"",x:p}))];
   const bill=b=>{const d=new Date(b.due+"T12:00"),today=b.due===ymd(new Date());return `<span class="mp-chip" data-mpgo="#/money">${I(CARD_I)}${esc(b.what)}${b.minimum?` · $${Math.round(b.minimum)}`:""} · ${today?"due today":"due "+d.toLocaleDateString("en-US",{weekday:"short"})}</span>`;};
   const sleepLine=P.sleep||(sl.how_to_take_today||[])[0]||"";
   return `<div class="mp">
@@ -441,7 +441,7 @@ function morningPage(r){const P=r.parts||{},sl=r.sleep||{},n=sl.numbers||{},u=sl
         <div class="mp-sl">${n.sleep!=null?`<b>${hm(n.sleep)}</b><span>asleep${u.sleep?` · usual ${hm(u.sleep)}`:""}</span>`:""}${n.sleepscore!=null?`<span>Sleep score ${Math.round(n.sleepscore)}</span>`:""}${n.hrv!=null?`<span>HRV ${Math.round(n.hrv)} ms</span>`:""}</div></div>
       ${sleepLine?`<p class="mp-note">${esc(sleepLine)}</p>`:""}</div>`:""}
     <div class="mp-card mp-tap" data-mpgo="#/calendar"><div class="mp-h">${I(SUN_I)}<b>Today</b>${CHEV}</div>${P.day?`<p class="mp-note">${esc(P.day)}</p>`:""}
-      ${items.length?`<div class="mp-tl">${items.map(i=>`<div class="mp-ev"><span class="mp-t">${esc(i.t||"·")}</span><span><b>${esc(i.x)}</b>${i.w?`<small>${esc(i.w)}</small>`:""}</span>${i.j?`<a class="join-pill" href="${esc(i.j)}" target="_blank" rel="noopener">Join</a>`:""}</div>`).join("")}</div>`:`<p class="mp-free">Nothing on the calendar: the day is yours.</p>`}
+      ${items.length?`<div class="mp-tl">${items.map(i=>`<div class="mp-ev"><span class="mp-t">${esc(i.t||"·")}</span><span><b>${esc(i.x)}</b>${i.w?`<small>${esc(i.w)}</small>`:""}</span>${i.j?`<a class="join-pill" href="${esc(i.j)}" target="_blank" rel="noopener">${i.jr?"Register":"Join"}</a>`:""}</div>`).join("")}</div>`:`<p class="mp-free">Nothing on the calendar: the day is yours.</p>`}
       ${(r.bills||[]).length?`<div class="mp-chips">${r.bills.map(bill).join("")}</div>`:""}</div>
     ${(r.news||[]).length?`<div class="mp-card mp-tap" data-mpgo="#/news"><div class="mp-h">${I('<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/>')}<b>Worth knowing</b>${CHEV}</div>
       ${r.news.slice(0,3).map((x,i)=>`<div class="mp-news" data-mpnews="${i}"><i style="--c:${["#ff9f0a","#0a84ff","#bf5af2"][i%3]}"></i><span><b>${esc(x.title)}</b><small>${esc((P.news||[])[i]||x.why_it_matters||"")}</small></span></div>`).join("")}</div>`:""}

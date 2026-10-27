@@ -117,7 +117,7 @@ def facts(core, kind: str, now: datetime | None = None) -> dict:
             links.enrich([e for e in evs if e["start"][:10] == focus.isoformat()][:8])
             line = lambda e: {"time": "All day" if e.get("all_day") else _hm(e["start"]), "title": e["title"][:80],
                               "where": (e.get("location") or "")[:50] if not e.get("join") or "http" not in (e.get("location") or "") else e["join"]["app"],
-                              "join": (e.get("join") or {}).get("url", "")}
+                              "join": (e.get("join") or {}).get("url", ""), "register": bool((e.get("join") or {}).get("register"))}
             past = [e for e in evs if day_of(e) == today.isoformat() and (e.get("end") or e["start"]) <= now.isoformat()]
             f["done_events"] = [line(e) for e in past if not e.get("all_day")][:8]
             f["next_events"] = [line(e) for e in evs if day_of(e) == focus.isoformat()

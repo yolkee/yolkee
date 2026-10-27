@@ -19,6 +19,7 @@ MEET = re.compile(r"https?://(?:[\w-]+\.)*(?:zoom\.us/(?:j|my|w|s)/[^\s<>\"')\]]
                   r"facetime\.apple\.com/join[^\s<>\"')\]]+)", re.I)
 APP = {"zoom.us": "Zoom", "meet.google.com": "Google Meet", "teams.microsoft.com": "Teams", "teams.live.com": "Teams",
        "webex.com": "Webex", "whereby.com": "Whereby", "facetime.apple.com": "FaceTime"}
+REGISTER = re.compile(r"/(?:meeting|webinar)/register/|/webinar/register|/j/\d+/register", re.I)
 ZOOM_ID = re.compile(r"meeting id[:\s]*([\d ]{9,13})", re.I)
 ZOOM_PW = re.compile(r"pass(?:code|word)[:\s]*([\w.@*-]{4,12})", re.I)
 TRACK_URL = re.compile(r"https?://(?:www\.)?(?:ups\.com/track[^\s<>\"']*|fedex\.com/\w*/?tracking[^\s<>\"']*|"
@@ -61,6 +62,8 @@ def join(*texts: str) -> dict | None:
         return None
     url = m.group(0).rstrip(".,;")
     out = {"kind": "join", "url": url, "app": _app(url), "label": f"Join {_app(url)}"}
+    if REGISTER.search(url):                              # sign up first; Zoom emails your own join link after
+        out.update(register=True, label=f"Register on {_app(url)}")
     if out["app"] == "Zoom":
         i, p = ZOOM_ID.search(blob), ZOOM_PW.search(blob)
         if i:
@@ -115,28 +118,32 @@ def find(text: str, limit: int = 6) -> list[dict]:
     return out
 
 
-# ---- a meeting whose link is only in the invite email -------------------------------------------------------------
-_from_mail: dict[str, dict | None] = {}
+# ---- a meeting whose link is only in an email: the invite, or the confirmation after you register ---------------
+_from_mail: dict[str, tuple[float, dict | None]] = {}
 
 
-def join_from_mail(title: str, start: str) -> dict | None:
-    """The join link from the invite email for this meeting (same title, sent in the two weeks before), once."""
-    key = f"{title}|{start[:10]}"
-    if key in _from_mail:
-        return _from_mail[key]
+def join_from_mail(title: str, start: str, personal: bool = False) -> dict | None:
+    """The join link from this meeting's email (same title, sent in the two weeks before). personal: only your own
+    link from the registration confirmation (never another registration page). Found once; a miss is looked at
+    again every two minutes, since the confirmation comes by mail a little after you register."""
+    import time as _t
+    key = f"{title}|{start[:10]}|{personal}"
+    hit = _from_mail.get(key)
+    if hit and (hit[1] or _t.time() - hit[0] < 120):
+        return hit[1]
     found = None
-    t = re.sub(r"^(?:updated invitation|invitation|fwd?|re)\s*:\s*", "", title or "", flags=re.I).strip()
+    t = re.sub(r"^(?:updated invitation|invitation|fwd?|re)\s*:\s*", "", clean_title(title or ""), flags=re.I).strip()
     if len(t) >= 4:
         try:
             from . import mailindex
-            for m in mailindex.search(t[:60], 6):
-                body = (mailindex.read(m["id"], 6000) or {}).get("body", "")
-                found = join(body)
-                if found:
+            for m in mailindex.search(t[:60], 8):
+                j = join((mailindex.read(m["id"], 8000) or {}).get("body", ""))
+                if j and not (personal and j.get("register")):
+                    found = j
                     break
         except Exception:
             found = None
-    _from_mail[key] = found
+    _from_mail[key] = (_t.time(), found)
     return found
 
 
@@ -148,6 +155,11 @@ def enrich(events: list[dict], mail: bool = True, limit: int = 12) -> list[dict]
             e["join"] = join(e.get("title_full") or e.get("title", ""), e.get("location", ""), e.get("notes", ""), e.get("url", ""))
             if e["join"] and not e.get("title_full") and clean_title(e.get("title", "")) != e.get("title", ""):
                 e["title_full"], e["title"] = e["title"], clean_title(e["title"])
+        if e.get("join") and e["join"].get("register"):   # registered? your own link, from the confirmation email
+            mine = join_from_mail(e.get("title_full") or e.get("title", ""), e.get("start", ""), personal=True) if mail else None
+            if mine:
+                e["join"] = mine
+            continue
         if e.get("join") or e.get("all_day") or not mail or n >= limit:
             continue
         if re.search(r"meet|call|sync|1:1|interview|zoom|teams|webinar|seminar|talk|office hours|chat|standup|review|catch",

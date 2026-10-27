@@ -114,3 +114,22 @@ def test_a_meeting_link_in_the_title_becomes_the_join_button():
     assert links.clean_title("Dinner with Sam") == "Dinner with Sam"
     e = links.enrich([{"title": t, "start": "2026-10-27T13:00"}], mail=False)[0]
     assert e["join"]["url"].startswith("https://example.zoom.us/") and e["title"] == "Lab training" and e["title_full"] == t
+
+
+def test_a_registration_link_says_register_then_your_own_link_from_the_confirmation(monkeypatch):
+    from yolkee import mailindex
+    reg = "Lab training https://example.zoom.us/meeting/register/tJ0kcuGorz8sE9aB"
+    j = links.join(reg)
+    assert j["register"] and j["label"] == "Register on Zoom"
+    box = []
+    monkeypatch.setattr(mailindex, "search", lambda q, n=8: [{"id": i} for i in range(len(box))])
+    monkeypatch.setattr(mailindex, "read", lambda mid, n=8000: {"body": box[mid]})
+    links._from_mail.clear()
+    ev = lambda: links.enrich([{"title": reg, "start": "2026-10-27T13:00", "invited": True}])[0]
+    box.append("Register here: https://example.zoom.us/meeting/register/tJ0kcuGorz8sE9aB")   # the invite itself
+    assert ev()["join"].get("register")                               # not registered yet: still Register
+    links._from_mail.clear()
+    box.append("Hi Alex, thank you for registering for Lab training. Join from PC, Mac, iPad: "
+               "https://example.zoom.us/w/93012345678?tk=AbCdEf123 Passcode: 449120")
+    e = ev()
+    assert not e["join"].get("register") and "/w/93012345678" in e["join"]["url"] and e["join"]["label"] == "Join Zoom"
