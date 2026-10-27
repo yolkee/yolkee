@@ -39,7 +39,7 @@ ANY_URL = re.compile(r"\s*\(?(?:https?://|www\.)[^\s<>\"')]+\)?")
 
 
 def clean_title(title: str) -> str:
-    """An event title with the links taken out ("Lab training https://x.zoom.us/…" → "Lab training"): the link
+    """An event title with the links taken out ("Lab training" plus a Zoom link → "Lab training"): the link
     becomes the Join button instead. The full title stays on the event, so editing it never drops the link."""
     t = ANY_URL.sub(" ", title or "")
     t = re.sub(r"\s{2,}", " ", t).strip(" \t-–—|:·,")
