@@ -143,10 +143,16 @@ function autoLabel(p){p=String(p||"").trim();if(p.length<=70)return "";
 // message there and the answer coming. Never Chat's home with nothing in it.
 async function askChat(prompt,label){
   if(askChat.busy)return;askChat.busy=true;
-  try{const j=await post("/api/tasks",{prompt,new_chat:true,label:label||autoLabel(prompt)||undefined});
+  const lb=label||autoLabel(prompt)||undefined, now=Date.now()/1000;
+  // straight into the new chat, your message already there: the Mac catches up a moment later (it may be waking
+  // its model to sort the request), so a tap never sits waiting on the page you tapped it on
+  setChat(null);S.chat=null;S.chatNew=true;S.sending=true;
+  S.msgs=[{id:"tmp"+now,prompt,label:lb,status:"queued",steps:[],approvals:[],files:[],attachments:[],created_at:now,temp:true}];
+  nav("#/chat");setTimeout(()=>{try{renderChat();}catch{}},0);
+  try{const j=await post("/api/tasks",{prompt,new_chat:true,label:lb});
     try{SND.play("sent");}catch{}
-    setChat(j.chat_id);S.chatNew=false;S.msgs=[];nav("#/chat/"+j.chat_id);memDrop?.("/api/chats");loadSideChats?.();return j.chat_id;}
-  catch(e){toast("Couldn't send: "+e.message);}
+    S.sending=false;setChat(j.chat_id);S.chatNew=false;nav("#/chat/"+j.chat_id);memDrop?.("/api/chats");loadSideChats?.();return j.chat_id;}
+  catch(e){S.sending=false;S.msgs=[];toast("Couldn't send: "+e.message);try{renderChat();}catch{}}
   finally{askChat.busy=false;}}
 async function submit(spoken,isVoice,label){
   const op=document.querySelector("#msgs .ce [data-opener]")?.textContent||"";   // the question a new chat opened with: your answer is to that

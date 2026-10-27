@@ -394,7 +394,7 @@ function route(){
   if(wel){ renderWelcome(); return; }
   if(first){ if(S.online!==undefined)hideSplash(); if(!$("#v-start").innerHTML)startDraw(); return; }
   const rp=location.hash.match(/^#\/report\/([\w-]+)/); if(rp&&S.online&&S.authed){history.replaceState(null,"","#/chat");setTimeout(()=>reportSheet(rp[1]),300);}
-  const m=location.hash.match(/^#\/chat\/(\d+)/); if(m) setChat(+m[1]); else if(t==="chat"){setChat(null);S.chat=null;S.msgs=[];S.fromActivity=false;}
+  const m=location.hash.match(/^#\/chat\/(\d+)/); if(m) setChat(+m[1]); else if(t==="chat"){setChat(null);S.chat=null;if(!S.sending)S.msgs=[];S.fromActivity=false;}   // a first message on its way stays
   paint();
   if(S.online!==undefined)hideSplash();
   if(!S.online&&t==="chat"&&S.chatId&&CHATS.get(S.chatId)){S.offView=true;S.chat=CHATS.get(S.chatId);S.msgs=[...(S.chat.messages||[]),...OFF.mine(S.chatId)];renderChat();return;}
