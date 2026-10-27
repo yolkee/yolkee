@@ -427,6 +427,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_delete("/api/verify/{kind}", self.verify_remove)
         r.add_post("/api/vault", self.vault_add)
         r.add_get("/api/circle", self.circle_view)
+        r.add_post("/api/passport/read", self.passport_read)
+        r.add_post("/api/passport/save", self.passport_save)
         r.add_post("/api/circle", self.circle_add)
         r.add_post("/api/circle/{pid}", self.circle_op)
         r.add_delete("/api/circle/{pid}", self.circle_op)

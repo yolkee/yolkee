@@ -1,6 +1,4 @@
-/* ---------- Tasks: everything Yolkee is doing for you, in one place (jobs.py, watch.py, the running tasks) ----------
-   Needs You first (an OK it's waiting for), then what's working now (web tasks show their live page), what keeps going
-   on a schedule (a tap on the switch pauses it), what it's watching, and what it finished today. Each opens its chat. */
+/* ---------- Routines: what Yolkee does again on its own, and what it keeps an eye on ---------- */
 const TASK_IDEAS=[
   {e:"✈️",t:"Flight deals",every:"hours",p:"Watch round-trip flights from my home airport to a city I name, over the next two months. Tell me when one is well under the usual price, with the dates, airline and link."},
   {e:"🏷️",t:"Price drop",every:"daily",at:"09:00",p:"Every day, check the price of the item I name on its store page and tell me when it drops."},
@@ -20,34 +18,23 @@ const tkTime=at=>{const [h,m]=(at||"09:00").split(":").map(Number);return new Da
 const tkEvery=o=>o.every==="hours"?"Every few hours":o.every==="weekly"?`${(TK_DAY[o.day]||"Monday").slice(0,3)}s at ${tkTime(o.at)}`:`Every day at ${tkTime(o.at)}`;
 function tkIn(ts){const s=ts-Date.now()/1000;if(s<60)return "now";if(s<3600)return `in ${Math.round(s/60)} min`;
   if(s<86400)return `in ${Math.round(s/3600)} h`;return new Date(ts*1000).toLocaleDateString("en-US",{weekday:"short"});}
-function tkFor(ts){const m=Math.max(0,Math.round((Date.now()/1000-ts)/60));return m<1?"just now":m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`;}
 let TSK=null;
+/* Routines: what Yolkee does again by itself (jobs.py) and what it keeps an eye on (watch.py). One-off requests
+   and their progress live in Chat; nothing here is a copy of a chat. Asking in Chat ("every morning…") makes one. */
 async function loadTasks(){
   const el=$("#v-tasks");
-  try{TSK=await api("/api/jobs");}catch(e){el.innerHTML=`<div class="large">Tasks</div>${failHTML(e)}`;failBind(el,()=>loadTasks());return;}
-  const W=TSK.working||[], ask=W.filter(t=>t.status==="awaiting_approval"), run=W.filter(t=>t.status!=="awaiting_approval");
-  const J=TSK.jobs||[], Wt=TSK.watches||[], D=TSK.done||[];
-  const sec=(title,inner,cls="")=>inner?`<div class="section ${cls}">${secH(title)}<div class="list">${inner}</div></div>`:"";
-  const runRow=t=>t.web?`<a class="tk-live" href="#/chat/${t.chat_id}"><span class="tk-shot" data-tkshot="${t.id}"><img alt=""></span>
-      <span class="tk-lx"><b>${esc(t.title)}</b><small>${esc(t.status==="queued"?"Waiting to start":(t.step||"Working").slice(0,60))}</small></span>
-      <span class="tk-time">${t.since?esc(tkFor(t.since)):""}</span></a>`
-    :`<a class="row tap tk-row" href="#/chat/${t.chat_id}"><span class="tk-spin" aria-hidden="true"></span>
-      <span class="txt"><b>${esc(t.title)}</b><small>${esc(t.status==="queued"?"Waiting to start":(t.step||"Working").slice(0,60))}</small></span>${t.since?`<span class="val">${esc(tkFor(t.since))}</span>`:""}</a>`;
-  el.innerHTML=`<div class="large">Tasks</div>
-    <div class="section"><button class="tk-add" id="tkNew"><span class="tk-ic">${I('<path d="M12 5v14M5 12h14"/>')}</span><b>New Task</b></button></div>
-    ${sec("Needs You",ask.map(t=>`<a class="row tap tk-row" href="#/chat/${t.chat_id}"><span class="tk-dot ask"></span>
-      <span class="txt"><b>${esc(t.title)}</b><small>Waiting for your OK</small></span>${CHEV}</a>`).join(""),"tk-ask")}
-    ${run.length?`<div class="section">${secH("Working Now")}<div class="tk-runs">${run.map(t=>t.web?runRow(t):"").join("")}</div>
-      ${run.some(t=>!t.web)?`<div class="list">${run.filter(t=>!t.web).map(runRow).join("")}</div>`:""}</div>`:""}
-    ${sec("Keeps Going",J.map(j=>`<div class="row tap tk-row ${j.on?"":"off"}" data-job="${esc(j.id)}">
+  try{TSK=await api("/api/jobs");}catch(e){el.innerHTML=`<div class="large">Routines</div>${failHTML(e)}`;failBind(el,()=>loadTasks());return;}
+  const J=TSK.jobs||[], Wt=TSK.watches||[];
+  const sec=(title,inner)=>inner?`<div class="section">${secH(title)}<div class="list">${inner}</div></div>`:"";
+  el.innerHTML=`<div class="large">Routines</div>
+    <div class="section"><button class="tk-add" id="tkNew"><span class="tk-ic">${I('<path d="M12 5v14M5 12h14"/>')}</span><b>New Routine</b></button></div>
+    ${sec("Running",J.map(j=>`<div class="row tap tk-row ${j.on?"":"off"}" data-job="${esc(j.id)}">
       <span class="tk-ic">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}${j.fresh?'<i class="tk-new"></i>':""}</span>
       <span class="txt"><b>${esc(j.title)}</b><small>${esc(j.on?`${j.when} · next ${tkIn(j.next_at||0)}`:"Paused")}</small></span>
-      <label class="switch" data-jsw><input type="checkbox" ${j.on?"checked":""} aria-label="${esc(j.title)} on"><span></span></label></div>`).join("")+
-      Wt.map(w=>`<div class="row tk-row"><span class="tk-ic watch">${I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</span>
+      <label class="switch" data-jsw><input type="checkbox" ${j.on?"checked":""} aria-label="${esc(j.title)} on"><span></span></label></div>`).join(""))}
+    ${sec("Watching",Wt.map(w=>`<div class="row tk-row"><span class="tk-ic watch">${I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</span>
       <span class="txt"><b>${esc(w.label)}</b><small>${w.kind==="below"?`Under $${esc(w.value)}`:w.kind==="text"?`When it says “${esc(w.value)}”`:"Any change"}</small></span>
       <button class="pill-btn" data-wstop="${esc(w.id)}">Stop</button></div>`).join(""))}
-    ${sec("Done Today",D.map(t=>`<a class="row tap tk-row" href="#/chat/${t.chat_id}"><span class="tk-dot done"></span>
-      <span class="txt"><b>${esc(t.title)}</b><small>${esc(t.result||"Done")}</small></span>${CHEV}</a>`).join(""))}
     ${J.length||Wt.length?"":`<div class="section">${secH("Ideas")}<div class="tk-ideas">${TASK_IDEAS.map((x,i)=>`<button class="tk-idea" data-tkidea="${i}">
       <span class="tk-ie" aria-hidden="true">${x.e}</span><b>${esc(x.t)}</b><small>${esc(tkEvery(x))}</small></button>`).join("")}</div></div>`}`;
   el.querySelector("#tkNew").onclick=()=>taskNew();
@@ -58,16 +45,7 @@ async function loadTasks(){
       r.classList.toggle("off",!sw.checked);try{await post("/api/jobs/"+j.id,{op:sw.checked?"resume":"pause"});loadTasks();}
       catch(e){toast(e.message);sw.checked=!sw.checked;r.classList.toggle("off",!sw.checked);}};});
   el.querySelectorAll("[data-wstop]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await del("/api/watches/"+b.dataset.wstop);loadTasks();}catch(e){toast(e.message);b.disabled=false;}});
-  tasksLive(el);
-  clearTimeout(S.tkT);if(W.length)S.tkT=setTimeout(()=>{if(tab()==="tasks"&&!document.hidden)loadTasks();},8000);   // stays current while open
 }
-async function tasksLive(el){   // the live page of each web task, refreshed while you look
-  if(S.tkLive)return;S.tkLive=true;
-  try{while(tab()==="tasks"&&el.querySelector("[data-tkshot]")){
-    for(const b of el.querySelectorAll("[data-tkshot]")){try{const r=await fetch(`/api/browser/taskshot?task=${b.dataset.tkshot}&t=${Date.now()}`,{credentials:"same-origin",headers:{"X-Yolkee":"1"}});
-      if(r.ok){const bl=await r.blob();if(bl.size){const i=b.querySelector("img"),old=i.src;i.src=URL.createObjectURL(bl);if(old.startsWith("blob:"))setTimeout(()=>URL.revokeObjectURL(old),2000);}}}catch{}}
-    await new Promise(r=>setTimeout(r,document.hidden?5000:2000));}}
-  finally{S.tkLive=false;}}
 function taskMenu(j){if(!j)return;
   actionSheet({title:j.title,message:j.on?j.when:"Paused",actions:[
     {label:"Open",fn:()=>nav("#/chat/"+j.chat_id)},
@@ -77,7 +55,7 @@ function taskMenu(j){if(!j)return;
     {label:"Cancel",style:"cancel"}]});}
 function taskNew(idea,editing){const o=idea||{};let every=o.every||"daily",day=o.day||"mon";
   const seg=(id,opts,cur,attr)=>`<div class="seg" id="${id}">${opts.map(([k,l])=>`<button type="button" data-${attr}="${k}" class="${k===cur?"on":""}">${esc(l)}</button>`).join("")}</div>`;
-  sheet({title:editing?"Change Task":"New Task",right:editing?"Save":"Start",body:`<div class="me-box">
+  sheet({title:editing?"Change Routine":"New Routine",right:editing?"Save":"Start",body:`<div class="me-box">
       <div class="me-sec">What should ${esc(name())} do?</div><textarea class="me-in" id="tkP" style="min-height:110px;font-family:var(--font)" placeholder="e.g. Tell me when flights to Tokyo drop under $800">${esc(o.p||"")}</textarea>
       <div class="me-sec">How often</div>${seg("tkE",[["hours","Few Hours"],["daily","Daily"],["weekly","Weekly"]],every,"ev")}
       <div id="tkDayW"><div class="me-sec">On</div>${seg("tkD",Object.keys(TK_DAY).map(k=>[k,TK_DAY[k].slice(0,1)]),day,"day")}</div>
@@ -103,11 +81,11 @@ function jobOf(cid){if(!cid)return null;if(Date.now()-S.jobsAt>60000&&!S.jobsBus
 function taskHead(j){const nx=j.next_at?new Date(j.next_at*1000):null,today=nx&&nx.toDateString()===new Date().toDateString();
   const next=!j.on?"Paused":nx?`Next ${today?"":nx.toLocaleDateString("en-US",{weekday:"short"})+" "}${nx.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}`:"";
   return `<div class="tk-head ${j.on?"":"off"}"><span class="tk-ic">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}</span>
-    <div class="tk-hx"><small>Task</small><b>${esc(j.title)}</b><em>${esc(j.when)}${next?" · "+esc(next):""}</em></div>
+    <div class="tk-hx"><small>Routine</small><b>${esc(j.title)}</b><em>${esc(j.when)}${next?" · "+esc(next):""}</em></div>
     <button class="tk-hb" data-tkrun>Run Now</button><button class="tk-hm" data-tkmore aria-label="More">${I('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}</button></div>`;}
 function bindTaskHead(el,j){const r=el.querySelector("[data-tkrun]");if(r)r.onclick=async()=>{r.disabled=true;try{await post("/api/jobs/"+j.id,{op:"run"});toast("Starting",true);S.jobsAt=0;setTimeout(()=>loadChat(),1500);}catch(e){toast(e.message);}r.disabled=false;};
   const m=el.querySelector("[data-tkmore]");if(m)m.onclick=()=>actionSheet({title:j.title,actions:[
     {label:j.on?"Pause":"Resume",fn:async()=>{try{await post("/api/jobs/"+j.id,{op:j.on?"pause":"resume"});S.jobsAt=0;jobOf(j.chat_id);}catch(e){toast(e.message);}}},
-    {label:"All Tasks",fn:()=>nav("#/tasks")},
+    {label:"All Routines",fn:()=>nav("#/tasks")},
     {label:"Stop for Good",style:"destructive",fn:async()=>{try{await del("/api/jobs/"+j.id);S.jobsAt=0;S.jobsAll=(S.jobsAll||[]).filter(x=>x.id!==j.id);renderChat();}catch(e){toast(e.message);}}},
     {label:"Cancel",style:"cancel"}]});}

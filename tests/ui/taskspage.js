@@ -1,6 +1,6 @@
-// The Tasks page: what needs you first, what's working now (a web task shows its live page), what keeps going (a
-// tap on the switch pauses it, no question asked), what it's watching, what it finished today; ideas only when
-// nothing keeps going yet, and none of them tied to one country's apps. New Task can pick the day of the week.
+// Routines (the Tasks tab): only what Yolkee does again by itself (a tap on the switch pauses it, no question asked)
+// and what it's watching; one-off requests and their progress stay in Chat, never copied here. Ideas only when
+// nothing runs yet, none tied to one country's apps. New Routine can pick the day of the week.
 process.on("unhandledRejection",()=>{});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];const now=Date.now()/1000;
@@ -26,17 +26,15 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/tasks",runScripts:"danger
   w.EventSource=class{close(){}addEventListener(){}};}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(2500);const w=dom.window,d=w.document,v=d.querySelector("#v-tasks");
-  ok(w.location.hash==="#/tasks"&&!v.hidden&&d.querySelector("#v-chat").hidden,"Tasks opens the Tasks page (not Chat)");
-  ok(v.querySelector(".section #tkNew")&&/Needs You/.test(v.querySelectorAll(".section")[1]?.textContent||"")&&/Book a table/.test(v.querySelector(".tk-ask")?.textContent||""),"New Task on top, then what needs you");
-  ok(v.querySelector('.tk-live[href="#/chat/6"] [data-tkshot="2"]')&&/4 min/.test(v.querySelector(".tk-live .tk-time")?.textContent||""),"a web task shows its live page, and for how long");
-  ok(v.querySelector(".tk-spin")&&/Reading 12 emails/.test(v.textContent),"…another shows the step it's on");
+  ok(w.location.hash==="#/tasks"&&!v.hidden&&d.querySelector("#v-chat").hidden&&/Routines/.test(v.querySelector(".large").textContent),"Routines opens (not Chat)");
+  ok(!/Needs You|Working Now|Done Today|Book a table|Sort my receipts|Find a dentist/.test(v.textContent),"nothing from Chat is copied here");
+  ok(/New Routine/.test(v.textContent)&&/Running/.test(v.textContent),"New Routine, then what's running");
   const j1=v.querySelector('[data-job="j1"]'),j2=v.querySelector('[data-job="j2"]');
   ok(/Every 6 hours · next in 2 h/.test(j1.textContent)&&j1.querySelector(".tk-new"),"what keeps going: how often, when next, a dot when there's something new");
   ok(j2.classList.contains("off")&&/Paused/.test(j2.textContent),"a paused one says so");
   const sw=j1.querySelector("[data-jsw] input");sw.checked=false;sw.dispatchEvent(new w.Event("change"));await W(200);
   ok(posts.some(x=>x[1]==="/api/jobs/j1"&&x[2].op==="pause")&&!d.querySelector(".asheet"),"the switch pauses it, no question asked");
   ok(/Under \$300/.test(v.textContent)&&v.querySelector('[data-wstop="w1"]'),"what it's watching, with Stop");
-  ok(/Done Today/.test(v.textContent)&&/take your insurance/.test(v.textContent),"what it finished today, with what it found");
   ok(!v.querySelector(".tk-idea"),"no ideas while something keeps going");
   j2.querySelector(".txt").click();await W(200);const menu=d.querySelector(".asheet");
   ok(menu&&/Change/.test(menu.textContent)&&/Stop for Good/.test(menu.textContent),"tap a task: Open, Run Now, Change, Stop for Good");
@@ -47,7 +45,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   empty=true;w.loadTasks();await W(400);
   const ideas=[...v.querySelectorAll(".tk-idea")];
   ok(ideas.length>=6&&!/Xiaohongshu|WeChat|RedNote/i.test(v.textContent),"with nothing yet: ideas anyone can use");
-  ok(!/Needs You|Working Now|Done Today/.test(v.textContent),"empty sections aren't drawn");
+  ok(!/Running|Watching/.test(v.textContent),"empty sections aren't drawn");
   ideas.find(b=>/Plan my week/.test(b.textContent)).click();await W(300);sh=[...d.querySelectorAll(".sheet")].pop();
   ok(sh.querySelector('[data-ev="weekly"]').classList.contains("on")&&sh.querySelector('[data-day="mon"]').classList.contains("on"),"an idea fills in how often and which day");
   sh.querySelector(".navbtn.r").click();await W(400);

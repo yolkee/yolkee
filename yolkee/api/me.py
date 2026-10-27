@@ -207,6 +207,59 @@ class MeRoutes:
             return web.json_response({"error": str(e)}, status=400)
         return web.json_response({"person": r}) if r else web.json_response({"error": "They're not in your people."}, status=404)
 
+    def _whose(self, p: dict) -> dict:
+        """Whose passport: yours, one of your people's, or someone new (by the name on it)."""
+        from .. import circle
+        low = lambda x: " ".join(str(x or "").lower().split())
+        first, last = low(p.get("given", "")).split(" ")[0:1] or [""], low(p.get("surname", ""))
+        mine = self.core.identity.name_parts()
+        if low(mine.get("last")) == last and low(mine.get("first")) in (first[0], low(p.get("given"))):
+            return {"kind": "me", "name": p.get("name", "")}
+        for r in circle.items():
+            n = low(r["name"])
+            if last and last in n.split() and (not first[0] or first[0] in n.split()):
+                return {"kind": "person", "id": r["id"], "name": r["name"]}
+        return {"kind": "new", "name": p.get("name", "")}
+
+    async def passport_read(self, request: web.Request) -> web.Response:
+        """A passport photo, read on this Mac (never stored); the details back, and whose it looks like."""
+        from .. import passport
+        form = await request.post()
+        f = form.get("file")
+        if f is None or not hasattr(f, "file"):
+            return web.json_response({"error": "Add a photo of the passport's photo page."}, status=400)
+        data = f.file.read(20 * 1024 * 1024 + 1)
+        if len(data) > 20 * 1024 * 1024:
+            return web.json_response({"error": "That photo is too big."}, status=400)
+        p = await asyncio.to_thread(passport.read_image, data, "." + str(getattr(f, "filename", "x.jpg")).rsplit(".", 1)[-1])
+        del data
+        if not p:
+            return web.json_response({"error": "Couldn't find the two lines at the bottom of the photo page. Try again in good light, the whole page in view."}, status=422)
+        return web.json_response({"passport": p, "whose": self._whose(p)})
+
+    async def passport_save(self, request: web.Request) -> web.Response:
+        """Save what was read: yours, one of your people's, or a new person (added to your people)."""
+        from .. import circle, passport
+        b = await request.json()
+        p = {k: str((b.get("passport") or {}).get(k) or "")[:80] for k in ("number", "expiry", "birth", "name", "nationality")}
+        to = str(b.get("to") or "")
+        try:
+            if to == "me":
+                saved = await asyncio.to_thread(passport.save, p)
+                who = "you"
+            else:
+                r = next((x for x in circle.items() if x["id"] == to), None)
+                if not r:
+                    r = await asyncio.to_thread(circle.add, {"name": p["name"] or "Someone", "relation": str(b.get("relation") or ""),
+                                                             "birthday": p["birth"]})
+                elif p["birth"] and not r.get("birthday"):
+                    await asyncio.to_thread(circle.update, r["id"], {"birthday": p["birth"]})
+                saved = await asyncio.to_thread(passport.save, p, r["name"])
+                who = r["name"]
+        except ValueError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        return web.json_response({"ok": True, "saved": saved, "who": who})
+
     async def vault_add(self, request: web.Request) -> web.Response:
         from .. import vault
         body = await request.json()

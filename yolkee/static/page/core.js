@@ -299,7 +299,7 @@ function paint(){{const nd=$("#navDev");if(nd)nd.hidden=!S.devm?.on;}
   const ob=$("#offline");ob.hidden=S.online!==false||!!(offSnap()||S.saved||(S.chatId&&CHATS.get(S.chatId)));   // something saved: just use it, no banner
   const ago=S.saved&&isFinite(S.saved)?OFF.ago(S.saved/1000):"";
   ob.classList.toggle("soft",!!ago);ob.textContent="Connecting to your Mac…";
-  const titles={tasks:"Tasks",ct:CT.cur?.title||"",chat:name(),inbox:"Inbox",notes:"Notes",calendar:"Calendar",money:"Finance",shopping:"Shopping",food:"Food",health:"Health",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",dev:"Developer",mac:"Browser",yolkee:"Profile",accounts:"Accounts",settings:"Settings",chats:"History"};
+  const titles={tasks:"Routines",ct:CT.cur?.title||"",chat:name(),inbox:"Inbox",notes:"Notes",calendar:"Calendar",money:"Finance",shopping:"Shopping",food:"Food",health:"Health",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",dev:"Developer",mac:"Browser",yolkee:"Profile",accounts:"Accounts",settings:"Settings",chats:"History"};
   if(document.title!=="Yolkee")document.title="Yolkee";   // the window bar shows the app; the page name is already on the page
   const working=!!st?.current;
   const talking=t==="chat"&&(S.msgs||[]).length>0;   // fresh chat: the big hello is the header

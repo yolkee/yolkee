@@ -1357,7 +1357,7 @@ def keep_doing(ctx: Ctx, title: str, prompt: str, every: str, at: str = "", day:
     except ValueError as e:
         raise ToolError("BAD_ARGS", str(e), "every is hours, daily or weekly; give a title and the full prompt.") from None
     jobs.update(j["id"], next_at=time.time() + 60)
-    return f"Set up “{j['title']}” (id {j['id']}), {jobs.when(j).lower()}; it's in the Tasks tab, where the user can stop it."
+    return f"Set up “{j['title']}” (id {j['id']}), {jobs.when(j).lower()}; it's in Routines, where the user can pause or stop it. Tell them in one line it's added to Routines."
 
 
 @tool("read", "web", say="Check your tasks")

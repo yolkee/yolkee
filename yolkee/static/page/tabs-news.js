@@ -4,7 +4,7 @@ const TAB_DEFAULT=["home","chat","yolkee","tasks","mac","inbox","calendar","note
 // Mac sidebar: the five you live in, then everything else under More (folded until you open it)
 const TAB_MAIN=["home","chat","yolkee"];   // the three you live in; every other page is one list below (Mac) or the drawer (iPhone)
 const TAB_GROUPS=[["tasks","mac","inbox","calendar","notes"],["health","money","food","shopping","travel"],["goals","friends","news"],["accounts"]];
-const TAB_LABEL={home:"Home",tasks:"Tasks",dev:"Developer",chat:"Chat",inbox:"Inbox",calendar:"Calendar",notes:"Notes",health:"Health",money:"Finance",shopping:"Shopping",food:"Food",yolkee:"Profile",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",mac:"Browser",accounts:"Accounts"};
+const TAB_LABEL={home:"Home",tasks:"Routines",dev:"Developer",chat:"Chat",inbox:"Inbox",calendar:"Calendar",notes:"Notes",health:"Health",money:"Finance",shopping:"Shopping",food:"Food",yolkee:"Profile",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",mac:"Browser",accounts:"Accounts"};
 const PHONE_OK=k=>k!=="mac";   // no Browser on the iPhone (your Mac's screen is under Profile → Your Mac)
 let TAB_ORDER=[...TAB_DEFAULT];
 function tabOrder(){return [...TAB_DEFAULT];}   // fixed: the same order for everyone, always

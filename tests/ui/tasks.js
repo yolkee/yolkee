@@ -39,8 +39,8 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   msgs[0]={...msgs[0],status:"done",result:"Here are 5 trails."};w.loadChat();await W(500);
   ok(!pane.hidden&&/Finished/.test(pane.querySelector(".tp-t small").textContent)&&pane.classList.contains("fin"),"finished: the last page stays, marked Finished, until you close it");
   w.location.hash="#/tasks";await W(600);ok(pane.hidden,"the panel belongs to Chat only");
-  const v=d.querySelector("#v-tasks");ok(!v.hidden&&/Working Now/.test(v.textContent)&&/Finding hiking trails/.test(v.textContent),"Tasks: what's working now");
-  ok(/Keeps Going/.test(v.textContent)&&/Cheap flights/.test(v.textContent)&&/Every 6 hours/.test(v.textContent),"…and what keeps going");
+  const v=d.querySelector("#v-tasks");ok(!v.hidden&&!/Working Now|Finding hiking trails/.test(v.textContent),"Routines: nothing from Chat (that's in the chat)");
+  ok(/Running/.test(v.textContent)&&/Cheap flights/.test(v.textContent)&&/Every 6 hours/.test(v.textContent),"…only what keeps going");
   v.querySelector("#tkNew").click();await W(300);const sh=d.querySelector(".sheet");
   sh.querySelector("#tkP").value="Watch flights to Shanghai under $700";sh.querySelector('[data-ev="hours"]').click();
   ok(sh.querySelector("#tkAtW").hidden,"every few hours needs no time");
@@ -48,7 +48,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   const np=posts.find(x=>x[1]==="/api/jobs");ok(np&&np[2].every==="hours"&&/Shanghai/.test(np[2].prompt)&&np[2].title,"New Task starts it");
   ok(/#\/chat\/7/.test(w.location.hash),"…and opens its chat");
   w.location.hash="#/chat/9";await W(900);w.renderChat();await W(200);
-  ok(d.body.classList.contains("taskchat")&&/Task/.test(d.querySelector("#msgs .tk-head small")?.textContent||"")&&/Cheap flights/.test(d.querySelector("#msgs .tk-head b")?.textContent||""),"a task's chat says it's a task, at the top");
+  ok(d.body.classList.contains("taskchat")&&/Routine/.test(d.querySelector("#msgs .tk-head small")?.textContent||"")&&/Cheap flights/.test(d.querySelector("#msgs .tk-head b")?.textContent||""),"a routine's chat says it's a routine, at the top");
   ok(/Every 6 hours/.test(d.querySelector("#msgs .tk-head em")?.textContent||"")&&d.querySelector("#msgs [data-tkrun]"),"…how often, and Run Now");
   ok(d.querySelector("#msgs .tk-run")&&!d.querySelector('#msgs .me[data-tid="20"]'),"each run is a small line, not a message from you");
   d.querySelector("#msgs [data-tkrun]").click();await W(200);ok(posts.some(x=>x[1]==="/api/jobs/j1"&&x[2].op==="run"),"Run Now runs it");
