@@ -486,7 +486,8 @@ def expire_stale(core) -> int:
     return gone
 
 
-async def run(core) -> dict:
+async def run(core, read_mail: bool = True) -> dict:
+    """read_mail=False: only what needs no AI (links, duplicates, events in the wrong calendar), in a second or two."""
     import asyncio
     from . import runners
     out = {"links": 0, "offers": 0, "tidy": False}
@@ -502,7 +503,7 @@ async def run(core) -> dict:
     out["links"] = await asyncio.to_thread(fill_links) if activity.allowed("auto_cal_links") else 0
     expire_stale(core)
     pending = [a for a in core.db.pending_approvals() if a["kind"] in ("calendar_tidy", "add_event")]
-    mails = await asyncio.to_thread(mail_candidates)
+    mails = await asyncio.to_thread(mail_candidates) if read_mail else []
     if mails:
         backend = runners.pick_background(core.cfg)
         if backend:

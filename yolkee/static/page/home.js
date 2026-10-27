@@ -338,7 +338,11 @@ const PULL={
     await loadState(); await Promise.all([loadImportant(),loadHome(),loadMailRec()]);
     toast(j.found?`${j.found} new thing${j.found>1?"s":""} for you`:"You're all caught up",true);}},
   money:{say:"Checking your banks…",run:()=>loadMoney(true)},
-  calendar:{say:"Updating…",run:async()=>{CAL.cache={};await renderCal();}},
+  calendar:{say:"Tidying your calendar…",run:async()=>{   // each pull: duplicates, missing links, the wrong calendar
+    const t=await post("/api/calendar/tidy?quick=1",{}).catch(()=>null);CAL.cache={};await renderCal();
+    const said=[t?.removed?`Removed ${t.removed} duplicate${t.removed>1?"s":""}`:"",t?.links?`Added ${t.links} meeting link${t.links>1?"s":""}`:"",
+      t?.tidy?"1 to review":""].filter(Boolean).join(" · ");
+    if(said)toast(said,true);}},
   notes:{say:"Updating…",run:async()=>{memDrop("/api/notebook");await loadNotes();}},
   news:{say:"Finding new stories…",run:()=>newsRefresh()},
   shopping:{say:"Reading your orders…",run:async()=>{await post("/api/lifestyle/refresh",{}).catch(()=>{});await loadShopping();}},

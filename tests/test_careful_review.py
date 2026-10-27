@@ -202,3 +202,18 @@ def test_the_zoom_confirmation_is_found_by_its_words_and_its_button(monkeypatch)
         "Content-Type: text/html; charset=utf-8\n\n" + html_body, policy=__import__("email.policy", fromlist=["default"]).default))})
     j = links.join_from_mail("Large animal training DCM https://example.zoom.us/meeting/register/abc", "2026-10-27T13:00", personal=True)
     assert j and "/w/93012345678" in j["url"] and not j.get("register")
+
+
+def test_a_quick_tidy_doesnt_wait_for_the_ai(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from yolkee import cal_tidy, switches
+    monkeypatch.setattr(switches, "get", lambda k, d=None: {"perm_calendar": True}.get(k, d))
+    monkeypatch.setattr(cal_tidy, "fill_links", lambda: 0)
+    monkeypatch.setattr(cal_tidy, "expire_stale", lambda core: None)
+    monkeypatch.setattr(cal_tidy, "plan", lambda: {"remove": [], "move": []})
+    monkeypatch.setattr(cal_tidy, "state", lambda: {})
+    monkeypatch.setattr(cal_tidy, "save", lambda st: None)
+    monkeypatch.setattr(cal_tidy, "mail_candidates", lambda: (_ for _ in ()).throw(AssertionError("read mail")))
+    core = SimpleNamespace(db=SimpleNamespace(pending_approvals=lambda: []), system_task=lambda t: 1)
+    assert asyncio.run(cal_tidy.run(core, read_mail=False))["offers"] == 0

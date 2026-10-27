@@ -117,8 +117,13 @@ class NewsRoutes:
         return web.json_response({"ok": True, "message": msg})
 
     async def calendar_tidy(self, request: web.Request) -> web.Response:
-        """Tidy now (instead of waiting for the next quiet check)."""
+        """Tidy now (pull to refresh on Calendar): links, duplicates and misplaced events at once; the events in your
+        email, which need the AI, right after in the background."""
         from .. import cal_tidy
+        if request.query.get("quick"):
+            out = await cal_tidy.run(self.core, read_mail=False)
+            self._cal_bg = asyncio.create_task(cal_tidy.run(self.core))
+            return web.json_response({"ok": True, **out})
         out = await cal_tidy.run(self.core)
         return web.json_response({"ok": True, **out})
 
