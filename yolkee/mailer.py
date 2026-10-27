@@ -266,12 +266,13 @@ def _index(fn, *args):
 
 
 def search_mail(query: str, limit: int = 10, scan: int = 300) -> list[dict]:
-    """Recent inbox messages whose subject or sender contains `query`."""
+    """All your mail, any mailbox but Trash and Junk, any time: each word in the subject, sender or first lines.
+    Only when Mail's index can't be read (Full Disk Access off) does it fall back to the last `scan` inbox messages."""
     _require_on()
     from . import mailindex
-    rows = _index(mailindex.search, query, limit)
+    rows = _index(mailindex.find, query, limit)
     if rows is not None:
-        return [{k: r[k] for k in ("id", "date", "from", "subject")} for r in rows]
+        return [{k: r[k] for k in ("id", "date", "from", "subject", "box")} for r in rows]
     q = query.lower().strip()
     hits = [r for r in _list(scan, False) if not q or q in r["subject"].lower() or q in r["from"].lower()]
     return [{k: r[k] for k in ("id", "date", "from", "subject")} for r in hits[:limit]]

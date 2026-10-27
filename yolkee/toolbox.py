@@ -577,11 +577,13 @@ def mail_today(ctx: Ctx) -> str:
 
 @tool("private", "mail", say=lambda a: f"Search email: {short(a.get('query'), 40)}")
 def search_mail(ctx: Ctx, query: str, limit: int = 10) -> str:
-    """Search about the 300 most recent messages in the Apple Mail inbox where the subject or sender contains
-    `query`. Returns id, date, sender and subject."""
+    """Search all of the user's email: every mailbox (Inbox, Sent, Archive…) except Trash and Junk, from any year.
+    Each word of `query` must be in the subject, the sender (name or address) or the message's first lines, so use
+    a few distinctive words ("dana zoom", "delta confirmation"). Newest first, up to 50. Returns id, date, sender,
+    subject and mailbox; open one with read_mail."""
     from . import mailer
     try:
-        rows = mailer.search_mail(query, limit=min(max(limit, 1), 30))
+        rows = mailer.search_mail(query, limit=min(max(limit, 1), 50))
     except mailer.MailError as e:
         raise ToolError("MAIL", f"Could not read email: {e}") from None
     if not rows:

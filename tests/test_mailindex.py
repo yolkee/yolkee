@@ -83,3 +83,38 @@ def test_late_downloaded_mail_is_not_missed(tmp_path, monkeypatch):
     con.commit(); con.close()
     assert mailwatch._collect_mail(st) == 1 and st["queue"][-1]["id"] == "110" and st["rowid"] == 110
     assert mailwatch._collect_mail(st) == 0                      # and only once
+
+
+def test_search_covers_all_mail(tmp_path, monkeypatch):
+    """Not just the last few hundred, not just the inbox, not just this year: every word in subject, sender or
+    the first lines, every mailbox but Trash, Junk and Drafts; Gmail's second copy (All Mail) shows once."""
+    d = tmp_path / "V10" / "MailData"
+    d.mkdir(parents=True)
+    con = sqlite3.connect(d / "Envelope Index")
+    con.executescript("""
+      CREATE TABLE messages(ROWID INTEGER PRIMARY KEY, sender INT, subject INT, date_received INT, mailbox INT, read INT,
+                            deleted INT, summary INT);
+      CREATE TABLE subjects(ROWID INTEGER PRIMARY KEY, subject TEXT);
+      CREATE TABLE addresses(ROWID INTEGER PRIMARY KEY, address TEXT, comment TEXT);
+      CREATE TABLE mailboxes(ROWID INTEGER PRIMARY KEY, url TEXT);
+      CREATE TABLE summaries(ROWID INTEGER PRIMARY KEY, summary TEXT);
+      INSERT INTO mailboxes VALUES (1,'imap://abc/INBOX'),(2,'imap://abc/%5BGmail%5D/All%20Mail'),(3,'imap://abc/Archive'),
+                                   (4,'imap://abc/%5BGmail%5D/Trash'),(5,'imap://abc/Sent%20Messages'),(6,'imap://abc/Drafts');
+      INSERT INTO addresses VALUES (1,'dana@example.org','Dana Lee'),(2,'me@example.org','');
+      INSERT INTO subjects VALUES (1,'Meeting tomorrow'),(2,'Re: Meeting tomorrow'),(3,'Lunch?');
+      INSERT INTO summaries VALUES (1,'Can we meet on Zoom at 10:30?'),(2,'Sure, Zoom works.'),(3,'Noodles?');""")
+    now = int(time.time())
+    con.executemany("INSERT INTO messages VALUES (?,?,?,?,?,?,?,?)", [
+        (1, 1, 1, now - 3 * 365 * 86400, 3, 1, 0, 1),        # three years ago, archived
+        (2, 2, 2, now - 100, 5, 1, 0, 2),                    # your reply, in Sent
+        (3, 1, 2, now - 50, 1, 1, 0, 2), (4, 1, 2, now - 50, 2, 1, 0, 2),   # Gmail: in Inbox and All Mail
+        (5, 1, 3, now - 10, 4, 1, 0, 3),                     # in the Trash
+        (6, 2, 1, now - 5, 6, 0, 0, 1)])                     # a draft
+    con.commit()
+    con.close()
+    monkeypatch.setattr(mailindex, "MAIL", tmp_path)
+    got = mailindex.find("zoom dana")                        # words in any order, from sender and first lines
+    assert [r["id"] for r in got] == ["3", "1"] and got[0]["box"] == "Inbox" and got[1]["box"] == "Archive"
+    assert [r["id"] for r in mailindex.find("zoom")] == ["3", "2", "1"]          # Sent too; All Mail's copy once
+    assert mailindex.find("noodles") == [] and mailindex.find("lunch") == []      # not from the Trash
+    assert len(mailindex.find("", 2)) == 2

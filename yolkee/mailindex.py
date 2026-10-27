@@ -126,6 +126,58 @@ def search(query: str, limit: int = 10) -> list[dict]:
                  (time.time() - 365 * 86400, q, q, q), limit)
 
 
+SKIP_BOXES = ("trash", "deleted", "junk", "spam", "drafts", "bin", "outbox")
+
+
+def _box(url: str) -> str:
+    """The mailbox's own name, as Mail shows it: Inbox, Sent, Archive…"""
+    from urllib.parse import unquote
+    name = unquote((url or "").rstrip("/").rsplit("/", 1)[-1])
+    return "Inbox" if name.upper() == "INBOX" else name.replace("[Gmail]", "").strip("/ ") or "Mail"
+
+
+def find(query: str, limit: int = 20) -> list[dict]:
+    """Every message, in every mailbox but Trash, Junk and Drafts, from any time, where each word of `query` is in
+    the subject, the sender or the first lines of the message (Mail's own summary, where it keeps one). Newest
+    first; a message Gmail files twice (Inbox and All Mail) shows once."""
+    words = [w for w in re.split(r"\s+", (query or "").strip()) if w][:8]
+    con = _connect()
+    try:
+        mc = _cols(con, "messages")
+        summary = "summary" in mc and bool(con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='summaries'").fetchone())
+        deleted = "AND m.deleted = 0" if "deleted" in mc else ""
+        hay = "COALESCE(s.subject,'') || ' ' || COALESCE(a.address,'') || ' ' || COALESCE(a.comment,'')" + \
+              (" || ' ' || COALESCE(sm.summary,'')" if summary else "")
+        skip = " AND ".join(f"LOWER(COALESCE(mb.url,'')) NOT LIKE '%{b}%'" for b in SKIP_BOXES)
+        where = " AND ".join([f"({hay}) LIKE ?"] * len(words)) or "1"
+        sql = f"""SELECT m.ROWID, m.date_received, a.address, a.comment, s.subject, m.read, mb.url
+                  FROM messages m
+                  LEFT JOIN subjects s ON m.subject = s.ROWID
+                  LEFT JOIN addresses a ON m.sender = a.ROWID
+                  LEFT JOIN mailboxes mb ON m.mailbox = mb.ROWID
+                  {"LEFT JOIN summaries sm ON m.summary = sm.ROWID" if summary else ""}
+                  WHERE {skip} {deleted} AND {where}
+                  ORDER BY m.date_received DESC LIMIT ?"""
+        out, seen = [], set()
+        for rid, ts, addr, name, subj, read, url in con.execute(sql, (*[f"%{w}%" for w in words], limit * 3)):
+            key = (int(ts or 0), addr or "", subj or "")
+            if key in seen:
+                continue
+            seen.add(key)
+            sender = f"{name} <{addr}>" if name and addr else (addr or name or "")
+            out.append({"id": str(rid), "ts": float(ts or 0), "date": time.strftime("%a %b %d %Y %H:%M", time.localtime(ts or 0)),
+                        "from": sender, "subject": subj or "", "read": bool(read), "box": _box(url or ""),
+                        "acct": account_kind(url or "")})
+            if len(out) >= limit:
+                break
+        return out
+    except sqlite3.Error as e:
+        raise Unavailable(str(e)) from e
+    finally:
+        con.close()
+
+
 _found: dict[str, str] = {}
 
 
