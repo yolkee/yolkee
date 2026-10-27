@@ -13,6 +13,15 @@ def test_recommend_by_memory():
     assert localai.recommend(0) == "bonsai-2:4b"                    # unknown memory: the light one
 
 
+def test_recommend_by_free_disk_too():
+    assert localai.recommend(32, free=200) == "muse-glimmer:30b-mlx"
+    assert localai.recommend(32, free=15) == "bonsai-2:27b"         # 19 GB models don't fit: the strongest that does
+    assert localai.recommend(32, free=4) == "bonsai-2:4b"           # tight: the smallest
+    info = {"ram": 32, "apple": True, "free_gb": 2}
+    rec = next(m for m in localai.suggestions(info) if m["recommended"])
+    assert rec["tag"] == "bonsai-2:4b" and rec["fit"] == "disk"   # setup then says how much room it needs
+
+
 def test_three_tiers_and_what_fits_this_mac(tmp_path, monkeypatch):
     monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
     rows = {m["name"]: m for m in localai.suggestions({"ram": 16, "apple": True, "free_gb": 12})}

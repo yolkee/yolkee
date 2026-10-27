@@ -11490,7 +11490,7 @@ async function startDraw(){
     let setup=S.setup; if(!setup){try{setup=S.setup=await api("/api/setup");}catch{}}
     const rows=()=>["claude","codex","local"].map(id=>(S.setup?.items||[]).find(i=>i.id===id)).filter(Boolean).map(i=>{
       const pr=i.actions.find(a=>a.primary);
-      const right=i.status==="ok"?'<span class="val"><span class="ok">✓</span></span>':pr?`<button class="pill-btn fill" data-action="${pr.action}" data-item="${i.id}">${esc(pr.label)}</button>`:"";
+      const right=i.status==="ok"?'<span class="val"><span class="ok">✓</span></span>':pr?`<button class="pill-btn fill" data-action="${pr.action}" data-arg="${esc(pr.arg||"")}" data-item="${i.id}">${esc(pr.label)}</button>`:"";
       return `<div class="row"><span class="txt"><b>${esc(i.title)}</b><small>${esc(i.detail)}</small><div class="out" id="out-${i.id}"></div></span>${right}</div>`;}).join("");
     const has=()=>(S.setup?.items||[]).some(i=>["claude","codex","local"].includes(i.id)&&i.status==="ok");
     const note=()=>{const ok=id=>(S.setup?.items||[]).some(i=>i.id===id&&i.status==="ok"),cloud=ok("claude")||ok("codex");

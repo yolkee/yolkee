@@ -138,10 +138,16 @@ def run_checks(cfg: Config) -> dict:
         if using and any(m["tag"] in (using, f"{using}:latest") for m in localai.ollama_models()):
             items.append(item("local", "local", "ok", "Private model on this Mac", f"{using} · free"))
         else:
-            rec = next((m for m in localai.suggestions() if m["recommended"]), None)
-            if rec:
+            info = localai.mac()
+            rec = next((m for m in localai.suggestions(info) if m["recommended"]), None)
+            if rec and rec["fit"] == "disk":                   # not even the smallest fits: say what it needs
                 items.append(item("local", "local", "todo", "Private model on this Mac",
-                                  f"Free · {rec['name']}, {rec['size_gb']:g} GB", [act("local_ai", "Install", arg=rec["tag"])]))
+                                  f"Needs {rec['size_gb'] + 2:.0f} GB free; this Mac has {info['free_gb']:.0f} GB", []))
+            elif rec:
+                why = f"{info['ram']} GB memory, {info['free_gb']:.0f} GB free" if info.get("ram") and info.get("free_gb") else ""
+                items.append(item("local", "local", "todo", "Private model on this Mac",
+                                  f"Free · {rec['name']}, {rec['size_gb']:g} GB" + (f" · right for this Mac ({why})" if why else ""),
+                                  [act("local_ai", "Install", arg=rec["tag"])]))
     except Exception:
         pass
     names = {"claude": "Claude", "codex": "ChatGPT", "apple": "Apple Intelligence"}

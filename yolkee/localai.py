@@ -91,11 +91,12 @@ def fit(m: dict, info: dict) -> str:
     return "tight" if ram >= m["ram"] * 0.75 else "no"
 
 
-def recommend(ram: int, apple: bool = True) -> str:
-    """The strongest suggested model that runs comfortably on this Mac."""
-    info = {"ram": max(ram, 8), "apple": apple}
+def recommend(ram: int, apple: bool = True, free: float | None = None) -> str:
+    """The strongest suggested model that runs comfortably on this Mac and fits in its free disk space (with room
+    to spare). Short of space for any: the smallest, which setup says needs more room."""
+    info = {"ram": max(ram, 8), "apple": apple, **({"free_gb": free} if free else {})}
     fits = [m for m in CATALOG if fit(m, info) == "good" and _listed(m)]
-    return tag_for(fits[-1] if fits else CATALOG[0], apple)
+    return tag_for(fits[-1] if fits else min(CATALOG, key=lambda m: m["size_gb"]), apple)
 
 
 # ------------------------------------------------------------------------------------------------ the weekly check
@@ -149,7 +150,7 @@ def suggestions(info: dict | None = None) -> list[dict]:
     """Every suggested model, for this Mac: which build, its size, whether it fits, the one to pick."""
     info = info or mac()
     checked = _checked()
-    rec = recommend(info.get("ram") or 0, info.get("apple", True))
+    rec = recommend(info.get("ram") or 0, info.get("apple", True), info.get("free_gb"))
     out = []
     for m in CATALOG:
         t = tag_for(m, info.get("apple", True))
