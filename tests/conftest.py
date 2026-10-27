@@ -112,6 +112,7 @@ def no_real_keychain(monkeypatch):
     from yolkee import config
     monkeypatch.setattr(config, "_keychain", lambda service: None)
     monkeypatch.setattr(keychain, "delete", lambda service, account: box.pop((service, account), None))
+    monkeypatch.setattr(keychain, "delete_service", lambda service: len([box.pop(k) for k in list(box) if k[0] == service]))
     monkeypatch.setattr(keychain, "_run_sec", lambda *a, **k: __import__("subprocess").CompletedProcess(a, 1, "", ""))
 
 

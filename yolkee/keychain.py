@@ -152,3 +152,29 @@ def delete(service: str, account: str) -> None:
         S.SecItemDelete({S.kSecClass: S.kSecClassGenericPassword, S.kSecAttrService: service,
                          S.kSecAttrAccount: account})
     _cli_delete(service, account)
+
+
+def delete_service(service: str) -> int:
+    """Remove every item of one service (Start Over). Returns how many were removed."""
+    if (f := _test_store()):
+        d = _tload(f)
+        keys = [k for k in d if k.startswith(service + "|")]
+        for k in keys:
+            d.pop(k)
+        if f.parent.exists():
+            f.write_text(json.dumps(d))
+        return len(keys)
+    n = 0
+    for _ in range(500):                         # one at a time: macOS's own tool removes the first match it finds
+        p = _run_sec(["security", "delete-generic-password", "-s", service], capture_output=True)
+        if p.returncode != 0:
+            break
+        n += 1
+    S, _ = _sec()
+    if S:
+        for _ in range(500):
+            st = S.SecItemDelete({S.kSecClass: S.kSecClassGenericPassword, S.kSecAttrService: service})
+            if (st[0] if isinstance(st, tuple) else st) != 0:
+                break
+            n += 1
+    return n

@@ -475,6 +475,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/start/scan", self.start_scan)
         r.add_get("/api/start/scan", self.start_scan_view)
         r.add_post("/api/start/done", self.start_done)
+        r.add_post("/api/start/over", self.start_over)
         r.add_post("/api/identity/soul", self.set_soul)
         r.add_post("/api/identity/soul/reset", self.reset_soul)
         r.add_post("/api/memory", self.add_memory)

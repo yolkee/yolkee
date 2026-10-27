@@ -1,6 +1,6 @@
 """Setup, its one-tap actions, first run and updates. Part of the web app (web.py), as a mixin of WebFrontend."""
 from .common import (  # shared with every part of the web app (yolkee/api/common.py)
-    SESSION_MAX_AGE, asyncio, device_name, mailer, os, qr_svg, runners, secrets,
+    SESSION_MAX_AGE, Path, asyncio, device_name, mailer, os, qr_svg, runners, secrets,
     setup_check, switches, time, voice, web,
 )
 
@@ -214,6 +214,26 @@ class SetupRoutes:
         start.finish(self.core.db)
         self._fresh("home*")
         return web.json_response({"ok": True})
+
+    async def start_over(self, request: web.Request) -> web.Response:
+        """Start Over on This Mac: only at the Mac, after Touch ID; then the service restarts into setup."""
+        from .. import macauth, startover
+        if not self.on_mac(request):
+            return web.json_response({"error": "Start over at your Mac."}, status=403)
+        ok = await asyncio.to_thread(macauth.confirm, "start over and remove everything Yolkee keeps on this Mac")
+        if ok is False:
+            return web.json_response({"error": "Not confirmed."}, status=403)
+        try:
+            await self.browser.close()                      # its Chrome profile is in the folder
+        except Exception:
+            pass
+        window = Path.home() / "Library/Application Support/Yolkee/window"
+        try:
+            done = await asyncio.to_thread(startover.wipe, self.core.cfg.work_root, window)
+        except (ValueError, OSError) as e:
+            return web.json_response({"error": str(e)}, status=400)
+        asyncio.get_running_loop().call_later(0.8, os._exit, 3)   # launchd brings it back, new
+        return web.json_response({"ok": True, **done})
 
     async def perms_status(self, request: web.Request) -> web.Response:
         from .. import perms

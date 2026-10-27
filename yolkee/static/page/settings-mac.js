@@ -183,7 +183,10 @@ function renderSettings(){
   el.querySelectorAll("[data-devg]").forEach(b=>b.onclick=()=>deviceSheet(groups[+b.dataset.devg]));
   $("#macRow").onclick=()=>hostSheet({title:D.mac||"Your Mac",panels:["pf-macset"],
     top:`<div class="section" style="margin-top:14px"><div class="list"><button class="row tap" id="mdScreen"><span class="txt"><b>See the Screen</b><small>A live view of your Mac</small></span>${CHEV}</button></div></div>`,
-    onOpen:(el2,close)=>{el2.querySelector("#mdScreen").onclick=()=>{close();setTimeout(screenSheet,300);};}});
+    bottom:D.here?`<button class="rm-go" id="mdOver" style="margin:22px 16px 0;width:calc(100% - 32px)">Start Over on This Mac</button>
+      <p class="foot">Yolkee as before its first setup: everything it keeps on this Mac is removed.</p>`:"",
+    onOpen:(el2,close)=>{el2.querySelector("#mdScreen").onclick=()=>{close();setTimeout(screenSheet,300);};
+      const ov=el2.querySelector("#mdOver");if(ov)ov.onclick=()=>startOver(close);}});
   fillUsage(el);
   el.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>{const i=it(b.dataset.sub),sw=i.actions.find(a=>!a.primary);
     actionSheet({title:i.title,actions:[{label:"Usage",fn:()=>usageSheet(i.id,i.title)}].concat(sw?[{label:sw.label,fn:()=>runAction(sw.action,"",i.id)}]:[]).concat(i.id==="claude"&&S.here?[{label:"Sign In with Terminal",fn:()=>runAction("login_claude_terminal","",i.id)}]:[]).concat([{label:"Remove",style:"destructive",fn:()=>flip("remove:"+i.id,false)},{label:"Cancel",style:"cancel"}])});});
@@ -573,3 +576,13 @@ async function ctlFlush(){
 }function screenSheet(){ nav("#/mac"); }
 /* Yolkee's own browser: watch it, tap it, type into it. Only this browser window, never the rest of your Mac. */
 let webLoop=0;
+
+/* Start Over on This Mac: one confirmation, Touch ID on the Mac, then Yolkee comes back at the first step of setup */
+function startOver(close){
+  actionSheet({title:"Start Over on This Mac?",message:`${name()} forgets everything it keeps here: chats, memory, your people and private details, saved passwords, API keys and cards, paired phones and its Chrome sign-ins. The Yolkee folder goes to the Trash. Setup starts again.`,
+    actions:[{label:"Start Over",style:"destructive",fn:async()=>{
+      try{await post("/api/start/over",{});}catch(e){toast(e.message);return;}
+      close?.();const w=document.createElement("div");w.className="so-wait";w.innerHTML=`<div><b>Starting over…</b><small>Yolkee is restarting. Setup opens in a moment.</small></div>`;document.body.appendChild(w);
+      await new Promise(r=>setTimeout(r,2500));
+      for(let i=0;i<120;i++){try{const r=await fetch("/api/ping",{cache:"no-store"});if(r.ok)break;}catch{}await new Promise(r=>setTimeout(r,1000));}
+      try{localStorage.clear();sessionStorage.clear();}catch{}location.replace("/");}},{label:"Cancel",style:"cancel"}]});}

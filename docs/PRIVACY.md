@@ -49,7 +49,7 @@ runs inherit them.
   icon) and kept on the Mac. When a site turns Yolkee away, the icon is asked from Google's icon service, which
   receives only the site's name (for example doordash.com).
 - **Free-times links** you choose to share contain your first name, the reply address and your busy blocks
-  (start and end only) for the next one or two weeks, inside the link itself. The booking page
+  (start and end only) for the time the link covers (a week up to a year), inside the link itself. The booking page
   (`docs/book`, served by GitHub Pages) makes no network requests and never sends that part of the link anywhere.
   To host it yourself, turn on GitHub Pages for `docs/` and set `book_page` in `~/Yolkee/switches.json`.
 - **First launch** downloads Python and its libraries (python-build-standalone on GitHub, and PyPI), and the speech
@@ -57,5 +57,10 @@ runs inherit them.
 
 Nothing is sent to the authors of Yolkee: no analytics, no telemetry, no crash reports.
 
-**To remove everything:** quit Yolkee, delete `/Applications/Yolkee.app`, `~/Yolkee` and
+**To start over on this Mac:** Settings → your Mac → **Start Over on This Mac** (at the Mac, with Touch ID).
+It removes Yolkee's Keychain items, moves `~/Yolkee` to the Trash, resets the macOS permissions given to Yolkee and
+restarts into setup. The app and its runtime stay.
+
+**To remove everything:** stop the background service (`launchctl bootout gui/$(id -u)/com.yolkee.agent`, then
+delete `~/Library/LaunchAgents/com.yolkee.agent.plist`; Quit in the menu closes only the window), delete `/Applications/Yolkee.app`, `~/Yolkee` and
 `~/Library/Application Support/Yolkee`, then remove the `yolkee-*` items in Keychain Access.
