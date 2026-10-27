@@ -56,7 +56,7 @@ def _busy(start: datetime, end: datetime) -> list[tuple[int, int]]:
     holidays and birthdays are ignored."""
     from . import apple
     out = []
-    for e in apple.list_events(start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes")):
+    for e in apple.list_events(start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes"), limit=5000):
         if e.get("all_day") or re.search(r"holiday|birthday", e.get("calendar", ""), re.I):
             continue
         a = datetime.fromisoformat(e["start"]).timestamp()
@@ -78,8 +78,10 @@ def make_link(name: str, email: str, minutes: int = 30, days: int = 7, hours: tu
     them (like when-to-meet) and Yolkee finds the one that suits the most people; otherwise one guest books one time."""
     if minutes not in (15, 30, 45, 60, 90):
         raise ValueError("Pick 15, 30, 45, 60 or 90 minutes.")
-    if days not in (7, 14):
-        raise ValueError("Pick one or two weeks.")
+    if days not in (7, 14, 30, 90, 365):
+        raise ValueError("Pick a week, two weeks, a month, three months or a year.")
+    if group and days > 30:
+        raise ValueError("A group link covers up to a month.")
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email or ""):
         raise ValueError("Add the email address people should reply to.")
     now = now or datetime.now()
@@ -225,7 +227,7 @@ def handle(sender: str, body: str, add=None, busy=None) -> dict:
         return {"ok": False, "why": "The length doesn't match the link"}
     if not (ln["from"] <= at and at + d * 60 <= ln["to"] + 60) or at < time.time() - 3600:
         return {"ok": False, "why": "That time is outside the link"}
-    if len(ln["booked"]) >= MAX_BOOKINGS:
+    if len(ln["booked"]) >= max(MAX_BOOKINGS, round((ln["to"] - ln["from"]) / 86400 / 7)):   # a year's link: more
         return {"ok": False, "why": "This link has been used enough times"}
     if any(b["at"] == at for b in ln["booked"]):
         return {"ok": False, "why": "Already booked", "dup": True}

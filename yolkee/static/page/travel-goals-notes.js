@@ -540,7 +540,7 @@ function bindHello(el){
 
 async function freeTimesSheet(){   // a link others open to pick a time; they see only when you're busy, never what
   let info={email:"",emails:[]}; try{info=await api("/api/booking");}catch{}
-  const st={minutes:30,days:7,from:9,to:18,weekends:false,group:0};
+  const st={minutes:30,days:365,from:9,to:18,weekends:false,group:0};   // a year: Yolkee checks the time is still free when someone books
   const seg=(k,opts)=>`<div class="seg" data-seg="${k}" style="margin:0 16px 4px">${opts.map(([v,l])=>`<button data-v="${v}" class="${st[k]==v?"on":""}">${l}</button>`).join("")}</div>`;
   const hr=h=>new Date(2026,0,1,h).toLocaleTimeString("en-US",{hour:"numeric"});
   const sel=(id,v,r)=>`<select class="ft-sel" id="${id}">${r.map(h=>`<option value="${h}" ${h===v?"selected":""}>${hr(h)}</option>`).join("")}</select>`;
@@ -549,7 +549,7 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
         <div id="ftTW" hidden><div class="list" style="margin-top:8px"><label class="row ft-row"><span class="txt"><b style="font-weight:400">For</b></span>
           <input class="ft-sel" id="ftTitle" placeholder="Book club" maxlength="60" autocomplete="off" style="text-align:right"></label></div></div></div>
       <div class="section"><h3>Meeting length</h3>${seg("minutes",[[15,"15 min"],[30,"30 min"],[45,"45 min"],[60,"1 hour"]])}</div>
-      <div class="section"><h3>Show</h3>${seg("days",[[7,"Next week"],[14,"Two weeks"]])}</div>
+      <div class="section"><h3>Show</h3><div id="ftDays">${seg("days",[[7,"1 Week"],[30,"1 Month"],[90,"3 Months"],[365,"A Year"]])}</div></div>
       <div class="section"><div class="list">
         <label class="row ft-row"><span class="txt"><b style="font-weight:400">From</b></span>${sel("ftFrom",9,[...Array(16)].map((_,i)=>i+6))}</label>
         <label class="row ft-row"><span class="txt"><b style="font-weight:400">Until</b></span>${sel("ftTo",18,[...Array(16)].map((_,i)=>i+9))}</label>
@@ -561,7 +561,9 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
       <div style="padding:4px 16px 20px"><button class="btn-wide" id="ftGo">Create Link</button></div></div>`,
     onOpen:sh=>{
       sh.querySelectorAll("[data-seg]").forEach(g=>g.querySelectorAll("button").forEach(b=>b.onclick=()=>{st[g.dataset.seg]=+b.dataset.v;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
-        sh.querySelector("#ftTW").hidden=!st.group;}));   // a group: everyone marks what works, Yolkee finds the best time
+        if(g.dataset.seg==="group"){sh.querySelector("#ftTW").hidden=!st.group;   // a group: everyone marks what works, up to a month
+          st.days=st.group?14:365;sh.querySelector("#ftDays").innerHTML=st.group?seg("days",[[7,"1 Week"],[14,"2 Weeks"],[30,"1 Month"]]):seg("days",[[7,"1 Week"],[30,"1 Month"],[90,"3 Months"],[365,"A Year"]]);
+          const dg=sh.querySelector('#ftDays [data-seg="days"]');dg.querySelectorAll("button").forEach(b2=>b2.onclick=()=>{st.days=+b2.dataset.v;dg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b2));});}}));
       sh.querySelector("#ftGo").onclick=async e=>{const b=e.currentTarget,err=sh.querySelector("#ftErr");err.hidden=true;
         if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sh.querySelector("#ftEmail").value.trim())){err.textContent="Add the email address requests should go to.";err.hidden=false;sh.querySelector("#ftEmail").focus();return;}
         if(+sh.querySelector("#ftFrom").value>=+sh.querySelector("#ftTo").value){err.textContent="Pick an end time after the start.";err.hidden=false;return;}

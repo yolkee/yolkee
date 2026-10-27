@@ -94,7 +94,7 @@ _refreshed = 0.0
 _ek_use = threading.RLock()       # Calendar's store isn't safe to use from several threads at once
 
 
-def list_events(start: str, end: str, query: str = "") -> list[dict]:
+def list_events(start: str, end: str, query: str = "", limit: int = 300) -> list[dict]:
     with _ek_use:
         return _list_events(start, end, query)
 
@@ -134,7 +134,7 @@ def _list_events(start: str, end: str, query: str = "") -> list[dict]:
                     "editable": bool(cal.allowsContentModifications()) if cal else False,
                     "account": str(cal.source().title() if cal and cal.source() else "")})
     out.sort(key=lambda e: e["start"])
-    return out[:300]
+    return out[:limit]
 
 
 def add_event(title: str, start: str, end: str = "", location: str = "", notes: str = "",

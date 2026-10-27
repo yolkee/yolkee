@@ -27,6 +27,6 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   ok(sh.querySelector("#ftTW").hidden,"one person: no 'For' field");
   sh.querySelector('[data-seg="group"] [data-v="1"]').click();ok(!sh.querySelector("#ftTW").hidden,"A Group: what it's for");
   sh.querySelector("#ftTitle").value="Book club";sh.querySelector("#ftGo").click();await W(500);
-  const l=posts.find(x=>x[0]==="/api/booking/link");ok(l&&l[1].group===true&&l[1].title==="Book club","the link is a group link");
+  const l=posts.find(x=>x[0]==="/api/booking/link");ok(l&&l[1].group===true&&l[1].title==="Book club"&&l[1].days===14,"the link is a group link, for two weeks");
   ok(/Book club: which times work for you\?/.test(decodeURIComponent(sh.querySelector('a[href^="sms:"]')?.getAttribute("href")||"")),"the message asks everyone which times work");
   console.log(errs.length?`FAILED: ${errs.join(" | ")}`:"PASS");process.exit(errs.length?1:0);})();

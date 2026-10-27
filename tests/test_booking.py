@@ -105,3 +105,16 @@ def test_a_group_link_tallies_everyones_times(tmp_path, monkeypatch):
 
 def _b36(n):
     return booking._b36(n)
+
+
+def test_a_link_can_cover_a_whole_year(tmp_path, monkeypatch):
+    now = datetime(2026, 10, 19, 8, 0)
+    make_booking(tmp_path, monkeypatch, [])
+    out = booking.make_link("Sam", "sam@example.org", 30, 365, (9, 18), False, "", now=now)
+    d = unpack(out["url"])
+    assert d["x"] >= 364 * 24 * 60 and out["until"].startswith("2027-10")
+    try:
+        booking.make_link("Sam", "sam@example.org", 30, 90, now=now, group=True)     # a group: a month at most
+        raise AssertionError
+    except ValueError as e:
+        assert "month" in str(e)
