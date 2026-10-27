@@ -217,3 +217,49 @@ def test_a_quick_tidy_doesnt_wait_for_the_ai(monkeypatch):
     monkeypatch.setattr(cal_tidy, "mail_candidates", lambda: (_ for _ in ()).throw(AssertionError("read mail")))
     core = SimpleNamespace(db=SimpleNamespace(pending_approvals=lambda: []), system_task=lambda t: 1)
     assert asyncio.run(cal_tidy.run(core, read_mail=False))["offers"] == 0
+
+
+def test_the_morning_letter_never_tells_an_older_night_as_last_night(monkeypatch):
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+    from yolkee import health, report, switches
+    old = (date.today() - timedelta(days=1)).isoformat()
+    monkeypatch.setattr(switches, "get", lambda k, d=None: {}.get(k, d))
+    card = {"source": "Oura", "values": {"sleep": 6.17}, "usual": {"sleep": 7}, "days": {"sleep": old}, "advice": []}
+    monkeypatch.setattr(health, "today_card", lambda: {"wear": card})
+    core = SimpleNamespace(db=SimpleNamespace(waiting=lambda: []), identity=SimpleNamespace(fields=lambda: {}))
+    f = report.facts(core, "morning")
+    assert "sleep" not in f and "hasn't sent last night" in f["sleep_not_in"] and f["sleep_day"] == old
+    card["days"]["sleep"] = date.today().isoformat()                       # last night is in: it's used
+    f = report.facts(core, "morning")
+    assert f["sleep"]["numbers"]["sleep"] == 6.17 and "sleep_not_in" not in f
+    assert "never guess how they slept" in report.prompt({"kind": "morning"}, "Alex", "Yolkee")
+
+
+def test_the_letter_waits_for_the_ring_then_catches_up(monkeypatch):
+    import asyncio
+    from datetime import datetime
+    from yolkee import daily, report, wearables
+    ring = {"on": True, "in": False}
+    monkeypatch.setattr(wearables, "sync_now", lambda: ring["on"])
+    monkeypatch.setattr(wearables, "last_night_in", lambda: ring["in"])
+    assert not asyncio.run(daily._ring_ready(datetime(2026, 10, 27, 6, 30)))      # connected, last night not in: wait
+    assert asyncio.run(daily._ring_ready(datetime(2026, 10, 27, 9, 30)))          # …until 9:30, then without sleep
+    ring["in"] = True
+    assert asyncio.run(daily._ring_ready(datetime(2026, 10, 27, 6, 30)))          # it's in: write now
+    ring["on"], ring["in"] = False, False
+    assert asyncio.run(daily._ring_ready(datetime(2026, 10, 27, 6, 0)))           # no ring: nothing to wait for
+    made = []
+
+    async def make(core, kind):
+        made.append(kind)
+    monkeypatch.setattr(report, "make", make)
+    monkeypatch.setattr(report, "get", lambda rid: {"sleep_day": "2026-10-26"})
+    monkeypatch.setattr(daily, "save", lambda st: None)
+    st = {"sent": {"morning": "2026-10-27"}}
+    asyncio.run(daily._sleep_came_in(None, st, datetime(2026, 10, 27, 8, 0)))
+    assert made == []                                                             # last night still not in
+    ring["in"] = True
+    asyncio.run(daily._sleep_came_in(None, st, datetime(2026, 10, 27, 8, 5)))
+    asyncio.run(daily._sleep_came_in(None, st, datetime(2026, 10, 27, 8, 10)))
+    assert made == ["morning"]                                                    # written again, once

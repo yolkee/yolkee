@@ -413,6 +413,29 @@ def welcome(c: dict) -> str:
             "date all day.")
 
 
+def sync_now() -> bool:
+    """Bring every connected ring or band up to date right now. True when something is connected."""
+    any_on = False
+    for r in status():
+        if r["connected"]:
+            any_on = True
+            if time.time() - (r.get("synced") or 0) < 240:      # just fetched: the cloud has nothing newer yet
+                continue
+            try:
+                sync(r["id"], 3)
+            except Exception:
+                pass
+    return any_on
+
+
+def last_night_in() -> bool:
+    """Has last night's sleep reached Yolkee (dated today, the day you woke up)?"""
+    from datetime import date
+    from . import health
+    card = health.today_card().get("wear") or {}
+    return (card.get("days") or {}).get("sleep") == date.today().isoformat()
+
+
 async def loop() -> None:
     """While something is connected: every 5 minutes in the day, every half hour at night. (The ring itself reaches
     the company's cloud through its own app, so this is as fresh as the cloud is.)"""

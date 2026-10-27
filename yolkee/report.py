@@ -192,9 +192,13 @@ def facts(core, kind: str, now: datetime | None = None) -> dict:
         try:
             from . import health
             card = health.today_card().get("wear")
-            if card:
+            sleep_day = (card or {}).get("days", {}).get("sleep")
+            if card and sleep_day == today.isoformat():   # last night only: an older night is never told as last night
                 f["sleep"] = {"from": card["source"], "numbers": card["values"], "your_usual": card["usual"],
                               "how_to_take_today": [f"{a['title']}: {a['text']}" for a in card.get("advice") or []]}
+            elif card:
+                f["sleep_not_in"] = f"{card['source']} hasn't sent last night yet"   # said once, gently, no number
+            f["sleep_day"] = sleep_day or ""
         except Exception as e:
             log.info("report sleep: %s", e)
         try:
@@ -268,7 +272,9 @@ def prompt(f: dict, you: str, name: str) -> str:
                if f["kind"] == "evening" else
                "Morning: a warm letter to read in bed, like a close friend who knows them and is glad they're up. "
                "A soft, personal hello (use who_they_are if it helps; never generic). How they slept, in words more "
-               "than numbers (one number at most, gently, against their usual; if it was short, be kind about it), "
+               "than numbers (one number at most, gently, against their usual; if it was short, be kind about it); "
+               "only from the sleep facts, which are last night's. If there's sleep_not_in instead, never guess how "
+               "they slept: one light line that their ring hasn't synced last night yet, and move on. "
                "and how to take the day. What today really holds: only next_events and plans_today are today; a "
                "todo marked late is an old reminder still open, never say it's happening today. The weather and a "
                "bill if it matters. Then 'A few things worth knowing:' and 3 short lines starting with '- ', each "

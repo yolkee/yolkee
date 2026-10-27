@@ -459,6 +459,35 @@ def _due(st: dict, key: str, at: str, now: datetime, weekday: int | None = None)
     return st["sent"].get(key) != today and target <= now < target + timedelta(hours=3)
 
 
+async def _ring_ready(now: datetime) -> bool:
+    """Before the morning letter: fetch the ring's latest. With a ring connected and last night not in yet, wait
+    (until 9:30, then the letter goes without sleep rather than an old night told as last night)."""
+    try:
+        from . import wearables
+        on = await asyncio.to_thread(wearables.sync_now)
+        return not on or await asyncio.to_thread(wearables.last_night_in) or (now.hour, now.minute) >= (9, 30)
+    except Exception:
+        return True
+
+
+async def _sleep_came_in(core, st: dict, now: datetime) -> None:
+    """Last night's sleep reached Yolkee after this morning's letter was written: write the letter again (same
+    morning, no second notification), so it never shows an older night or a gap."""
+    today = now.date().isoformat()
+    if st["sent"].get("morning") != today or st.get("sleep_fixed") == today or now.hour >= 14:
+        return
+    try:
+        from . import report, wearables
+        rep = report.get(f"{today}-morning")
+        if not rep or rep.get("sleep_day") == today or not await asyncio.to_thread(wearables.last_night_in):
+            return
+        st["sleep_fixed"] = today
+        save(st)
+        await report.make(core, "morning")
+    except Exception as e:
+        log.info("letter sleep update: %s", e)
+
+
 async def loop(core, notify) -> None:
     """notify(title, body, url, tag) sends a phone notification."""
     await asyncio.sleep(60)
@@ -470,6 +499,8 @@ async def loop(core, notify) -> None:
             for kind, key in (("morning", "brief_morning"), ("evening", "brief_evening")):
                 at = switches.get(key)
                 early = kind == "morning" and at and st["sent"].get(kind) != now.date().isoformat() and up(now)
+                if at and (early or _due(st, kind, at, now)) and kind == "morning" and not await _ring_ready(now):
+                    continue                                     # the ring hasn't sent last night yet: wait a little
                 if at and (early or _due(st, kind, at, now)):
                     st["sent"][kind] = now.date().isoformat()        # mark first: a slow report never sends twice
                     save(st)
@@ -489,6 +520,7 @@ async def loop(core, notify) -> None:
                         pass
                     await notify(f"{'Morning' if kind == 'morning' else 'Evening'} brief", rep["summary"],
                                  f"/#/chat/{cid}" if cid else f"/#/report/{rep['id']}", f"daily-{kind}")
+            await _sleep_came_in(core, st, now)              # last night arrived after the letter: put it in
             if _hello_due(st, now):                              # an afternoon hello, if you haven't been by today
                 st["sent"]["hello"] = now.date().isoformat()
                 save(st)
