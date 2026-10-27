@@ -566,7 +566,7 @@ function wtLive(w,M){const S=w.hr_series||[],st=M.steps;
   return hr||steps?`<div class="wl">${hr}${steps}</div>`:"";}
 /* the past two weeks, one tap away: every chart on the same 14 days, ending today */
 function wearCharts(M,whoop){
-  const days=[...Array(14)].map((_,i)=>ymd(new Date(Date.now()-(13-i)*864e5)));
+  const n0=new Date(),days=[...Array(14)].map((_,i)=>ymd(new Date(n0.getFullYear(),n0.getMonth(),n0.getDate()-(13-i))));
   const C=[["sleep","Sleep","bars","#5e5ce6",x=>wtHM(x)],["readiness",whoop?"Recovery":"Readiness","bars","#34c759",x=>Math.round(x)],
     ["hrv","HRV","line","#0a84ff",x=>`${Math.round(x)} ms`],["resting","Resting heart rate","line","#ff375f",x=>`${Math.round(x)} bpm`],
     ["steps","Steps","bars","#ff9f0a",x=>Math.round(x).toLocaleString("en-US")],["sleepscore","Sleep score","line","#7d7aff",x=>Math.round(x)],

@@ -83,7 +83,7 @@ class CalendarRoutes:
             if ag and ag["id"] == str(body["wallet_id"]):          # the Agent Card: only within its limits
                 buy = next((json.loads(a["payload"]) for a in reversed(self.core.db.approvals_for_task(ap["task_id"]))
                             if a["kind"] == "purchase" and a["status"] in ("approved", "used")), {})
-                spend = wallet.dollars(buy.get("page_total") or buy.get("total") or "")
+                spend = wallet.dollars(buy.get("page_total") or "")    # the page's own total, never the AI's
                 why = wallet.agent_check(ag["id"], spend)
                 if why:
                     body.clear()

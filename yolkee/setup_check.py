@@ -39,9 +39,10 @@ def claude_signed_in(claude_bin: str) -> str:
     """'yes', 'no' or 'unknown' from `claude auth status`."""
     code, out = _run([claude_bin, "auth", "status"], timeout=15)
     low = out.lower()
-    if "not logged in" in low or "not signed in" in low or "please run /login" in low:
+    flat = low.replace(" ", "")
+    if "not logged in" in low or "not signed in" in low or "please run /login" in low or '"loggedin":false' in flat:
         return "no"
-    if code == 0 and ("logged in" in low or "signed in" in low or "@" in low or '"loggedin": true' in low.replace(" ", "")):
+    if code == 0 and ('"loggedin":true' in flat or "logged in" in low or "signed in" in low or "@" in low):
         return "yes"
     return "unknown"
 
@@ -106,8 +107,8 @@ def run_checks(cfg: Config) -> dict:
     claude = runners.ClaudeRunner(cfg)
     if not claude.installed():
         st, detail, actions = "missing", "Pro or Max plan", [act("install_claude", "Install")]
-    elif claude_signed_in(cfg.claude_bin) == "no":
-        st, detail, actions = "signin", "Not signed in", [act("login_claude", "Sign In")]
+    elif (signed := claude_signed_in(cfg.claude_bin)) != "yes":
+        st, detail, actions = "signin", "Not signed in" if signed == "no" else "Sign in to check", [act("login_claude", "Sign In")]
     else:
         st, detail, actions = "ok", "Your plan", [act("login_claude", "Switch Account", primary=False)]
     subs.append(("claude", st, detail, actions))
@@ -131,6 +132,18 @@ def run_checks(cfg: Config) -> dict:
     else:
         st, detail, actions = "missing", "Free, on this Mac · one Shortcut to add", [act("apple_guide", "Set Up")]
     subs.append(("apple", st, detail, actions))
+    try:
+        from . import localai
+        using = localai.in_use()
+        if using and any(m["tag"] in (using, f"{using}:latest") for m in localai.ollama_models()):
+            items.append(item("local", "local", "ok", "Private model on this Mac", f"{using} · free"))
+        else:
+            rec = next((m for m in localai.suggestions() if m["recommended"]), None)
+            if rec:
+                items.append(item("local", "local", "todo", "Private model on this Mac",
+                                  f"Free · {rec['name']}, {rec['size_gb']:g} GB", [act("local_ai", "Install", arg=rec["tag"])]))
+    except Exception:
+        pass
     names = {"claude": "Claude", "codex": "ChatGPT", "apple": "Apple Intelligence"}
     for cid, st, detail, actions in subs:
         it = item(cid, "ai", st, names[cid], detail, actions)
@@ -149,7 +162,7 @@ def run_checks(cfg: Config) -> dict:
         ts["running"] = ts["serving"] = True        # the CLI couldn't tell us, but the link answers
     if not ts["installed"]:
         items.append(item("tailscale", "phone", "todo", "Get Tailscale (free)",
-                          "Free. Install on your Mac and iPhone.", [act("tailscale_store", "Open App Store")]))
+                          "Free. Install on your Mac and iPhone.", [act("tailscale_store", "Download")]))
     elif not ts["running"]:
         state, err = ts.get("state"), ts.get("error")
         if state == "Stopped":

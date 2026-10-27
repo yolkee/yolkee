@@ -1,5 +1,5 @@
-"""Tasks that keep going: something you ask once that Yolkee does again on a schedule ("watch for a cheap flight to
-Shanghai", "draft a Xiaohongshu post every Monday", "a WeChat article every Friday").
+"""Tasks that keep going: something you ask once that Yolkee does again on a schedule ("tell me when flights to
+Tokyo drop", "plan my week every Monday", "a spending recap every Sunday").
 
 Each one runs in the chat it was asked in, as a new message from you that Yolkee answers, so what it found sits in
 the conversation with everything before it. When there's nothing new it says so in one line and you aren't told;
@@ -113,6 +113,27 @@ def update(jid: str, **f) -> dict | None:
         return j
 
 
+def edit(jid: str, title: str, prompt: str, every: str, at: str = "", day: str = "") -> dict | None:
+    """New words or a new time for a task that keeps going: same chat, same history, next run from the new time."""
+    title, prompt = " ".join(str(title or "").split())[:60], str(prompt or "").strip()[:2000]
+    if not title or not prompt:
+        raise ValueError("Say what to do, and give it a short name.")
+    if every not in EVERY:
+        raise ValueError("every is hours, daily or weekly.")
+    day = (day or "").strip().lower()[:3]
+    h, m = _at(at)
+    with _lock:
+        rows = items()
+        j = next((r for r in rows if r["id"] == jid), None)
+        if not j:
+            return None
+        j.update(title=title, prompt=prompt, every=every, at=f"{h:02d}:{m:02d}",
+                 day=(day if day in DAYS else DAYS[datetime.now().weekday()]) if every == "weekly" else "")
+        j["next_at"] = time.time() + 60 if every == "hours" else next_run(j, time.time())
+        _save(rows)
+        return j
+
+
 def stop(jid: str) -> bool:
     with _lock:
         rows = items()
@@ -160,13 +181,17 @@ async def _tick(core, notify, now: float | None = None) -> None:
                 if t["status"] == "awaiting_approval" or (t["status"] == "done" and not quiet(t.get("result"))):
                     update(j["id"], new_at=time.time())          # a dot on Tasks until you've seen it (tabnews.py)
                     await notify(j["title"], " ".join((t.get("result") or "Ready for your OK.").split())[:170],
-                                 f"/#/chat/{t['thread_id']}", f"task-{j['id']}")
-        if not j.get("on") or now < j.get("next_at", 0):
+                                 f"/#/chat/{t['thread_id']}", f"job-{j['id']}")
+        forced = j.get("next_at", 1) == 0                       # Run Now: even while paused
+        if (not j.get("on") and not forced) or now < j.get("next_at", 0):
             continue
         if j.get("last_task"):
             t = core.db.get_task(j["last_task"])
             if t and t["status"] in ("running", "queued"):
                 continue                                        # still on the last one
+            if t and t["status"] == "awaiting_approval" and not forced:
+                update(j["id"], next_at=next_run(j, now))       # the last one still waits for your OK: no second card
+                continue
         chats = {c["id"] for c in core.db.list_chats()}
         cid = j["chat_id"] if j["chat_id"] in chats else core.db.create_chat(j["title"])
         try:

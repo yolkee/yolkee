@@ -16,9 +16,6 @@ class MeRoutes:
         body = await request.json()
         f = self.core.identity.set_fields(body.get("name"), body.get("vibe"), body.get("tagline"), body.get("hat"),
                                           body.get("persona"), body.get("color"))
-        if body.get("color"):
-            from .. import icons
-            asyncio.get_running_loop().run_in_executor(None, icons.apply_to_mac, f["color"])
         return web.json_response({"ok": True, "fields": f})
 
     async def onboard(self, request: web.Request) -> web.Response:

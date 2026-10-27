@@ -153,8 +153,10 @@ def _amount(v) -> float:
 
 
 def dollars(text: str) -> float | None:
-    """$1,234.50 → 1234.5 (the largest amount in the text: the total)."""
-    vals = [float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d{1,2})?", str(text or ""))]
+    """$1,234.50 → 1234.5, €1.234,56 → 1234.56 (the largest amount in the text: the total). Read the same way as
+    the checkout check reads the page (browser.money_value), so a limit can't be slipped under by number format."""
+    from .browser import money_value
+    vals = [v for v in (money_value(x) for x in re.findall(r"\d[\d.,]*", str(text or ""))) if v is not None]
     return max(vals) if vals else None
 
 

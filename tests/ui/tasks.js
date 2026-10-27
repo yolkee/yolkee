@@ -5,7 +5,7 @@ process.on("unhandledRejection",()=>{});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];const now=Date.now()/1000;
 const vc=new VirtualConsole();vc.on("jsdomError",e=>{const m=e.detail?.message||e.message;if(/Not implemented|navigation/.test(m))return;errs.push(m.slice(0,150));});
-let msgs=[{id:1,prompt:"Find covers on xiaohongshu",label:"Searching for AI notes",status:"running",result:"",steps:[{kind:"tool",text:"Open xiaohongshu.com"}],approvals:[],files:[],attachments:[],created_at:now-30}];
+let msgs=[{id:1,prompt:"Find hiking trails near me",label:"Finding hiking trails",status:"running",result:"",steps:[{kind:"tool",text:"Open alltrails.com"}],approvals:[],files:[],attachments:[],created_at:now-30}];
 const posts=[];
 const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat/5",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
  beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
@@ -14,11 +14,11 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat/5",runScripts:"dange
     if(p.startsWith("/api/ping"))body={ok:true,authed:true};else if(p.startsWith("/api/state"))body={ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[],chrome:{ready:true,use:true}};
     else if(p.startsWith("/api/chats/5"))body={chat:{id:5,title:"T"},messages:msgs};
     else if(p.startsWith("/api/chats/9"))body={chat:{id:9,title:"Cheap flights"},messages:[{id:20,prompt:"Watch fares… (This is “Cheap flights”…)",label:"Cheap flights",source:"job",status:"done",result:"Nothing new.",steps:[],approvals:[],files:[],attachments:[],created_at:now-60}]};else if(p.startsWith("/api/chats"))body={chats:[{id:5,title:"T",updated_at:now}]};
-    else if(p.startsWith("/api/chrome/url"))body={url:"https://www.xiaohongshu.com/search_result"};
+    else if(p.startsWith("/api/chrome/url"))body={url:"https://www.alltrails.com/explore"};
     else if(p.startsWith("/api/chrome/hold"))body={ok:true};else if(/\/api\/tasks\/1\/stop/.test(p))body={message:"Stopping"};
     else if(p==="/api/tasks"&&o?.method==="POST")body={id:30,chat_id:5};
     else if(p==="/api/jobs"&&o?.method==="POST")body={job:{id:"j2"},chat_id:7};
-    else if(p.startsWith("/api/jobs"))body={working:[{id:1,chat_id:5,title:"Searching for AI notes",status:"running",step:"Open xiaohongshu.com",web:true}],
+    else if(p.startsWith("/api/jobs"))body={working:[{id:1,chat_id:5,title:"Finding hiking trails",status:"running",step:"Open alltrails.com",web:true}],
       jobs:[{id:"j1",title:"Cheap flights",when:"Every 6 hours",on:true,last:"Nothing new.",chat_id:9}],watches:[],every:{hours:"Every 6 hours",daily:"Every day",weekly:"Every week"}};
     else if(p.startsWith("/api/chrome/shot")||p.startsWith("/api/browser/taskshot"))return {ok:false,status:404,headers:{get:()=>"application/json"},json:async()=>({}),blob:async()=>new w.Blob([])};
     return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>body,blob:async()=>new w.Blob([])};};
@@ -27,8 +27,8 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
 (async()=>{await W(2500);const w=dom.window,d=w.document;w.eval("S.chrome={ready:true,use:true};renderChat()");await W(300);
   const pane=d.querySelector("#taskPane");
   ok(pane&&!pane.hidden&&d.body.classList.contains("tp-on"),"a task on the web opens its page beside the chat");
-  ok(pane.querySelector(".tp-t b")?.textContent==="Searching for AI notes","the panel says what it's doing");
-  await W(300);ok(/Working · xiaohongshu\.com/.test(pane.querySelector(".tp-t small")?.textContent||""),"…and where: "+pane.querySelector(".tp-t small")?.textContent);
+  ok(pane.querySelector(".tp-t b")?.textContent==="Finding hiking trails","the panel says what it's doing");
+  await W(300);ok(/Working · alltrails\.com/.test(pane.querySelector(".tp-t small")?.textContent||""),"…and where: "+pane.querySelector(".tp-t small")?.textContent);
   ok(!d.querySelector("#msgs [data-liveweb]")&&d.querySelector("#msgs .tp-card"),"the chat shows a small card, not a second live view");
   pane.querySelector("[data-tptake]").click();await W(200);
   ok(posts.some(x=>x[1]==="/api/chrome/hold"&&x[2].on===true&&x[2].task===1),"Take Control makes the page yours");
@@ -36,10 +36,10 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   pane.querySelector("[data-tpstop]").click();await W(150);ok(posts.some(x=>x[1]==="/api/tasks/1/stop"),"Stop stops the task");
   pane.querySelector("[data-tpx]").click();await W(150);ok(pane.hidden&&!d.body.classList.contains("tp-on"),"close puts the panel away");
   d.querySelector("#msgs [data-tpopen]").click();await W(150);ok(!pane.hidden,"Open Browser in the card brings it back");
-  msgs[0]={...msgs[0],status:"done",result:"Here are 5 covers."};w.loadChat();await W(500);
+  msgs[0]={...msgs[0],status:"done",result:"Here are 5 trails."};w.loadChat();await W(500);
   ok(!pane.hidden&&/Finished/.test(pane.querySelector(".tp-t small").textContent)&&pane.classList.contains("fin"),"finished: the last page stays, marked Finished, until you close it");
   w.location.hash="#/tasks";await W(600);ok(pane.hidden,"the panel belongs to Chat only");
-  const v=d.querySelector("#v-tasks");ok(!v.hidden&&/Working Now/.test(v.textContent)&&/Searching for AI notes/.test(v.textContent),"Tasks: what's working now");
+  const v=d.querySelector("#v-tasks");ok(!v.hidden&&/Working Now/.test(v.textContent)&&/Finding hiking trails/.test(v.textContent),"Tasks: what's working now");
   ok(/Keeps Going/.test(v.textContent)&&/Cheap flights/.test(v.textContent)&&/Every 6 hours/.test(v.textContent),"…and what keeps going");
   v.querySelector("#tkNew").click();await W(300);const sh=d.querySelector(".sheet");
   sh.querySelector("#tkP").value="Watch flights to Shanghai under $700";sh.querySelector('[data-ev="hours"]').click();

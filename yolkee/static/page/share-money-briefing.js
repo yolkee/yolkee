@@ -416,7 +416,7 @@ function spNote(r){   // what isn't in the total, and why, so the number can be 
 }
 function paintSpending(r,month){
   const box=$("#spendBox"); if(!box) return;
-  r={history:[],categories:[],merchants:[],daily:{},...(r||{})};r.month=r.month||month||new Date().toISOString().slice(0,7);   // a month with nothing yet still draws
+  r={history:[],categories:[],merchants:[],daily:{},...(r||{})};r.month=r.month||month||ymd(new Date()).slice(0,7);   // a month with nothing yet still draws
   const mlabel=m=>new Date(m+"-15T12:00").toLocaleDateString("en-US",{month:"short"});
   const hmax=Math.max(1,...r.history.map(h=>h.total));
   const bars=r.history.map(h=>`<button class="hbar ${h.month===r.month?"on":""}" data-m="${h.month}"><span class="hb-v">${h.total?usd(h.total).replace(/\.\d\d$/,""):""}</span><i style="height:${Math.max(2,h.total/hmax*90)}px"></i><span class="hb-l">${mlabel(h.month)}</span></button>`).join("");
@@ -439,7 +439,7 @@ function paintSpending(r,month){
     ${r.merchants.length?`<div class="section"><h3>Top places</h3><div class="list">${r.merchants.map(x=>`<div class="row tap" data-place="${esc(x.name)}"><span class="txt"><b style="font-weight:400">${esc(x.name)}</b><small>${x.count} time${x.count>1?"s":""}</small></span><span class="val" style="color:var(--label)">${usd(x.total)}</span></div>`).join("")}</div></div>`:""}`;
   const shift=n=>{const d0=new Date(y,m-1+n,1);return `${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,"0")}`;};
   const pv=box.querySelector("#spPrev");if(r.first&&shift(-1)<r.first)pv.style.visibility="hidden";pv.onclick=()=>{if(!r.first||shift(-1)>=r.first)spending(shift(-1));};
-  box.querySelector("#spNext").onclick=()=>{const nx=shift(1);if(nx<=new Date().toISOString().slice(0,7))spending(nx);};
+  box.querySelector("#spNext").onclick=()=>{const nx=shift(1);if(nx<=ymd(new Date()).slice(0,7))spending(nx);};
   const both=[box,$("#spendMore")].filter(Boolean);
   both.forEach(x=>x.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>spending(b.dataset.m)));
   both.forEach(x=>x.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{TX.cat=b.dataset.cat;TX.q="";TX.flagged=false;loadTx(true,true);}));
@@ -696,7 +696,7 @@ async function loadPodcast(){
   let d;try{d=await api("/api/podcast");}catch{return;}POD.d=d;
   const ep=d.episode,s=d.settings,a=POD.audio;
   const playing=a&&!a.paused&&ep&&a.dataset.date===ep.date;
-  const made=ep?new Date(ep.made*1000):null, today=ep&&ep.date===new Date().toISOString().slice(0,10);
+  const made=ep?new Date(ep.made*1000):null, today=ep&&ep.date===ymd(new Date());
   box.innerHTML=`<div class="pod ${ep?"":"empty"}">
     <button class="pod-play" id="podPlay" ${ep?"":"disabled"} aria-label="${playing?"Pause":"Play"}">${I(playing?PAUSE_I:PLAY_I)}</button>
     <div class="pod-t"><small>Morning Show${ep?` · ${today?"Today":dayWord(new Date(ep.date+"T12:00"))}`:""}</small>

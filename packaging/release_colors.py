@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Build Yolkee once per colour, so the download is the colour picked on the website.
+
+    python3 packaging/release_colors.py                 every colour
+    python3 packaging/release_colors.py pink green      just these
+
+Each colour gets its own app icon, disk image (Yolkee-pink.dmg; Rainbow is plain Yolkee.dmg), update package
+(Yolkee-mac-pink.zip) and update feed (latest-pink.json), so a pink Yolkee also updates to a pink Yolkee. With a
+Developer ID set up (packaging/notarize.py), every image is signed and notarized. Upload everything in dist/.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+COLORS = ["rainbow", "blue", "purple", "pink", "orange", "yellow", "green", "gray"]   # Profile → Color, in its order
+
+
+def main(picked: list[str]) -> int:
+    bad = [c for c in picked if c not in COLORS]
+    if bad:
+        print(f"Unknown colour: {', '.join(bad)}. Pick from: {', '.join(COLORS)}")
+        return 2
+    for c in picked or COLORS:
+        print(f"\n=== {c} ===")
+        r = subprocess.run([sys.executable, str(ROOT / "packaging" / "build_mac_app.py")], env={**os.environ, "YOLKEE_COLOR": c})
+        if r.returncode:
+            return r.returncode
+    print("\ndone:", ", ".join(sorted(p.name for p in (ROOT / "dist").iterdir() if p.suffix in (".dmg", ".zip", ".json"))))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

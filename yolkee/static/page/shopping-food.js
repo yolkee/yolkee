@@ -739,7 +739,7 @@ function mealsSection(m){
   return `<div class="ahs"><h2>Nutrition</h2></div>
     <div class="acard" style="cursor:default">${aHead(FORK_I,"Today","#34c759",new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}))}
       <span class="ac-b"><span class="ac-v">${(t.kcal||0).toLocaleString()}<small>kcal</small></span>
-      <span class="ml-wk">${m.daily.map(x=>`<i style="height:${x.kcal?Math.max(8,x.kcal/mx*100):4}%" class="${x.day===new Date().toISOString().slice(0,10)?"td":""}" title="${esc(x.day)}: ${x.kcal||0} kcal"></i>`).join("")}</span></span>
+      <span class="ml-wk">${m.daily.map(x=>`<i style="height:${x.kcal?Math.max(8,x.kcal/mx*100):4}%" class="${x.day===ymd(new Date())?"td":""}" title="${esc(x.day)}: ${x.kcal||0} kcal"></i>`).join("")}</span></span>
       ${t.kcal?`<span class="ml-mac"><span><b>${t.protein||0}g</b> protein</span><span><b>${t.carbs||0}g</b> carbs</span><span><b>${t.fat||0}g</b> fat</span></span>`:""}</div>
     ${(m.today||[]).length?`<div class="alist">${m.today.map(x=>edRow(`meal|${x.id}|`,row(x))).join("")}</div>`:""}
     ${(()=>{const P=m.patterns||{};if(!P.days)return `<p class="ml-hint">Snap a meal to start.</p>`;

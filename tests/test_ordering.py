@@ -436,14 +436,21 @@ def test_agent_card_pays_only_within_its_limits(tmp_path, monkeypatch):
             assert ag["last4"] == "4444" and ag["per"] == 100 and ag["month"] == 150 and ag["spent"] == 0
             assert [x["last4"] for x in r["cards"]] == ["4242"] and r["cards"][0]["default"]      # your own card stays the default
 
-            async def buy(total):
+            async def buy(total, page=True):
                 tid = core.db.create_task(0, "buy", None, "web", "claude", None)
-                pid, h = core.db.create_approval(tid, "purchase", {"site": "shop.example.com", "url": "https://shop.example.com/pay", "total": total})
+                pay = {"site": "shop.example.com", "url": "https://shop.example.com/pay", "total": "$1.00"}   # what the AI says
+                if page:
+                    pay["page_total"] = total                                                              # what the page says
+                pid, h = core.db.create_approval(tid, "purchase", pay)
                 core.db.claim_approval(pid, h, "approved")
                 aid, _ = core.db.create_approval(tid, "card", {"site": "shop.example.com", "url": "https://shop.example.com/pay"})
                 return await (await c.post("/api/browser/card", headers=H, json={"aid": aid, "wallet_id": ag["id"]})).json()
             j = await buy("$120.00")
             assert not j["ok"] and "over the Agent Card's $100 limit for one purchase" in j["message"] and filled == []
+            j = await buy("€1.234,56")                                       # read as 1234.56, not 456
+            assert not j["ok"] and "limit for one purchase" in j["message"] and filled == []
+            j = await buy("$20.00", page=False)                              # no total read from the page: no card
+            assert not j["ok"] and "needs the order total" in j["message"] and filled == []
             assert (await buy("$80.00"))["ok"] and filled[-1][0] == "5555555555554444"
             j = await buy("$79.99")
             assert not j["ok"] and "$150 for this month" in j["message"] and len(filled) == 1

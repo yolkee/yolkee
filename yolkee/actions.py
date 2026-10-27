@@ -22,7 +22,6 @@ from . import runners, setup_check, voice
 from .config import Config
 
 LOCAL_BIN = Path.home() / ".local/bin"
-TAILSCALE_STORE = "macappstore://apps.apple.com/app/tailscale/id1475387142"
 TAILSCALE_WEB = "https://tailscale.com/download/mac"
 SETTINGS_URLS = {
     "battery": ["x-apple.systempreferences:com.apple.Battery-Settings.extension",
@@ -386,13 +385,10 @@ class Actions:
 
     # ------------------------------------------------------------------ Tailscale
     async def do_tailscale_store(self, job: Job, _):
-        try:
-            self._open(TAILSCALE_STORE)
-        except Exception:
-            self._open(TAILSCALE_WEB)
+        self._open(TAILSCALE_WEB)
         job.status = "waiting"
-        job.message = ("The App Store opened. Install Tailscale, open it and sign in." if job.here else
-                       "This one needs your Mac: the App Store opened there. Install Tailscale on the Mac and sign in.")
+        job.message = ("Tailscale's download page opened. Install it, open it and sign in." if job.here else
+                       "This one needs your Mac: Tailscale's download page opened there. Install it and sign in.")
 
     async def do_tailscale_open(self, job: Job, _):
         subprocess.Popen(["open", "-a", "Tailscale"])

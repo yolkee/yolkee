@@ -1939,6 +1939,8 @@ html.nkb .sheet{transition:bottom var(--kbT,.25s) var(--kbE)}html.nkb body.kb .s
 .st-foot{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;padding:14px 24px 26px;background:linear-gradient(to top,var(--bg) 70%,transparent);z-index:3}
 .st-foot .btn-wide{max-width:472px}
 .st-msg{font-size:var(--t-subhead);color:var(--label2);margin:12px 0 0;min-height:18px}
+.st-note{font-size:var(--t-footnote);color:var(--label2);margin:10px 4px 0;line-height:1.4}
+.st-note:empty{display:none}
 .st-scan .row{align-items:center}
 .st-ic{width:24px;height:24px;flex:none;display:grid;place-items:center;font-size:var(--t-subhead);margin-right:12px}
 .st-ic.done{color:var(--green)}.st-ic.skip{color:var(--gray)}
@@ -2309,11 +2311,31 @@ details.mem-all>summary::-webkit-details-marker{display:none}
 .tp-thumb{display:block;width:100%;aspect-ratio:16/10;border:0;padding:0;border-radius:var(--r-md);background:var(--cell);overflow:hidden;cursor:pointer}
 .tp-thumb img{width:100%;height:100%;object-fit:cover;object-position:top}
 .tp-openb{border:0;border-radius:var(--r-lg);background:var(--cell);font:500 var(--t-subhead) var(--font);color:var(--label);padding:9px;cursor:pointer}
-/* Tasks */
-.tk-row .txt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tk-shot{flex:none;width:64px;height:40px;border-radius:8px;overflow:hidden;background:var(--fill2,#eee)}.tk-shot img{width:100%;height:100%;object-fit:cover;object-position:top}
-.tk-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--label3);margin:0 4px}.tk-dot.on{background:var(--green,#34c759)}.tk-dot.ask{background:var(--orange,#ff9500)}
-.tk-ideas{display:flex;flex-wrap:wrap;gap:8px;margin:12px 4px 0}
+/* Tasks: needs you, working now (web tasks show their live page), keeps going, done today, ideas */
+.tk-add{box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0;padding:10px 14px;border:0;border-radius:var(--r-lg);
+  background:var(--cell);box-shadow:var(--shadow,0 1px 3px rgba(0,0,0,.08));font:inherit;color:var(--tint);text-align:left;cursor:pointer}
+.tk-add .tk-ic{width:32px;height:32px;border-radius:10px;color:var(--me-ink,#fff)}.tk-add .tk-ic svg{width:18px;height:18px}.tk-add b{font-size:var(--t-callout);font-weight:600}
+.tk-row{min-height:56px}.tk-row .txt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-row.off .txt b{color:var(--label2)}
+.tk-row .tk-ic{position:relative;width:32px;height:32px;border-radius:10px;margin-right:2px}.tk-row .tk-ic svg{width:18px;height:18px}
+.tk-row.off .tk-ic{background:var(--label3)}.tk-ic.watch{background:var(--label2)}
+.tk-new{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px var(--cell)}
+.tk-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--label3);margin:0 4px}.tk-dot.on,.tk-dot.done{background:var(--green,#34c759)}.tk-dot.ask{background:var(--orange,#ff9500)}
+.tk-ask .list{box-shadow:inset 3px 0 0 var(--orange,#ff9500)}
+.tk-spin{flex:none;width:16px;height:16px;margin:0 2px;border-radius:50%;border:2px solid color-mix(in srgb,var(--tint) 25%,transparent);border-top-color:var(--tint);animation:spin 1s linear infinite}
+.tk-runs{display:grid;gap:12px;margin-bottom:12px}.tk-runs:empty{display:none}
+.tk-live{display:block;position:relative;border-radius:var(--r-lg);overflow:hidden;background:var(--cell);box-shadow:var(--shadow,0 1px 3px rgba(0,0,0,.08));color:inherit;text-decoration:none}
+.tk-live .tk-shot{display:block;width:100%;aspect-ratio:16/9;background:var(--fill2,#eee)}
+.tk-shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}.tk-shot img:not([src]){visibility:hidden}
+.tk-lx{display:block;padding:12px 14px 13px}.tk-lx b{display:block;font-size:var(--t-callout);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-lx small{display:block;font-size:var(--t-footnote);color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.tk-time{position:absolute;top:10px;right:10px;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 var(--t-caption) var(--font)}
+.tk-ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tk-idea{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:96px;padding:14px;border:0;border-radius:var(--r-lg);background:var(--cell);
+  box-shadow:var(--shadow,0 1px 3px rgba(0,0,0,.08));text-align:left;font:inherit;color:inherit;cursor:pointer}
+.tk-idea:active{transform:scale(.98)}.tk-ie{font-size:24px;line-height:1;margin-bottom:6px}
+.tk-idea b{font-size:var(--t-callout);font-weight:600}.tk-idea small{font-size:var(--t-footnote);color:var(--label2)}
+@media (prefers-reduced-motion:reduce){.tk-spin{animation:none}}
 button.row{width:100%;background:none;border:0;text-align:left;font:inherit;color:inherit}
 /* a task's own chat: a header that says so, runs as small lines, a quieter backdrop */
 .tk-head{position:sticky;top:calc(var(--nav-h,52px) + 4px);z-index:5;display:flex;align-items:center;gap:12px;margin:6px 0 14px;padding:12px 12px 12px 14px;border-radius:var(--r-xl);
@@ -2325,7 +2347,7 @@ button.row{width:100%;background:none;border:0;text-align:left;font:inherit;colo
 .tk-head.off .tk-hx small{color:var(--label3)}
 .tk-hx b{display:block;font-size:var(--t-callout);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tk-hx em{display:block;font-style:normal;font-size:var(--t-footnote);color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tk-hb{flex:none;border:0;border-radius:var(--r-lg);background:var(--tint);color:#fff;font:600 var(--t-subhead) var(--font);padding:7px 12px;cursor:pointer}
+.tk-hb{flex:none;border:0;border-radius:var(--r-lg);background:var(--tint);color:var(--me-ink,#fff);font:600 var(--t-subhead) var(--font);padding:7px 12px;cursor:pointer}
 .tk-hm{flex:none;border:0;background:none;color:var(--label2);padding:4px;cursor:pointer}.tk-hm svg{width:22px;height:22px}
 .tk-run{display:flex;align-items:center;justify-content:center;gap:6px;margin:16px auto 8px;color:var(--label2);font-size:var(--t-footnote);font-weight:500}
 .tk-run svg{width:13px;height:13px}
@@ -2506,7 +2528,7 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp"><svg class="yolkee idle" width="112" height="112" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="spb" cx=".36" cy=".28" r=".9"><stop offset="0" stop-color="#fff0b8"/><stop offset=".42" stop-color="#ffd84d"/><stop offset=".85" stop-color="#ffc21b"/><stop offset="1" stop-color="#f2a800"/></radialGradient></defs><ellipse class="shadow" cx="60" cy="109" rx="34" ry="3.6" fill="rgba(230,165,0,.18)"/><g class="whole"><g class="body"><path d="M60 20 C89 20 107 43 107 69 C107 93 87 105 60 105 C33 105 13 93 13 69 C13 43 31 20 60 20 Z" fill="url(#spb)"/><g class="eyes"><ellipse class="eye l" cx="48.5" cy="62" rx="4.6" ry="7.2" fill="#0e1424"/><ellipse class="eye r" cx="71.5" cy="62" rx="4.6" ry="7.2" fill="#0e1424"/></g></g></g></svg><div class="sp-bar"><i id="spBar"></i></div><div class="sp-txt" id="spTxt">Waking up…</div></div></div>
-<script>try{var yc=localStorage.getItem("yolkee.color");if(yc&&yc!=="yellow"){var ye=document.querySelector("#splash svg.yolkee");if(ye)ye.style.visibility="hidden";
+<script>try{var yc=localStorage.getItem("yolkee.color")||"rainbow";if(yc!=="yellow"){var ye=document.querySelector("#splash svg.yolkee");if(ye)ye.style.visibility="hidden";
   var ys={blue:"34,88,224",purple:"110,60,230",pink:"220,70,120",orange:"240,120,20",green:"40,160,70",rainbow:"10,132,255",gray:"80,90,105"}[yc];if(ys)document.documentElement.style.setProperty("--p-rgb",ys);}}catch(e){}</script>
 <script>
 // The loading screen never blocks the app: it goes when the app is ready, on any script error, and after 8 s at most.
@@ -2684,8 +2706,18 @@ function persona(){return PERSONAS[S.st?.agent?.persona]||PERSONAS.calm;}
 function look(){let k=S.st?.agent?.color;if(!k)try{k=localStorage.getItem("yolkee.color")||"";}catch{}   // your color everywhere, even before the Mac answers
   return COLORS[k==="teal"?"green":k]||COLORS.rainbow;}   // teal retired; rainbow is the default (it colors only Yolkee; everything else is one calm blue) (too close to green)
 const ACCENT={blue:"#2a68f2",purple:"#7a45f0",pink:"#e8457f",orange:"#f07a12",yellow:"#e39400",green:"#2aa84b",teal:"#2aa84b",rainbow:"#0a84ff",gray:"#5f6875"};
-function applyAccent(){   // Yolkee's color is for Yolkee (and the glow around it); text, links and buttons stay the calm system blue
-  const m=document.querySelector('meta[name="theme-color"]');if(m&&!THEME.dark())m.setAttribute("content","#f6f6f3");}   // the paper, same as the bottom
+function applyAccent(){   // your color is the app's color: buttons, links and your own messages (Rainbow keeps the calm blue)
+  let k=S.st?.agent?.color;if(!k)try{k=localStorage.getItem("yolkee.color")||"";}catch{}
+  k=k==="teal"?"green":k;const R=document.documentElement.style,dark=THEME.dark(),c=k&&k!=="rainbow"?ACCENT[k]:"";
+  if(c){R.setProperty("--tint",c);R.setProperty("--me",c);R.setProperty("--me-ink",k==="yellow"?"#2b2100":"#fff");
+    R.setProperty("--tint-soft",`color-mix(in srgb, ${c} ${dark?26:12}%, ${dark?"#000":"#fff"})`);}
+  else["--tint","--me","--me-ink","--tint-soft"].forEach(v=>R.removeProperty(v));   // the stylesheet's blue
+  const m=document.querySelector('meta[name="theme-color"]');if(m&&!dark)m.setAttribute("content","#f6f6f3");   // the paper, same as the bottom
+  dockIcon(k||"rainbow");}
+function dockIcon(k){   // on the Mac app: the Dock shows Yolkee in your color too (the window app swaps its icon)
+  const h=window.webkit?.messageHandlers?.yolkeeMac;if(!h||S.dockColor===k)return;S.dockColor=k;
+  fetch("/mac-icon.png?c="+encodeURIComponent(k),{credentials:"same-origin"}).then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;
+    const fr=new FileReader();fr.onload=()=>{try{h.postMessage({icon:String(fr.result).split(",")[1]});}catch{}};fr.readAsDataURL(b);}).catch(()=>{S.dockColor="";});}
 const RB_CONIC="conic-gradient(from 0deg,#ff6f8e,#ffa45e,#ffd54f,#72d39a,#5eaefc,#a283ff,#ff6f8e)";
 function rbRing(dash){   // rainbow progress ring for the 160-box "know" ring: 48 colored arcs, masked by the progress stroke
   const id="r"+Math.random().toString(36).slice(2,8),R=COLORS.rainbow.rainbow.concat([COLORS.rainbow.rainbow[0]]),n=48;
@@ -2851,7 +2883,8 @@ function actionSheet({title,message,actions}){
   box.innerHTML=`<div class="grp">${title||message?`<div class="msg">${title?`<b>${esc(title)}</b>`:""}${esc(message||"")}</div>`:""}${main.map((a,i)=>`<button data-i="${i}" class="${a.style||""}">${esc(a.label)}</button>`).join("")}</div><div class="grp" style="background:none;backdrop-filter:none"><button class="cancel">${esc(cancel.label)}</button></div>`;
   const close=()=>{scrim.remove();box.remove();};
   scrim.onclick=()=>{close();cancel.fn&&cancel.fn();}; box.querySelector(".cancel").onclick=()=>{close();cancel.fn&&cancel.fn();};
-  box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{close();main[+b.dataset.i].fn&&main[+b.dataset.i].fn();});
+  box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{close();const f=main[+b.dataset.i].fn;   // a failure says why, never silence
+    if(f)Promise.resolve().then(f).catch(e=>toast(e?.message||"Something went wrong."));});
   l.append(scrim,box);
 }
 // Birthday: type it any way ("March 14", "3/14", "14 Mar", "3\u670814\u65e5"); no year needed. Remove it if it's wrong.
@@ -2887,7 +2920,8 @@ function sheet({title,left="Cancel",right,onRight,body,onOpen,share}){
   sh.innerHTML=`<div class="grabber"></div><div class="sheet-nav"><button class="navbtn l">${esc(left)}</button><b>${esc(title||"")}</b>${right?`<button class="navbtn r">${esc(right)}</button>`:share?`<button class="navbtn r icon sh-btn" aria-label="Share">${I(SHARE_I)}</button>`:"<span></span>"}</div><div class="sheet-body">${body}</div>`;
   const close=()=>{scrim.remove();sh.remove();};
   scrim.onclick=close; sh.querySelector(".l").onclick=close;
-  if(right) sh.querySelector(".r").onclick=async()=>{ if(await onRight?.(sh)!==false) close(); };
+  if(right) sh.querySelector(".r").onclick=async()=>{ let ok;   // a failure says why and keeps the sheet open
+    try{ok=await onRight?.(sh);}catch(e){toast(e?.message||"Something went wrong.");return;} if(ok!==false) close(); };
   else if(share) sh.querySelector(".sh-btn").onclick=()=>share(sh);
   l.append(scrim,sh); onOpen?.(sh,close); return {el:sh,close};
 }
@@ -2999,7 +3033,7 @@ function applyLook(){   // only when you chose an accent in Profile; otherwise t
 let warmed=false;
 function warmPages(){if(warmed)return;warmed=true;setTimeout(()=>{["/api/connectors","/api/logins","/api/accounts","/api/identity"].forEach(p=>apiFast(p).catch(()=>{}));},2500);}
 function pageReload(){   // never under the user's fingers: only with nothing typed and nothing open, else when they leave
-  const busy=()=>!!(document.querySelector(".sheet,.sheet-bg,.action-sheet")||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(e=>e.value&&e.value.trim()));
+  const busy=()=>!!(document.querySelector(".sheet,.sheet-bg,.action-sheet,.asheet")||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(e=>e.value&&e.value.trim()));
   if(!busy())return setTimeout(()=>{if(!busy())location.reload();else pageReload();},1500);
   if(!pageReload.wait){pageReload.wait=true;document.addEventListener("visibilitychange",()=>{if(document.hidden)location.reload();},{once:true});}
 }
@@ -3024,7 +3058,6 @@ function route(){
   $("#nav").hidden=full; $("#tabs").hidden=full; $("#side").style.visibility=full?"hidden":"";
   for(const v of ["chat","tasks","inbox","notes","calendar","money","food","shopping","health","insurance","dev","goals","friends","travel","news","mac","yolkee","accounts","settings","chats","ct","group"]) $("#v-"+v).hidden=full||t!==v;
   try{taskPaneSync();}catch{}   // the side browser belongs to Chat only
-  if(location.hash.startsWith("#/tasks"))history.replaceState(null,"","#/chat/main");   // Tasks is part of Chat now
   if(location.hash.startsWith("#/chat/main")){   // Chat: your one conversation (none yet: an empty one, made with your first message)
     if(S.mainChat){history.replaceState(null,"","#/chat/"+S.mainChat);S.chatNew=false;}
     else{S.chatNew=true;if(!S.mainAsked){S.mainAsked=true;loadChats().then(()=>{S.mainAsked=false;if(S.mainChat&&location.hash.startsWith("#/chat/main"))route();}).catch(()=>{S.mainAsked=false;});}}}
@@ -3431,7 +3464,7 @@ function card(a,from){
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="takeover">
       <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Your Turn${done?` · ${a.status==="rejected"?"Skipped":"Done"}`:""}</div>
       <div class="body">${esc(p.reason||"Something on your Mac needs you.")}</div>
-      ${done?"":IS_PHONE&&a.task_id!=null&&!(S.chrome?.ready&&S.chrome?.use)?`<div class="acts" data-tkacts="${a.task_id}"><button class="no" data-act="reject">Not Now</button><a class="go btn-a" data-pgurl="${a.task_id}" data-tkopen href="${esc(S.pageUrl?.[a.task_id]||"#")}" target="_blank" rel="noopener">Open on iPhone</a><button class="go" data-act="approve" hidden>Done</button></div>`
+      ${done?"":IS_PHONE&&a.task_id!=null&&!(S.chrome?.ready&&S.chrome?.use)?`<div class="acts" data-tkacts="${a.task_id}"><button class="no" data-act="reject">Not Now</button><a class="go btn-a" data-pgurl="${a.task_id}" data-tkopen href="${esc(safeUrl(S.pageUrl?.[a.task_id]||"#"))}" target="_blank" rel="noopener">Open on iPhone</a><button class="go" data-act="approve" hidden>Done</button></div>`
         :`<div class="acts"><button class="no" data-act="reject">Not Now</button><button class="go" data-act="takeover">Take Over</button></div>`}</div>`;}
   if(a.kind==="app_action"){const p=a.payload,done=a.status!=="pending",tag={done:"Done",rejected:"Not done",failed:"Didn't work",unsure:"Not Sure It Went"}[a.status]||"";
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="app_action">
@@ -3560,8 +3593,11 @@ function bindCards(root, after){
     const aid=c.dataset.aid, hash=c.dataset.hash, kind=c.dataset.kind||"send_email", to=c.querySelector(".kv div:nth-child(2)")?.textContent;
     c.querySelectorAll("[data-ccdrop]").forEach(b=>b.onclick=async()=>{   // reply all by default: take someone off
       const ap=(S.msgs||[]).flatMap(m=>m.approvals||[]).find(x=>String(x.id)===String(aid));if(!ap)return;const p=ap.payload;
-      b.closest(".cc-chip")?.remove();
-      try{await post(`/api/approvals/${aid}/edit`,{hash,body:p.body,to:p.to,cc:(p.cc||[]).filter(x=>x!==b.dataset.ccdrop)});loadState();after?.();}catch(e){toast(e.message);}});
+      const cc=[...c.querySelectorAll("[data-ccdrop]")].map(x=>x.dataset.ccdrop).filter(x=>x!==b.dataset.ccdrop);   // what the card shows now
+      const acts=[...c.querySelectorAll("button")];acts.forEach(x=>x.disabled=true);   // nothing sends until the card and the Mac agree
+      try{const j=await post(`/api/approvals/${aid}/edit`,{hash:c.dataset.hash||hash,body:p.body,to:p.to,cc});
+        b.closest(".cc-chip")?.remove();p.cc=cc;if(j?.hash)c.dataset.hash=j.hash;acts.forEach(x=>x.disabled=false);loadState();after?.();}
+      catch(e){toast(e.message);acts.forEach(x=>x.disabled=false);after?.();}});   // not changed: the card shows what will really go
     c.querySelectorAll("[data-callgo]").forEach(a=>a.addEventListener("click",()=>{        // the phone dials (it asks first)
       post(`/api/approvals/${aid}/approve`,{hash}).then(()=>{loadState();after?.();}).catch(()=>{});}));
     c.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
@@ -3875,7 +3911,7 @@ async function textSheet(who,handle,fu,mid){
 }
 async function fillWeek(box){
   if(box.dataset.done) return; box.dataset.done="1";
-  const days=+box.dataset.days||7, s0=new Date(box.dataset.week+"T00:00"), s1=new Date(s0.getTime()+days*864e5);
+  const days=+box.dataset.days||7, s0=new Date(box.dataset.week+"T00:00"), s1=new Date(s0.getFullYear(),s0.getMonth(),s0.getDate()+days);
   let d; try{d=await api(`/api/calendar?start=${ymd(s0)}T00:00&end=${ymd(s1)}T00:00`);}catch(e){box.innerHTML=`${failHTML(e)}`;failBind(box,()=>{delete box.dataset.done;fillWeek(box);});return;}
   if(d.allowed===false){box.innerHTML=`<div class="empty">Calendar isn't allowed<br><button class="pill-btn fill" style="margin-top:10px" data-wkallow>Allow Calendar</button></div>`;
     box.querySelector("[data-wkallow]").onclick=()=>allowAllSheet();return;}
@@ -5513,40 +5549,65 @@ function offlineView(t){
     ${t==="yolkee"&&(sn.meetings||[]).length?`<div class="section"><h3>Recent meeting notes</h3><div class="list">${sn.meetings.map(m=>`<div class="row" style="display:block"><b>${esc(m.title)}</b><ul class="prep-lines">${(m.summary||[]).map(x=>`<li>${esc(x)}</li>`).join("")}${(m.actions||[]).map(a=>`<li>☐ ${esc(a.who)}: ${esc(a.what)}</li>`).join("")}</ul></div>`).join("")}</div></div>`:""}`;
 }
 
-/* ---------- Tasks: what Yolkee is working on right now, and the things it keeps doing for you (jobs.py) ----------
-   Working Now: each running task with its live page if it's on the web; tap one for its chat. Keeps Going: a cheap-
-   fare watch, a post every week… each runs in its own chat and only tells you when there's something new. */
+/* ---------- Tasks: everything Yolkee is doing for you, in one place (jobs.py, watch.py, the running tasks) ----------
+   Needs You first (an OK it's waiting for), then what's working now (web tasks show their live page), what keeps going
+   on a schedule (a tap on the switch pauses it), what it's watching, and what it finished today. Each opens its chat. */
 const TASK_IDEAS=[
-  {t:"Cheap flights",every:"hours",p:"Watch flights from Boston to Shanghai in the next two months. Tell me when a round trip is under $700, with the dates, airline and link."},
-  {t:"Xiaohongshu post",every:"weekly",at:"10:00",p:"Write a Xiaohongshu post about what I've been working on this week: a catchy title, a short warm body with emoji, and hashtags. Show me the draft; don't post it."},
-  {t:"WeChat article",every:"weekly",at:"09:00",p:"Draft a WeChat Official Account article on a topic I care about this week: title, a hook, three short sections and a summary. Show me the draft; don't publish it."},
-  {t:"Price drop",every:"daily",at:"09:00",p:"Check the price of the item I name on its store page every day and tell me when it drops."}];
+  {e:"✈️",t:"Flight deals",every:"hours",p:"Watch round-trip flights from my home airport to a city I name, over the next two months. Tell me when one is well under the usual price, with the dates, airline and link."},
+  {e:"🏷️",t:"Price drop",every:"daily",at:"09:00",p:"Every day, check the price of the item I name on its store page and tell me when it drops."},
+  {e:"📦",t:"Back in stock",every:"hours",p:"Check the product page I name and tell me as soon as it's back in stock, with the link."},
+  {e:"🗓️",t:"Plan my week",every:"weekly",day:"mon",at:"08:00",p:"Look at my calendar and email and give me a short plan for the week: what's fixed, what's due, and where I have free time."},
+  {e:"💸",t:"Spending recap",every:"weekly",day:"sun",at:"18:00",p:"Sum up what I spent this week by category, compared with a usual week, and flag anything unusual."},
+  {e:"📝",t:"Weekly wins",every:"weekly",day:"fri",at:"16:00",p:"Draft a short recap of what I got done this week from my calendar, email and notes. Show me the draft; don't send it."},
+  {e:"🏠",t:"New listings",every:"daily",at:"08:00",p:"Check new apartment listings that match what I describe and tell me only the new ones, with price, area and link."},
+  {e:"🎟️",t:"Concert tickets",every:"daily",at:"10:00",p:"Check for new concert dates near me for the artists I name, and tell me when tickets go on sale."}];
+const TK_DAY={mon:"Monday",tue:"Tuesday",wed:"Wednesday",thu:"Thursday",fri:"Friday",sat:"Saturday",sun:"Sunday"};
+const tkTime=at=>{const [h,m]=(at||"09:00").split(":").map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}).replace(":00 "," ");};
+const tkEvery=o=>o.every==="hours"?"Every few hours":o.every==="weekly"?`${(TK_DAY[o.day]||"Monday").slice(0,3)}s at ${tkTime(o.at)}`:`Every day at ${tkTime(o.at)}`;
+function tkIn(ts){const s=ts-Date.now()/1000;if(s<60)return "now";if(s<3600)return `in ${Math.round(s/60)} min`;
+  if(s<86400)return `in ${Math.round(s/3600)} h`;return new Date(ts*1000).toLocaleDateString("en-US",{weekday:"short"});}
+function tkFor(ts){const m=Math.max(0,Math.round((Date.now()/1000-ts)/60));return m<1?"just now":m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`;}
 let TSK=null;
 async function loadTasks(){
   const el=$("#v-tasks");
   try{TSK=await api("/api/jobs");}catch(e){el.innerHTML=`<div class="large">Tasks</div>${failHTML(e)}`;failBind(el,()=>loadTasks());return;}
-  const W=TSK.working||[], J=TSK.jobs||[], Wt=TSK.watches||[];
-  const shot=t=>t.web?`<span class="tk-shot" data-tkshot="${t.id}"><img alt=""></span>`:`<span class="tk-dot ${t.status==="awaiting_approval"?"ask":""}"></span>`;
+  const W=TSK.working||[], ask=W.filter(t=>t.status==="awaiting_approval"), run=W.filter(t=>t.status!=="awaiting_approval");
+  const J=TSK.jobs||[], Wt=TSK.watches||[], D=TSK.done||[];
+  const sec=(title,inner,cls="")=>inner?`<div class="section ${cls}">${secH(title)}<div class="list">${inner}</div></div>`:"";
+  const runRow=t=>t.web?`<a class="tk-live" href="#/chat/${t.chat_id}"><span class="tk-shot" data-tkshot="${t.id}"><img alt=""></span>
+      <span class="tk-lx"><b>${esc(t.title)}</b><small>${esc(t.status==="queued"?"Waiting to start":(t.step||"Working").slice(0,60))}</small></span>
+      <span class="tk-time">${t.since?esc(tkFor(t.since)):""}</span></a>`
+    :`<a class="row tap tk-row" href="#/chat/${t.chat_id}"><span class="tk-spin" aria-hidden="true"></span>
+      <span class="txt"><b>${esc(t.title)}</b><small>${esc(t.status==="queued"?"Waiting to start":(t.step||"Working").slice(0,60))}</small></span>${t.since?`<span class="val">${esc(tkFor(t.since))}</span>`:""}</a>`;
   el.innerHTML=`<div class="large">Tasks</div>
-    ${W.length?`<div class="section">${secH("Working Now")}<div class="list">${W.map(t=>`<a class="row tap tk-row" href="#/chat/${t.chat_id}">${shot(t)}
-      <span class="txt"><b>${esc(t.title)}</b><small>${esc(t.status==="awaiting_approval"?"Waiting for your OK":t.status==="queued"?"Waiting to start":t.step||"Working…")}</small></span>
-      <svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>`).join("")}</div></div>`:""}
-    <div class="section">${secH("Keeps Going")}<div class="list">
-      ${J.map(j=>`<button class="row tap tk-row" data-job="${esc(j.id)}"><span class="tk-dot ${j.on?"on":""}"></span>
-        <span class="txt"><b>${esc(j.title)}</b><small>${esc(j.on?j.when:"Paused")}${j.last?" · "+esc(j.last.replace(/\s+/g," ").slice(0,70)):""}</small></span>
-        <svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>`).join("")}
-      ${Wt.map(w=>`<div class="row tk-row"><span class="tk-dot on"></span><span class="txt"><b>${esc(w.label)}</b><small>${w.kind==="below"?`Under $${esc(w.value)}`:w.kind==="text"?`Says “${esc(w.value)}”`:"Any change"}</small></span>
-        <button class="pill-btn" data-wstop="${esc(w.id)}">Stop</button></div>`).join("")}
-      <button class="row tap" id="tkNew"><span class="txt"><b style="color:var(--tint)">New Task</b></span></button></div>
-      ${J.length||Wt.length?"":`<div class="tk-ideas">${TASK_IDEAS.map((x,i)=>`<button class="chip" data-tkidea="${i}">${esc(x.t)}</button>`).join("")}</div>`}</div>`;
+    <div class="section"><button class="tk-add" id="tkNew"><span class="tk-ic">${I('<path d="M12 5v14M5 12h14"/>')}</span><b>New Task</b></button></div>
+    ${sec("Needs You",ask.map(t=>`<a class="row tap tk-row" href="#/chat/${t.chat_id}"><span class="tk-dot ask"></span>
+      <span class="txt"><b>${esc(t.title)}</b><small>Waiting for your OK</small></span>${CHEV}</a>`).join(""),"tk-ask")}
+    ${run.length?`<div class="section">${secH("Working Now")}<div class="tk-runs">${run.map(t=>t.web?runRow(t):"").join("")}</div>
+      ${run.some(t=>!t.web)?`<div class="list">${run.filter(t=>!t.web).map(runRow).join("")}</div>`:""}</div>`:""}
+    ${sec("Keeps Going",J.map(j=>`<div class="row tap tk-row ${j.on?"":"off"}" data-job="${esc(j.id)}">
+      <span class="tk-ic">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}${j.fresh?'<i class="tk-new"></i>':""}</span>
+      <span class="txt"><b>${esc(j.title)}</b><small>${esc(j.on?`${j.when} · next ${tkIn(j.next_at||0)}`:"Paused")}</small></span>
+      <label class="switch" data-jsw><input type="checkbox" ${j.on?"checked":""} aria-label="${esc(j.title)} on"><span></span></label></div>`).join("")+
+      Wt.map(w=>`<div class="row tk-row"><span class="tk-ic watch">${I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</span>
+      <span class="txt"><b>${esc(w.label)}</b><small>${w.kind==="below"?`Under $${esc(w.value)}`:w.kind==="text"?`When it says “${esc(w.value)}”`:"Any change"}</small></span>
+      <button class="pill-btn" data-wstop="${esc(w.id)}">Stop</button></div>`).join(""))}
+    ${sec("Done Today",D.map(t=>`<a class="row tap tk-row" href="#/chat/${t.chat_id}"><span class="tk-dot done"></span>
+      <span class="txt"><b>${esc(t.title)}</b><small>${esc(t.result||"Done")}</small></span>${CHEV}</a>`).join(""))}
+    ${J.length||Wt.length?"":`<div class="section">${secH("Ideas")}<div class="tk-ideas">${TASK_IDEAS.map((x,i)=>`<button class="tk-idea" data-tkidea="${i}">
+      <span class="tk-ie" aria-hidden="true">${x.e}</span><b>${esc(x.t)}</b><small>${esc(tkEvery(x))}</small></button>`).join("")}</div></div>`}`;
   el.querySelector("#tkNew").onclick=()=>taskNew();
   el.querySelectorAll("[data-tkidea]").forEach(b=>b.onclick=()=>taskNew(TASK_IDEAS[+b.dataset.tkidea]));
-  el.querySelectorAll("[data-job]").forEach(b=>b.onclick=()=>taskMenu(J.find(j=>j.id===b.dataset.job)));
+  el.querySelectorAll("[data-job]").forEach(r=>{const j=J.find(x=>x.id===r.dataset.job);
+    r.onclick=e=>{if(e.target.closest("[data-jsw]"))return;taskMenu(j);};
+    const sw=r.querySelector("[data-jsw] input");sw.onchange=async()=>{   // a tap is the answer: on or paused, right away
+      r.classList.toggle("off",!sw.checked);try{await post("/api/jobs/"+j.id,{op:sw.checked?"resume":"pause"});loadTasks();}
+      catch(e){toast(e.message);sw.checked=!sw.checked;r.classList.toggle("off",!sw.checked);}};});
   el.querySelectorAll("[data-wstop]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await del("/api/watches/"+b.dataset.wstop);loadTasks();}catch(e){toast(e.message);b.disabled=false;}});
   tasksLive(el);
   clearTimeout(S.tkT);if(W.length)S.tkT=setTimeout(()=>{if(tab()==="tasks"&&!document.hidden)loadTasks();},8000);   // stays current while open
 }
-async function tasksLive(el){   // the live page of each web task, small, refreshed while you look
+async function tasksLive(el){   // the live page of each web task, refreshed while you look
   if(S.tkLive)return;S.tkLive=true;
   try{while(tab()==="tasks"&&el.querySelector("[data-tkshot]")){
     for(const b of el.querySelectorAll("[data-tkshot]")){try{const r=await fetch(`/api/browser/taskshot?task=${b.dataset.tkshot}&t=${Date.now()}`,{credentials:"same-origin",headers:{"X-Yolkee":"1"}});
@@ -5555,24 +5616,30 @@ async function tasksLive(el){   // the live page of each web task, small, refres
   finally{S.tkLive=false;}}
 function taskMenu(j){if(!j)return;
   actionSheet({title:j.title,message:j.on?j.when:"Paused",actions:[
-    {label:"Run Now",fn:async()=>{try{await post("/api/jobs/"+j.id,{op:"run"});toast("Starting",true);nav("#/chat/"+j.chat_id);}catch(e){toast(e.message);}}},
-    {label:"Open Chat",fn:()=>nav("#/chat/"+j.chat_id)},
-    {label:j.on?"Pause":"Resume",fn:async()=>{try{await post("/api/jobs/"+j.id,{op:j.on?"pause":"resume"});loadTasks();}catch(e){toast(e.message);}}},
-    {label:"Stop for Good",style:"destructive",fn:async()=>{try{await del("/api/jobs/"+j.id);loadTasks();}catch(e){toast(e.message);}}},
+    {label:"Open",fn:()=>nav("#/chat/"+j.chat_id)},
+    {label:"Run Now",fn:async()=>{await post("/api/jobs/"+j.id,{op:"run"});toast("Starting",true);nav("#/chat/"+j.chat_id);}},
+    {label:"Change",fn:()=>taskNew({...j,p:j.prompt,t:j.title},j)},
+    {label:"Stop for Good",style:"destructive",fn:async()=>{await del("/api/jobs/"+j.id);loadTasks();}},
     {label:"Cancel",style:"cancel"}]});}
-function taskNew(idea){const o=idea||{};let every=o.every||"daily";
-  sheet({title:"New Task",right:"Start",body:`<div class="me-box">
-      <div class="me-sec">What should ${esc(name())} do?</div><textarea class="me-in" id="tkP" style="min-height:110px;font-family:var(--font)" placeholder="e.g. Watch flights to Shanghai under $700">${esc(o.p||"")}</textarea>
-      <div class="me-sec">Name</div><input class="me-in" id="tkT" placeholder="Cheap flights" value="${esc(o.t||"")}" autocomplete="off">
-      <div class="me-sec">How often</div><div class="seg" id="tkE">${Object.entries(TSK?.every||{hours:"Every 6 hours",daily:"Every day",weekly:"Every week"}).map(([k,l])=>`<button type="button" data-ev="${k}" class="${k===every?"on":""}">${esc(l.replace("Every ",""))}</button>`).join("")}</div>
-      <div id="tkAtW"><div class="me-sec">At</div><input class="me-in" id="tkAt" type="time" value="${esc(o.at||"09:00")}"></div></div>`,
-    onOpen:el=>{const paint=()=>{el.querySelectorAll("[data-ev]").forEach(b=>b.classList.toggle("on",b.dataset.ev===every));el.querySelector("#tkAtW").hidden=every==="hours";};
-      el.querySelectorAll("[data-ev]").forEach(b=>b.onclick=()=>{every=b.dataset.ev;paint();});paint();
+function taskNew(idea,editing){const o=idea||{};let every=o.every||"daily",day=o.day||"mon";
+  const seg=(id,opts,cur,attr)=>`<div class="seg" id="${id}">${opts.map(([k,l])=>`<button type="button" data-${attr}="${k}" class="${k===cur?"on":""}">${esc(l)}</button>`).join("")}</div>`;
+  sheet({title:editing?"Change Task":"New Task",right:editing?"Save":"Start",body:`<div class="me-box">
+      <div class="me-sec">What should ${esc(name())} do?</div><textarea class="me-in" id="tkP" style="min-height:110px;font-family:var(--font)" placeholder="e.g. Tell me when flights to Tokyo drop under $800">${esc(o.p||"")}</textarea>
+      <div class="me-sec">How often</div>${seg("tkE",[["hours","Few Hours"],["daily","Daily"],["weekly","Weekly"]],every,"ev")}
+      <div id="tkDayW"><div class="me-sec">On</div>${seg("tkD",Object.keys(TK_DAY).map(k=>[k,TK_DAY[k].slice(0,1)]),day,"day")}</div>
+      <div id="tkAtW"><div class="me-sec">At</div><input class="me-in" id="tkAt" type="time" value="${esc(o.at||"09:00")}"></div>
+      <div class="me-sec">Name</div><input class="me-in" id="tkT" placeholder="Flight deals" value="${esc(o.t||"")}" autocomplete="off"></div>`,
+    onOpen:el=>{const paint=()=>{el.querySelectorAll("[data-ev]").forEach(b=>b.classList.toggle("on",b.dataset.ev===every));
+        el.querySelectorAll("[data-day]").forEach(b=>b.classList.toggle("on",b.dataset.day===day));
+        el.querySelector("#tkAtW").hidden=every==="hours";el.querySelector("#tkDayW").hidden=every!=="weekly";};
+      el.querySelectorAll("[data-ev]").forEach(b=>b.onclick=()=>{every=b.dataset.ev;paint();});
+      el.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{day=b.dataset.day;paint();});paint();
       if(!idea)setTimeout(()=>el.querySelector("#tkP").focus(),150);},
     onRight:async el=>{const p=el.querySelector("#tkP").value.trim();if(!p){toast("Say what to do");return false;}
-      const t=el.querySelector("#tkT").value.trim()||p.split(/[.,。，\n]/)[0].slice(0,40);
-      try{const j=await post("/api/jobs",{title:t,prompt:p,every,at:el.querySelector("#tkAt").value,chat_id:null});setChat?.(j.chat_id);nav("#/chat/"+j.chat_id);}
-      catch(e){toast(e.message);return false;}}});}
+      const t=el.querySelector("#tkT").value.trim()||p.split(/[.,。，\n]/)[0].slice(0,40),at=el.querySelector("#tkAt").value;
+      if(editing){await post("/api/jobs/"+editing.id,{op:"edit",title:t,prompt:p,every,day,at});toast("Saved",true);loadTasks();return;}
+      const j=await post("/api/jobs",{title:t,prompt:p,every,day,at,chat_id:null});
+      setChat?.(j.chat_id);nav("#/chat/"+j.chat_id);}});}
 /* a task's own chat: a header that says it's a task (what, how often, next run) with Run Now and more; each run
    is a small line in the middle instead of a message from you */
 S.jobsAll=null;S.jobsAt=0;
@@ -5784,7 +5851,7 @@ async function submit(spoken,isVoice,label){
   const atts=S.atts.map(a=>a.id);
   // show it right away: your message and Yolkee starting, before the Mac has even answered
   const temp={id:-Date.now(),prompt,label,status:"running",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000};
-  S.msgs=[...(S.msgs||[]),temp]; if(typeof spoken!=="string")input.value=""; S.atts=[];paintAtts();grow();$("#hint").hidden=true;
+  S.msgs=[...(S.msgs||[]),temp]; if(typeof spoken!=="string")input.value=""; const keptAtts=S.atts;S.atts=[];paintAtts();grow();$("#hint").hidden=true;
   renderChat(); paint();
   try{
     const location=await Promise.race([LOC.now(),new Promise(r=>setTimeout(()=>r(null),1200))]).catch(()=>null);
@@ -5793,7 +5860,8 @@ async function submit(spoken,isVoice,label){
     if(!S.chatId&&made.chat_id){setChat(made.chat_id);S.mainChat=S.mainChat||made.chat_id;S.chatNew=false;history.replaceState(null,"","#/chat/"+made.chat_id);paint();}
     if(isVoice&&made?.id)S.voiceTasks.add(made.id);
     await loadChat();loadSideChats();
-  }catch(e){S.msgs=S.msgs.filter(x=>x!==temp);renderChat();toast("Couldn't send: "+e.message);if(typeof spoken!=="string"&&!input.value)input.value=prompt;}
+  }catch(e){S.msgs=S.msgs.filter(x=>x!==temp);renderChat();toast("Couldn't send: "+e.message);if(typeof spoken!=="string"&&!input.value)input.value=prompt;
+    if(!S.atts.length){S.atts=keptAtts;paintAtts();}}   // the photos and files come back too
   finally{S.sending=false;$("#send").disabled=!input.value.trim();}
 }
 
@@ -6528,7 +6596,7 @@ function wtLive(w,M){const S=w.hr_series||[],st=M.steps;
   return hr||steps?`<div class="wl">${hr}${steps}</div>`:"";}
 /* the past two weeks, one tap away: every chart on the same 14 days, ending today */
 function wearCharts(M,whoop){
-  const days=[...Array(14)].map((_,i)=>ymd(new Date(Date.now()-(13-i)*864e5)));
+  const n0=new Date(),days=[...Array(14)].map((_,i)=>ymd(new Date(n0.getFullYear(),n0.getMonth(),n0.getDate()-(13-i))));
   const C=[["sleep","Sleep","bars","#5e5ce6",x=>wtHM(x)],["readiness",whoop?"Recovery":"Readiness","bars","#34c759",x=>Math.round(x)],
     ["hrv","HRV","line","#0a84ff",x=>`${Math.round(x)} ms`],["resting","Resting heart rate","line","#ff375f",x=>`${Math.round(x)} bpm`],
     ["steps","Steps","bars","#ff9f0a",x=>Math.round(x).toLocaleString("en-US")],["sleepscore","Sleep score","line","#7d7aff",x=>Math.round(x)],
@@ -7289,7 +7357,7 @@ function mealsSection(m){
   return `<div class="ahs"><h2>Nutrition</h2></div>
     <div class="acard" style="cursor:default">${aHead(FORK_I,"Today","#34c759",new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}))}
       <span class="ac-b"><span class="ac-v">${(t.kcal||0).toLocaleString()}<small>kcal</small></span>
-      <span class="ml-wk">${m.daily.map(x=>`<i style="height:${x.kcal?Math.max(8,x.kcal/mx*100):4}%" class="${x.day===new Date().toISOString().slice(0,10)?"td":""}" title="${esc(x.day)}: ${x.kcal||0} kcal"></i>`).join("")}</span></span>
+      <span class="ml-wk">${m.daily.map(x=>`<i style="height:${x.kcal?Math.max(8,x.kcal/mx*100):4}%" class="${x.day===ymd(new Date())?"td":""}" title="${esc(x.day)}: ${x.kcal||0} kcal"></i>`).join("")}</span></span>
       ${t.kcal?`<span class="ml-mac"><span><b>${t.protein||0}g</b> protein</span><span><b>${t.carbs||0}g</b> carbs</span><span><b>${t.fat||0}g</b> fat</span></span>`:""}</div>
     ${(m.today||[]).length?`<div class="alist">${m.today.map(x=>edRow(`meal|${x.id}|`,row(x))).join("")}</div>`:""}
     ${(()=>{const P=m.patterns||{};if(!P.days)return `<p class="ml-hint">Snap a meal to start.</p>`;
@@ -7704,7 +7772,7 @@ function hmChart(B,kind,col){
     <rect id="hmHit" x="${L}" y="0" width="${W-L-R}" height="${H}" fill="transparent"/></svg>`;}
 async function metricSheet(k){
   let D;try{D=await api("/api/health/metric/"+k);}catch(e){return toast(e.message);}
-  const col=HCOL[k]||"#ff2d55", unit=k==="sleep"?"":D.unit, today=new Date().toISOString().slice(0,10);
+  const col=HCOL[k]||"#ff2d55", unit=k==="sleep"?"":D.unit, today=ymd(new Date());
   const has=D.points.length, span=has?(Date.now()-new Date(D.points[0].day+"T12:00"))/864e5:0;
   S.hmR=S.hmR&&(S.hmR!=="All"||span>365)?S.hmR:(span>730?"All":span>200?"6M":span>31?"M":"W");   // long history: start with the years
   const rng=(a,b)=>{const f=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});const e=new Date(Math.min(b-864e5,Date.now()-864e5));return a&&b?(f(a)===f(e)?f(a):`${f(a)} – ${f(e)}`):"";};
@@ -8204,7 +8272,7 @@ function spNote(r){   // what isn't in the total, and why, so the number can be 
 }
 function paintSpending(r,month){
   const box=$("#spendBox"); if(!box) return;
-  r={history:[],categories:[],merchants:[],daily:{},...(r||{})};r.month=r.month||month||new Date().toISOString().slice(0,7);   // a month with nothing yet still draws
+  r={history:[],categories:[],merchants:[],daily:{},...(r||{})};r.month=r.month||month||ymd(new Date()).slice(0,7);   // a month with nothing yet still draws
   const mlabel=m=>new Date(m+"-15T12:00").toLocaleDateString("en-US",{month:"short"});
   const hmax=Math.max(1,...r.history.map(h=>h.total));
   const bars=r.history.map(h=>`<button class="hbar ${h.month===r.month?"on":""}" data-m="${h.month}"><span class="hb-v">${h.total?usd(h.total).replace(/\.\d\d$/,""):""}</span><i style="height:${Math.max(2,h.total/hmax*90)}px"></i><span class="hb-l">${mlabel(h.month)}</span></button>`).join("");
@@ -8227,7 +8295,7 @@ function paintSpending(r,month){
     ${r.merchants.length?`<div class="section"><h3>Top places</h3><div class="list">${r.merchants.map(x=>`<div class="row tap" data-place="${esc(x.name)}"><span class="txt"><b style="font-weight:400">${esc(x.name)}</b><small>${x.count} time${x.count>1?"s":""}</small></span><span class="val" style="color:var(--label)">${usd(x.total)}</span></div>`).join("")}</div></div>`:""}`;
   const shift=n=>{const d0=new Date(y,m-1+n,1);return `${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,"0")}`;};
   const pv=box.querySelector("#spPrev");if(r.first&&shift(-1)<r.first)pv.style.visibility="hidden";pv.onclick=()=>{if(!r.first||shift(-1)>=r.first)spending(shift(-1));};
-  box.querySelector("#spNext").onclick=()=>{const nx=shift(1);if(nx<=new Date().toISOString().slice(0,7))spending(nx);};
+  box.querySelector("#spNext").onclick=()=>{const nx=shift(1);if(nx<=ymd(new Date()).slice(0,7))spending(nx);};
   const both=[box,$("#spendMore")].filter(Boolean);
   both.forEach(x=>x.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>spending(b.dataset.m)));
   both.forEach(x=>x.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{TX.cat=b.dataset.cat;TX.q="";TX.flagged=false;loadTx(true,true);}));
@@ -8484,7 +8552,7 @@ async function loadPodcast(){
   let d;try{d=await api("/api/podcast");}catch{return;}POD.d=d;
   const ep=d.episode,s=d.settings,a=POD.audio;
   const playing=a&&!a.paused&&ep&&a.dataset.date===ep.date;
-  const made=ep?new Date(ep.made*1000):null, today=ep&&ep.date===new Date().toISOString().slice(0,10);
+  const made=ep?new Date(ep.made*1000):null, today=ep&&ep.date===ymd(new Date());
   box.innerHTML=`<div class="pod ${ep?"":"empty"}">
     <button class="pod-play" id="podPlay" ${ep?"":"disabled"} aria-label="${playing?"Pause":"Play"}">${I(playing?PAUSE_I:PLAY_I)}</button>
     <div class="pod-t"><small>Morning Show${ep?` · ${today?"Today":dayWord(new Date(ep.date+"T12:00"))}`:""}</small>
@@ -8549,18 +8617,18 @@ async function calendarPrefs(box){   // lives in Settings → Every Day: where n
       <div class="row"><span class="txt"><b>Keep it tidy</b></span><label class="switch"><input type="checkbox" id="calTidyOn" ${d.tidy?"checked":""}><span></span></label></div>
     </div></div>`;
   box.querySelector("#calMain").onclick=()=>sheet({title:"New events go to",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${d.calendars.filter(c=>c.writable&&c.type!==3&&c.type!==4).map(c=>`<button class="row tap" data-cid="${esc(c.id)}"><span class="txt"><b>${esc(c.title)}</b><small>${esc(c.account)}</small></span>${c.id===d.main?'<span class="ok">✓</span>':""}</button>`).join("")}</div></div>`,
-    onOpen:(el,close)=>el.querySelectorAll("[data-cid]").forEach(b=>b.onclick=async()=>{await post("/api/calendar/main",{id:b.dataset.cid});close();calendarPrefs(box);})});
+    onOpen:(el,close)=>el.querySelectorAll("[data-cid]").forEach(b=>b.onclick=async()=>{try{await post("/api/calendar/main",{id:b.dataset.cid});close();calendarPrefs(box);}catch(e){toast(e.message);}})});
   box.querySelector("#calTidyOn").onchange=async e=>{try{await post("/api/switch",{name:"cal_tidy",on:e.target.checked});}catch(err){toast(err.message);}};
 }
 async function renderCal(){
   const box=$("#calBox"); if(!box) return;
   const now=new Date(); CAL.month=CAL.month||new Date(now.getFullYear(),now.getMonth(),1); CAL.sel=CAL.sel||ymd(now);
-  const m=CAL.month, first=new Date(m.getFullYear(),m.getMonth(),1-m.getDay()), last=new Date(first.getTime()+42*864e5);
+  const m=CAL.month, first=new Date(m.getFullYear(),m.getMonth(),1-m.getDay()), last=new Date(first.getFullYear(),first.getMonth(),first.getDate()+42);   // by date: a 25-hour day (clocks back) is still one day
   const key=ymd(m);
   let d=CAL.cache[key];
   const draw=()=>{
     const byDay={};(d?.events||[]).forEach(e=>{const s=new Date(e.start),en=new Date(e.end);
-      for(let x=new Date(s.getFullYear(),s.getMonth(),s.getDate());x<=en&&x<last;x=new Date(x.getTime()+864e5)){
+      for(let x=new Date(s.getFullYear(),s.getMonth(),s.getDate());x<=en&&x<last;x=new Date(x.getFullYear(),x.getMonth(),x.getDate()+1)){
         if(e.all_day&&x.getTime()===en.getTime()&&en>s)break;(byDay[ymd(x)]=byDay[ymd(x)]||[]).push(e);if(!e.all_day&&ymd(s)===ymd(new Date(en-1)))break;}});
     const cells=[...Array(42)].map((_,i)=>{const x=new Date(first.getFullYear(),first.getMonth(),first.getDate()+i),k=ymd(x),evs=byDay[k]||[];
       return `<button data-day="${k}" class="${x.getMonth()!==m.getMonth()?"c-out":""} ${k===ymd(now)?"c-today":""} ${k===CAL.sel?"c-sel":""}"><i>${x.getDate()}</i><span class="cal-dots">${[...new Set(evs.map(e=>e.color||"var(--tint)"))].slice(0,3).map(c=>`<u style="background:${c}"></u>`).join("")}</span></button>`;}).join("");
@@ -11196,19 +11264,21 @@ async function startDraw(){
     return;}
   if(step==="ai"){
     let setup=S.setup; if(!setup){try{setup=S.setup=await api("/api/setup");}catch{}}
-    const rows=()=>["claude","codex","apple"].map(id=>(S.setup?.items||[]).find(i=>i.id===id)).filter(Boolean).map(i=>{
+    const rows=()=>["claude","codex","local"].map(id=>(S.setup?.items||[]).find(i=>i.id===id)).filter(Boolean).map(i=>{
       const pr=i.actions.find(a=>a.primary);
       const right=i.status==="ok"?'<span class="val"><span class="ok">✓</span></span>':pr?`<button class="pill-btn fill" data-action="${pr.action}" data-item="${i.id}">${esc(pr.label)}</button>`:"";
       return `<div class="row"><span class="txt"><b>${esc(i.title)}</b><small>${esc(i.detail)}</small><div class="out" id="out-${i.id}"></div></span>${right}</div>`;}).join("");
-    const has=()=>(S.setup?.items||[]).some(i=>["claude","codex","apple"].includes(i.id)&&i.status==="ok");
-    startShell(`<div class="section"><div class="list" id="stAis">${rows()}</div></div>`,
+    const has=()=>(S.setup?.items||[]).some(i=>["claude","codex","local"].includes(i.id)&&i.status==="ok");
+    const note=()=>{const ok=id=>(S.setup?.items||[]).some(i=>i.id===id&&i.status==="ok"),cloud=ok("claude")||ok("codex");
+      return cloud&&!ok("local")&&(S.setup?.items||[]).some(i=>i.id==="local")?"With a cloud AI alone, your emails, numbers and cards reach it as they are. A private model on this Mac swaps them for stand-ins first.":"";};
+    startShell(`<div class="section"><div class="list" id="stAis">${rows()}</div><p class="st-note" id="stAiNote">${esc(note())}</p></div>`,
       {mascot:"waiting",title:"Choose your AI",sub:"Sign in to one you already use.",primary:has()?"Continue":"Continue without AI",skip:false});
     const bind=()=>$("#stAis").querySelectorAll("[data-action]").forEach(b=>b.onclick=e=>{e.stopPropagation();runAction(b.dataset.action,b.dataset.arg,b.dataset.item,b);});
     bind(); $("#stGo").onclick=()=>startGo(ST.i+1);
     let last=JSON.stringify((S.setup?.items||[]).map(i=>i.status));
     ST.timer=setInterval(async()=>{if(ST.steps[ST.i]!=="ai")return;try{S.setup=await api("/api/setup?fresh=1");}catch{return;}
       const now=JSON.stringify(S.setup.items.map(i=>i.status)); if(now===last)return; last=now;
-      $("#stAis").innerHTML=rows();bind();$("#stGo").textContent=has()?"Continue":"Continue without AI";},3000);
+      $("#stAis").innerHTML=rows();bind();$("#stAiNote").textContent=note();$("#stGo").textContent=has()?"Continue":"Continue without AI";},3000);
     return;}
   if(step==="mac"){
     const draw=Q=>PERM_ITEMS.map(([k,l])=>`<div class="row"><span class="txt"><b>${l}</b></span><span class="val">${Q[k]?'<span class="ok">✓</span>':"—"}</span></div>`).join("");

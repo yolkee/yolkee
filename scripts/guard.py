@@ -88,7 +88,7 @@ def added_lines(diff: str) -> list[tuple[str, str]]:
     out, cur = [], ""
     for raw in diff.splitlines():
         if raw.startswith("+++ "):
-            cur = raw[6:] if raw.startswith("+++ b/") else ""
+            cur = raw[6:] if raw.startswith("+++ b/") else ("?unreadable name: " + raw[4:]) if raw[4:] != "/dev/null" else ""
         elif raw.startswith("+") and not raw.startswith("+++") and cur:
             out.append((cur, raw[1:]))
     return out
@@ -101,6 +101,9 @@ def check(changed: list[str], diff: str) -> list[str]:
         if is_sensitive(f, pats):
             findings.append(f"sensitive file changed: {f}")
     for f, line in added_lines(diff):
+        if f.startswith("?unreadable name"):
+            findings.append(f"a file name the guard can't read: {f[18:][:120]}")
+            continue
         if f.startswith("scripts/guard.py") or f.startswith("tests/test_guard.py"):
             continue                                    # the guard's own rules describe these patterns
         for rx, name in RISKY:
@@ -137,9 +140,12 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     base, head = argv[1], argv[2]
-    plain = ("-c", "core.attributesFile=/dev/null")    # a .gitattributes in the PR can't mark files binary to hide them
-    changed = [l for l in git(*plain, "diff", "--name-only", f"{base}...{head}").splitlines() if l]
-    diff = git(*plain, "diff", "--text", "--no-textconv", "--no-ext-diff", "--unified=0", f"{base}...{head}")
+    # a .gitattributes in the PR can't mark files binary to hide them; names are never quoted (an odd or non-English
+    # name would otherwise slip past the checks); a renamed file counts as both names (moving a sensitive file away
+    # still touches it)
+    plain = ("-c", "core.attributesFile=/dev/null", "-c", "core.quotePath=false")
+    changed = [l for l in git(*plain, "diff", "--name-only", "--no-renames", f"{base}...{head}").splitlines() if l]
+    diff = git(*plain, "diff", "--text", "--no-textconv", "--no-ext-diff", "--no-renames", "--unified=0", f"{base}...{head}")
     findings = check(changed, diff)
     if not findings:
         print("Guard: nothing sensitive in this change.")

@@ -30,18 +30,18 @@ async function calendarPrefs(box){   // lives in Settings → Every Day: where n
       <div class="row"><span class="txt"><b>Keep it tidy</b></span><label class="switch"><input type="checkbox" id="calTidyOn" ${d.tidy?"checked":""}><span></span></label></div>
     </div></div>`;
   box.querySelector("#calMain").onclick=()=>sheet({title:"New events go to",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${d.calendars.filter(c=>c.writable&&c.type!==3&&c.type!==4).map(c=>`<button class="row tap" data-cid="${esc(c.id)}"><span class="txt"><b>${esc(c.title)}</b><small>${esc(c.account)}</small></span>${c.id===d.main?'<span class="ok">✓</span>':""}</button>`).join("")}</div></div>`,
-    onOpen:(el,close)=>el.querySelectorAll("[data-cid]").forEach(b=>b.onclick=async()=>{await post("/api/calendar/main",{id:b.dataset.cid});close();calendarPrefs(box);})});
+    onOpen:(el,close)=>el.querySelectorAll("[data-cid]").forEach(b=>b.onclick=async()=>{try{await post("/api/calendar/main",{id:b.dataset.cid});close();calendarPrefs(box);}catch(e){toast(e.message);}})});
   box.querySelector("#calTidyOn").onchange=async e=>{try{await post("/api/switch",{name:"cal_tidy",on:e.target.checked});}catch(err){toast(err.message);}};
 }
 async function renderCal(){
   const box=$("#calBox"); if(!box) return;
   const now=new Date(); CAL.month=CAL.month||new Date(now.getFullYear(),now.getMonth(),1); CAL.sel=CAL.sel||ymd(now);
-  const m=CAL.month, first=new Date(m.getFullYear(),m.getMonth(),1-m.getDay()), last=new Date(first.getTime()+42*864e5);
+  const m=CAL.month, first=new Date(m.getFullYear(),m.getMonth(),1-m.getDay()), last=new Date(first.getFullYear(),first.getMonth(),first.getDate()+42);   // by date: a 25-hour day (clocks back) is still one day
   const key=ymd(m);
   let d=CAL.cache[key];
   const draw=()=>{
     const byDay={};(d?.events||[]).forEach(e=>{const s=new Date(e.start),en=new Date(e.end);
-      for(let x=new Date(s.getFullYear(),s.getMonth(),s.getDate());x<=en&&x<last;x=new Date(x.getTime()+864e5)){
+      for(let x=new Date(s.getFullYear(),s.getMonth(),s.getDate());x<=en&&x<last;x=new Date(x.getFullYear(),x.getMonth(),x.getDate()+1)){
         if(e.all_day&&x.getTime()===en.getTime()&&en>s)break;(byDay[ymd(x)]=byDay[ymd(x)]||[]).push(e);if(!e.all_day&&ymd(s)===ymd(new Date(en-1)))break;}});
     const cells=[...Array(42)].map((_,i)=>{const x=new Date(first.getFullYear(),first.getMonth(),first.getDate()+i),k=ymd(x),evs=byDay[k]||[];
       return `<button data-day="${k}" class="${x.getMonth()!==m.getMonth()?"c-out":""} ${k===ymd(now)?"c-today":""} ${k===CAL.sel?"c-sel":""}"><i>${x.getDate()}</i><span class="cal-dots">${[...new Set(evs.map(e=>e.color||"var(--tint)"))].slice(0,3).map(c=>`<u style="background:${c}"></u>`).join("")}</span></button>`;}).join("");

@@ -120,8 +120,12 @@ def build() -> Path:
     sys.path.insert(0, str(ROOT / "packaging"))
     from make_icons import draw_yolkee, png_bytes
     sys.path.insert(0, str(ROOT))
-    from yolkee.icons import SHIPPED, recolor_bytes
-    make_icns(recolor_bytes(png_bytes(draw_yolkee(1024, "mac", 1.0)), SHIPPED), res / "AppIcon.icns")
+    from yolkee.icons import TARGET, recolor_bytes
+    color = os.environ.get("YOLKEE_COLOR", "rainbow")      # the colour picked on the website (one download each)
+    if color not in TARGET:
+        raise SystemExit(f"YOLKEE_COLOR must be one of: {', '.join(TARGET)}")
+    make_icns(recolor_bytes(png_bytes(draw_yolkee(1024, "mac", 1.0)), color), res / "AppIcon.icns")
+    (res / "color").write_text(color + "\n")               # Yolkee starts in it (icons.bundle_color)
     with open(contents / "Info.plist", "wb") as f:
         plistlib.dump({
             "CFBundleName": "Yolkee", "CFBundleDisplayName": "Yolkee", "CFBundleIdentifier": "app.yolkee.mac",
@@ -146,7 +150,7 @@ def build() -> Path:
         "3. The Setup screen opens. Tap the buttons from top to bottom.\n\n"
         "Yolkee keeps running in the background. Open the app any time to see your chats.\n")
     print("3/3 zip")
-    out = DIST / "Yolkee-mac.zip"
+    out = DIST / ("Yolkee-mac.zip" if color == "rainbow" else f"Yolkee-mac-{color}.zip")
     out.unlink(missing_ok=True)
     if sys.platform == "darwin":                         # ditto keeps the signatures (a script's lives in its attributes)
         stage = DIST / ".zip"
@@ -161,7 +165,7 @@ def build() -> Path:
     # The update feed: upload latest.json next to Yolkee-mac.zip. Every copy of Yolkee checks it.
     import hashlib
     import json
-    dl = os.environ.get("YOLKEE_DOWNLOAD_URL", "https://example.com/yolkee/Yolkee-mac.zip")
+    dl = os.environ.get("YOLKEE_DOWNLOAD_URL", "https://example.com/yolkee/Yolkee-mac.zip").replace("Yolkee-mac.zip", out.name)
     info = {"version": VERSION, "url": dl, "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
             "notes": os.environ.get("YOLKEE_NOTES", "")}
     key = signing_key()
@@ -170,7 +174,7 @@ def build() -> Path:
         sys.path.insert(0, str(ROOT))
         from yolkee.updater import payload_bytes
         info["sig"] = base64.b64encode(key.sign(payload_bytes(info))).decode()
-    (DIST / "latest.json").write_text(json.dumps(info, indent=1) + "\n")
+    (DIST / ("latest.json" if color == "rainbow" else f"latest-{color}.json")).write_text(json.dumps(info, indent=1) + "\n")
     return out
 
 

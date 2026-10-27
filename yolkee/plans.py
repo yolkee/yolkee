@@ -43,7 +43,8 @@ def _time(t: datetime) -> str:
 
 def morning_line(e: dict) -> str:
     t = _at(e)
-    line = (f"{ICON.get(e['kind'], '📅')} {'Tonight' if t.hour >= 17 else 'Today'} at {_time(t)}: **{e['title']}**"
+    at = f"{'Tonight' if t.hour >= 17 else 'Today'} at {_time(t)}" if "T" in (e.get("when") or "") else "Today"
+    line = (f"{ICON.get(e['kind'], '📅')} {at}: **{e['title']}**"
             + (f" at {e['venue']}" if e.get("venue") else "") + ".")
     if e.get("seats"):
         line += f" Seats: {e['seats']}."
@@ -84,10 +85,11 @@ async def tick(core, notify, now: datetime | None = None) -> None:
         t = _at(e)
         if not e.get("ai") or not t:
             continue
-        if not e.get("told") and t.date() == now.date() and now.hour >= 8 and now < t:
+        timed = "T" in (e.get("when") or "")               # a date with no time: no "starts at 12 AM" alerts
+        if not e.get("told") and t.date() == now.date() and now.hour >= 8 and (now < t or not timed):
             await _say(core, morning_line(e), e["title"])
             _mark(e["id"], "told")
-        if not e.get("near") and timedelta(0) < t - now <= timedelta(hours=2, minutes=10):
+        if timed and not e.get("near") and timedelta(0) < t - now <= timedelta(hours=2, minutes=10):
             await notify(f"{ICON.get(e['kind'], '📅')} {e['title']}", f"Starts at {_time(t)}" + (f" · {e['venue']}" if e.get("venue") else "")
                          + (f" · seats {e['seats']}" if e.get("seats") else ""), "/#/chat", f"leave-ev-{e['id']}")
             _mark(e["id"], "near")

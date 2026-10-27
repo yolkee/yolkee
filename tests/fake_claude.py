@@ -13,6 +13,9 @@ def emit(obj):
     print(json.dumps(obj), flush=True)
 
 
+if sys.argv[1:3] == ["auth", "status"]:                     # like the real one: signed in unless FAKE_MODE=auth
+    print(json.dumps({"loggedIn": os.environ.get("FAKE_MODE") != "auth", "authMethod": "claude.ai"}))
+    sys.exit(0)
 if sys.argv[1:2] == ["--version"]:
     print("2.0.0 (Claude Code, fake)")
     sys.exit(0)

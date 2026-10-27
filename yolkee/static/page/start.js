@@ -48,19 +48,21 @@ async function startDraw(){
     return;}
   if(step==="ai"){
     let setup=S.setup; if(!setup){try{setup=S.setup=await api("/api/setup");}catch{}}
-    const rows=()=>["claude","codex","apple"].map(id=>(S.setup?.items||[]).find(i=>i.id===id)).filter(Boolean).map(i=>{
+    const rows=()=>["claude","codex","local"].map(id=>(S.setup?.items||[]).find(i=>i.id===id)).filter(Boolean).map(i=>{
       const pr=i.actions.find(a=>a.primary);
       const right=i.status==="ok"?'<span class="val"><span class="ok">✓</span></span>':pr?`<button class="pill-btn fill" data-action="${pr.action}" data-item="${i.id}">${esc(pr.label)}</button>`:"";
       return `<div class="row"><span class="txt"><b>${esc(i.title)}</b><small>${esc(i.detail)}</small><div class="out" id="out-${i.id}"></div></span>${right}</div>`;}).join("");
-    const has=()=>(S.setup?.items||[]).some(i=>["claude","codex","apple"].includes(i.id)&&i.status==="ok");
-    startShell(`<div class="section"><div class="list" id="stAis">${rows()}</div></div>`,
+    const has=()=>(S.setup?.items||[]).some(i=>["claude","codex","local"].includes(i.id)&&i.status==="ok");
+    const note=()=>{const ok=id=>(S.setup?.items||[]).some(i=>i.id===id&&i.status==="ok"),cloud=ok("claude")||ok("codex");
+      return cloud&&!ok("local")&&(S.setup?.items||[]).some(i=>i.id==="local")?"With a cloud AI alone, your emails, numbers and cards reach it as they are. A private model on this Mac swaps them for stand-ins first.":"";};
+    startShell(`<div class="section"><div class="list" id="stAis">${rows()}</div><p class="st-note" id="stAiNote">${esc(note())}</p></div>`,
       {mascot:"waiting",title:"Choose your AI",sub:"Sign in to one you already use.",primary:has()?"Continue":"Continue without AI",skip:false});
     const bind=()=>$("#stAis").querySelectorAll("[data-action]").forEach(b=>b.onclick=e=>{e.stopPropagation();runAction(b.dataset.action,b.dataset.arg,b.dataset.item,b);});
     bind(); $("#stGo").onclick=()=>startGo(ST.i+1);
     let last=JSON.stringify((S.setup?.items||[]).map(i=>i.status));
     ST.timer=setInterval(async()=>{if(ST.steps[ST.i]!=="ai")return;try{S.setup=await api("/api/setup?fresh=1");}catch{return;}
       const now=JSON.stringify(S.setup.items.map(i=>i.status)); if(now===last)return; last=now;
-      $("#stAis").innerHTML=rows();bind();$("#stGo").textContent=has()?"Continue":"Continue without AI";},3000);
+      $("#stAis").innerHTML=rows();bind();$("#stAiNote").textContent=note();$("#stGo").textContent=has()?"Continue":"Continue without AI";},3000);
     return;}
   if(step==="mac"){
     const draw=Q=>PERM_ITEMS.map(([k,l])=>`<div class="row"><span class="txt"><b>${l}</b></span><span class="val">${Q[k]?'<span class="ok">✓</span>':"—"}</span></div>`).join("");

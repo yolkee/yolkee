@@ -40,7 +40,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  ok(/^#\/chat\/7/.test(w.location.hash),"…and you're in it: "+w.location.hash);
  await w.eval("tasksFetch()");w.eval("paint()");await W(100);
  ok(d.querySelector("#navChatBadge")&&!d.querySelector("#navChatBadge").hidden,"the Chat badge: what needs your OK (it's in the conversation)");
- w.location.hash="#/tasks";await W(500);ok(/^#\/chat\//.test(w.location.hash),"an old Tasks link opens Chat");
+ w.location.hash="#/tasks";await W(500);ok(w.location.hash==="#/tasks"&&!d.querySelector("#v-tasks").hidden,"a Tasks link opens the Tasks page");
  // Profile: who Yolkee is, About you, what it remembers, and the settings, in one place
  w.location.hash="#/memory";await W(900);ok(!d.querySelector("#v-yolkee").hidden,"an old Memory link opens Profile");
  const pf=d.querySelector("#v-yolkee");

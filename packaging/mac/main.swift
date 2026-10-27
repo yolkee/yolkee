@@ -14,16 +14,35 @@ import WebKit
 let port = 8787
 let home = "http://127.0.0.1:\(port)"
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+// The Dock icon in the colour you picked in Profile: the page sends it, and it's kept for the next launch. The app in
+// Applications keeps the colour it was downloaded in (changing the bundle itself would break its signature).
+let dockIconFile = FileManager.default.homeDirectoryForCurrentUser
+    .appendingPathComponent("Library/Application Support/Yolkee/dock-icon.png")
+
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate,
+                         WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
     var spinner: NSProgressIndicator!
 
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let from = message.frameInfo.request.url, isYolkee(from), let body = message.body as? [String: Any],
+              let b64 = body["icon"] as? String, let data = Data(base64Encoded: b64), data.count < 4_000_000,
+              let img = NSImage(data: data) else { return }
+        NSApp.applicationIconImage = img
+        try? FileManager.default.createDirectory(at: dockIconFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: dockIconFile, options: .atomic)
+    }
+
     func applicationDidFinishLaunching(_ note: Notification) {
         buildMenu()
+        if let img = NSImage(contentsOf: dockIconFile) { NSApp.applicationIconImage = img }
         let cfg = WKWebViewConfiguration()
+        cfg.userContentController.add(self, name: "yolkeeMac")
         cfg.websiteDataStore = .default()                 // keeps you signed in between launches
-        cfg.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        if ProcessInfo.processInfo.environment["YOLKEE_INSPECT"] == "1" {   // Web Inspector only when a developer asks
+            cfg.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        }
         cfg.mediaTypesRequiringUserActionForPlayback = []
         web = WKWebView(frame: .zero, configuration: cfg)
         web.navigationDelegate = self

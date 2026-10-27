@@ -90,7 +90,7 @@ class LiveRoutes:
         if not switches.get("text_me"):
             return
         from .. import textme
-        if tag.startswith("task-") and (t := self.core.db.get_task(int(tag[5:]))) \
+        if tag.startswith("task-") and tag[5:].isdigit() and (t := self.core.db.get_task(int(tag[5:]))) \
                 and t["thread_id"] == textme.state().get("chat"):
             return                                         # asked by text: the answer is already there
         base = self.cfg.web_url or setup_check.saved_phone_url(self.cfg)
@@ -103,6 +103,8 @@ class LiveRoutes:
         t = self.core.db.get_task(tid)
         if not t or t["status"] == "cancelled" or t["prompt"].startswith("This is a connection test") or t["source"] == "helper":
             return                                         # a helper reports to its request, never to you
+        if t["source"] in ("job", "yolkee"):               # a repeating task or Yolkee's own line: each tells you itself,
+            return                                         # through the Gate (quiet nights, a few a day, never twice)
         from .. import devmode
         if devmode.is_dev_chat(t["thread_id"]):            # Developer mode: ready to install, or it needs you
             text, mark = devmode.clean_result(t["result"] or "")

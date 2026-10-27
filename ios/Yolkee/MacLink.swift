@@ -1,5 +1,6 @@
 // The link to your Mac: its private address (Tailscale), and the sign-in cookie, kept by iOS for this app only.
 import Foundation
+import WebKit
 
 enum PairError: LocalizedError {
     case badLink
@@ -88,6 +89,9 @@ final class MacLink: ObservableObject {
         UserDefaults.standard.removeObject(forKey: "macURL")
         Store.shared.clear()
         Reminders.clear()
+        FaceKey.delete()                                   // the old Mac's unlock key goes with it
+        WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
+                                                modifiedSince: .distantPast) {}   // and its chats kept in the page
         baseURL = nil
     }
 }

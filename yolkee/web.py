@@ -71,7 +71,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
             r.add_get(path, self.index)
         r.add_get("/manifest.webmanifest", self.manifest)
         r.add_get("/sw.js", self.static_file("sw.js", "application/javascript"))
-        for name in ("icon-192.png", "icon-512.png", "apple-touch-icon.png"):
+        for name in ("icon-192.png", "icon-512.png", "apple-touch-icon.png", "mac-icon.png"):   # mac-icon: the Dock
             r.add_get(f"/{name}", self.icon_file(name))
         r.add_get("/api/ping", self.ping)
         r.add_get("/api/device/prefs", self.device_prefs)
@@ -506,13 +506,13 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=48, thread_name_prefix="yolkee"))
         watchdog.start(asyncio.get_running_loop())
         asyncio.get_running_loop().call_later(3, lambda: asyncio.create_task(self._prewarm()))
-        asyncio.get_running_loop().call_later(5, lambda: asyncio.create_task(self.money_loop()))
-        asyncio.get_running_loop().call_later(8, lambda: asyncio.create_task(self._otp_watch()))
-        asyncio.get_running_loop().call_later(60, lambda: asyncio.create_task(self._dev_auto()))
+        self._later(5, lambda: (self.money_loop()))
+        self._later(8, lambda: (self._otp_watch()))
+        self._later(60, lambda: (self._dev_auto()))
         from . import evals as _evals                      # test the model on this Mac when idle, once per model
-        asyncio.get_running_loop().call_later(33, lambda: asyncio.create_task(_evals.loop(self.core)))
+        self._later(33, lambda: (_evals.loop(self.core)))
         from . import practice as _practice                # …and let it practise on real requests, doing nothing
-        asyncio.get_running_loop().call_later(37, lambda: asyncio.create_task(_practice.loop(self.core)))
+        self._later(37, lambda: (_practice.loop(self.core)))
         async def _models_check():                         # once a week: are the suggested local models still listed?
             from . import localai
             await asyncio.sleep(120)
@@ -522,11 +522,11 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
                 except Exception as e:
                     log.info("model list check skipped: %s", e)
                 await asyncio.sleep(86400)
-        asyncio.get_running_loop().call_later(45, lambda: asyncio.create_task(_models_check()))
+        self._later(45, lambda: (_models_check()))
         from . import context as _context                  # file things away when idle, for fast, connected answers
-        asyncio.get_running_loop().call_later(41, lambda: asyncio.create_task(_context.loop(self.core)))
+        self._later(41, lambda: (_context.loop(self.core)))
         identity_mod_own = __import__("yolkee.identity", fromlist=["own_contact"]).own_contact
-        asyncio.get_running_loop().call_later(5, identity_mod_own)   # your phone/email from this Mac, ready for forms
+        self._later(5, lambda: asyncio.to_thread(identity_mod_own))   # your phone/email from this Mac, ready for forms
         try:                                     # the Chrome extension folder, always current with this version
             from . import chrome as _chrome
             _chrome.make_folder(self.cfg.web_port)
@@ -539,50 +539,50 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         except Exception as e:
             log.info("chrome folder: %s", e)
         from . import brief, daily, followups, mailwatch, packages, people, travel
-        asyncio.get_running_loop().call_later(9, lambda: asyncio.create_task(brief.loop(self.core, self._home_changed)))
-        asyncio.get_running_loop().call_later(11, lambda: asyncio.create_task(daily.loop(self.core, self._notify)))
-        asyncio.get_running_loop().call_later(13, lambda: asyncio.create_task(travel.loop(self.core, self._notify)))
-        asyncio.get_running_loop().call_later(15, lambda: asyncio.create_task(followups.loop(self._notify)))
-        asyncio.get_running_loop().call_later(16, lambda: asyncio.create_task(people.birthday_loop(self._notify)))
+        self._later(9, lambda: (brief.loop(self.core, self._home_changed)))
+        self._later(11, lambda: (daily.loop(self.core, self._notify)))
+        self._later(13, lambda: (travel.loop(self.core, self._notify)))
+        self._later(15, lambda: (followups.loop(self._notify)))
+        self._later(16, lambda: (people.birthday_loop(self._notify)))
         from . import onyou
-        asyncio.get_running_loop().call_later(18, lambda: asyncio.create_task(onyou.loop(self._notify)))
+        self._later(18, lambda: (onyou.loop(self._notify)))
         from . import wearables as _wear
-        asyncio.get_running_loop().call_later(25, lambda: asyncio.create_task(_wear.loop()))
+        self._later(25, lambda: (_wear.loop()))
         from . import healthday as _hday
-        asyncio.get_running_loop().call_later(29, lambda: asyncio.create_task(_hday.loop(self.core, self._notify)))
+        self._later(29, lambda: (_hday.loop(self.core, self._notify)))
         from . import plans as _plans
-        asyncio.get_running_loop().call_later(27, lambda: asyncio.create_task(_plans.loop(self.core, self._notify)))
+        self._later(27, lambda: (_plans.loop(self.core, self._notify)))
         from . import podcast as _podcast
-        asyncio.get_running_loop().call_later(23, lambda: asyncio.create_task(_podcast.loop(self.core, self._notify)))
+        self._later(23, lambda: (_podcast.loop(self.core, self._notify)))
         from . import jobs as _jobs
-        asyncio.get_running_loop().call_later(21, lambda: asyncio.create_task(_jobs.loop(self.core, self._notify)))
-        asyncio.get_running_loop().call_later(17, lambda: asyncio.create_task(packages.loop(self.core)))
+        self._later(21, lambda: (_jobs.loop(self.core, self._notify)))
+        self._later(17, lambda: (packages.loop(self.core)))
         from . import lifestyle
-        asyncio.get_running_loop().call_later(21, lambda: asyncio.create_task(lifestyle.loop(self.core)))
-        asyncio.get_running_loop().call_later(23, lambda: asyncio.create_task(self.goals_loop()))
+        self._later(21, lambda: (lifestyle.loop(self.core)))
+        self._later(23, lambda: (self.goals_loop()))
         from . import mirror
-        asyncio.get_running_loop().call_later(25, lambda: asyncio.create_task(mirror.loop(self.core)))
+        self._later(25, lambda: (mirror.loop(self.core)))
         from . import journal
-        asyncio.get_running_loop().call_later(27, lambda: asyncio.create_task(journal.loop(self.core)))
+        self._later(27, lambda: (journal.loop(self.core)))
         from . import briefing
-        asyncio.get_running_loop().call_later(19, lambda: asyncio.create_task(briefing.loop(self.core, self._notify)))
+        self._later(19, lambda: (briefing.loop(self.core, self._notify)))
         # Friends is retired: nothing listens for friend messages any more
         from . import prep, style
-        asyncio.get_running_loop().call_later(21, lambda: asyncio.create_task(prep.loop(self.core, self._notify)))
-        asyncio.get_running_loop().call_later(23, lambda: asyncio.create_task(style.loop(self.core)))
-        asyncio.get_running_loop().call_later(7, lambda: asyncio.create_task(mailwatch.loop(self.core, self._mail_alert)))
+        self._later(21, lambda: (prep.loop(self.core, self._notify)))
+        self._later(23, lambda: (style.loop(self.core)))
+        self._later(7, lambda: (mailwatch.loop(self.core, self._mail_alert)))
         from . import textme as _textme
-        asyncio.get_running_loop().call_later(31, lambda: asyncio.create_task(_textme.loop(
+        self._later(31, lambda: (_textme.loop(
             self.core, lambda: self.cfg.web_url or setup_check.saved_phone_url(self.cfg))))
         from . import plugins as _plugins
-        asyncio.get_running_loop().call_later(29, lambda: asyncio.create_task(_plugins.loop(self.core, self._notify)))
+        self._later(29, lambda: (_plugins.loop(self.core, self._notify)))
         from . import watch as _watch                     # pages you asked Yolkee to keep an eye on
-        asyncio.get_running_loop().call_later(31, lambda: asyncio.create_task(_watch.loop(self._notify)))
-        asyncio.get_running_loop().call_later(33, lambda: asyncio.create_task(self._gate().loop()))   # what waited out your night
+        self._later(31, lambda: (_watch.loop(self._notify)))
+        self._later(33, lambda: (self._gate().loop()))   # what waited out your night
         from concurrent.futures import ThreadPoolExecutor
         asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=48))   # room for slow Mac apps
         asyncio.get_running_loop().run_in_executor(None, self.warm_icons)
-        asyncio.get_running_loop().call_later(10, lambda: asyncio.create_task(self._warm_accounts()))
+        self._later(10, lambda: self._warm_accounts())
         asyncio.get_running_loop().call_later(20, self.warm_site_icons)
         asyncio.get_running_loop().run_in_executor(None, macicons.warm)
 
@@ -620,13 +620,29 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
                     cache.pop(kk, None)
             cache.pop(k, None)
 
+    def _later(self, delay: float, make) -> None:
+        """Start a background job `delay` seconds after setup is finished. Until then nothing touches Mail, Calendar,
+        Contacts or Messages, so a new Mac asks for each permission only when you tap Allow in setup, not in a row."""
+        async def go():
+            from . import start
+            while not start.done(self.core.db):
+                await asyncio.sleep(3)
+            await asyncio.sleep(delay)
+            await make()
+        t = asyncio.create_task(go())
+        self._bg = getattr(self, "_bg", set())
+        self._bg.add(t)                                   # kept, so it isn't collected while it waits
+        t.add_done_callback(self._bg.discard)
+
     async def _prewarm(self) -> None:
         from . import accounts, perms, sites
         try:
             await asyncio.to_thread(sites.tidy_private)
         except Exception as e:
             log.info("tidy private: %s", e)
-        from . import brief, money, usage
+        from . import brief, money, start, usage
+        if not start.done(self.core.db):                  # a new Mac: nothing that reads Mail or Calendar yet
+            return
         for key, fn, ttl in (("home", lambda: brief.view(self.core.identity), 45), ("money", money.overview, 60),
                              ("knowledge", self.core.identity.knowledge, 300), ("usage", usage.summary, 60),
                              ("setup", lambda: setup_check.run_checks(self.cfg), 20), ("perms", perms.status, 15),
@@ -764,7 +780,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         import gzip
         import hashlib
         f = STATIC / "index.html"
-        color = self.core.identity.fields().get("color", "yellow")
+        color = (self.core.identity.fields().get("color") or "rainbow")
         mt = (f.stat().st_mtime, color)
         if self._page["mtime"] != mt:
             raw = f.read_bytes()
@@ -794,7 +810,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
     def warm_icons(self) -> None:
         """Make the Home Screen icons ahead of time, so adding Yolkee to the Home Screen shows Yolkee at once."""
         from . import icons
-        color = self.core.identity.fields().get("color", "yellow")
+        color = (self.core.identity.fields().get("color") or "rainbow")
         for name in ("apple-touch-icon.png", "icon-192.png", "icon-512.png"):
             try:
                 icons.recolor(name, color)
@@ -825,7 +841,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         """The Home Screen icon in the colour you picked (re-add Yolkee to the Home Screen to see a new colour)."""
         async def h(request: web.Request) -> web.Response:
             from . import icons
-            data = await asyncio.to_thread(icons.recolor, name, self.core.identity.fields().get("color", "yellow"))
+            data = await asyncio.to_thread(icons.recolor, name, (self.core.identity.fields().get("color") or "rainbow"))
             return web.Response(body=data, content_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
         return h
 

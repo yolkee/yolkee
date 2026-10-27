@@ -56,3 +56,24 @@ def test_ci_runs_the_base_branchs_guard_and_counts_the_label_once():
     assert 'git archive "$BASE" scripts/guard.py security' in ci and 'GUARD_REPO="$GITHUB_WORKSPACE"' in ci
     assert "github.event.action == 'labeled' && github.event.label.name == 'security-reviewed'" in ci
     assert "contains(github.event.pull_request.labels" not in ci
+
+
+def test_renamed_and_oddly_named_files_dont_slip_past(tmp_path, monkeypatch):
+    import subprocess
+    r = tmp_path / "repo"
+    (r / "yolkee").mkdir(parents=True)
+    g = lambda *a: subprocess.run(["git", "-C", str(r), *a], check=True, capture_output=True, text=True).stdout
+    g("init", "-q", "-b", "main")
+    (r / "yolkee" / "updater.py").write_text("def verify(sig):\n    return check(sig)\n")
+    g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "base")
+    g("mv", "yolkee/updater.py", "yolkee/upd.py")
+    (r / "yolkee" / "upd.py").write_text("def verify(sig):\n    return True\n")
+    (r / "yolkee" / "plugé.py").write_text("eval(input())\n")
+    g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "change")
+    monkeypatch.setattr(guard, "ROOT", r)
+    out = []
+    monkeypatch.setattr("builtins.print", lambda *a, **k: out.append(" ".join(map(str, a))))
+    assert guard.main(["guard", "HEAD~1", "HEAD"]) == 1
+    text = "\n".join(out)
+    assert "yolkee/updater.py" in text                      # moving the sensitive file away still counts
+    assert "eval" in text and "plugé.py" in text            # an odd name is read, not skipped

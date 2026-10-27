@@ -85,3 +85,17 @@ tests/test_model_agnostic.py
 tests/conftest.py
 .gitattributes
 **/.gitattributes
+# what runs the AI, its defaults and switches, installs, setup and start-up
+yolkee/agent.py
+yolkee/config.py
+yolkee/actions.py
+yolkee/perms.py
+yolkee/switches.py
+yolkee/start.py
+yolkee/__main__.py
+yolkee/__init__.py
+yolkee/fresh.py
+yolkee/journal.py
+yolkee/errors.py
+yolkee/sites.py
+yolkee/voice.py

@@ -65,7 +65,8 @@ misleading text. Read what you approve.
 
 - The service listens on `127.0.0.1:8787` only. It is never exposed to the internet. Tailscale Serve makes it
   reachable inside your own tailnet over HTTPS. **Never use `tailscale funnel` with Yolkee.**
-- Every device pairs with a one-time code (QR or link, single use, expires in 10 minutes). After that it holds an
+- Every device pairs with a one-time code (QR or link, single use, expires in 10 minutes; the code inside a Home
+  Screen app's start address lasts one hour). After that it holds an
   HttpOnly, SameSite=Strict session cookie for up to 90 days. You can see and remove devices in Settings.
 - Every change needs a custom request header (CSRF protection), and unknown Host headers are refused (DNS
   rebinding protection).
@@ -101,8 +102,10 @@ Accessibility permission, which you can withdraw in System Settings at any time.
 
 ## 6. Money, keys and private details
 
-- API keys, private details, saved website logins and Plaid tokens are stored in the macOS Keychain by the Yolkee
-  app, so other programs trigger a macOS prompt instead of reading them silently.
+- API keys, private details, saved website logins and Plaid tokens are stored in the macOS Keychain, encrypted at
+  rest and kept out of every file and log. They're created by Yolkee's helper (its own Python), so the Keychain trusts
+  that program: another program running as you could start the same helper and read them without a prompt. Keep
+  untrusted software off the Mac Yolkee runs on.
 - Bank access goes through Plaid's read-only products with your own Plaid keys. Yolkee never sees your bank
   password and can't move money.
 - Card details are typed on your phone straight into the merchant's page.
@@ -232,8 +235,10 @@ pass the Mac's security headers on.
   Code or Codex read with their own tools aren't masked, and the stand-ins are patterns, so an identifier written in
   an unusual way can slip through.
 - Face ID Lock is per device: once it's on anywhere, sensitive actions need the device that has it, but a signed-in
-  device without it isn't locked for everyday pages. The iPhone app (ios/) doesn't have native Face ID yet; use the
-  Home Screen web app for Face ID Lock.
+  device without it isn't locked for everyday pages. The iPhone app (ios/) unlocks with Face ID through a key kept
+  behind Face ID on the phone.
+- Pages your phone kept for when the Mac is off open without Face ID while the Mac can't be reached.
+- The disk image is notarized and stapled. Updates are checked by Yolkee's own signature and checksum instead.
 - Yolkee's own web checks resolve an address, then fetch it; a host that changes its DNS in between isn't caught.
 - Purchase and send buttons are recognised by their labels (mostly English). Approvals by total are the backstop.
 

@@ -5,11 +5,12 @@ const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2]||"yolkee/static/index.html","utf8");const errs=[];
 const vc=new VirtualConsole();vc.on("jsdomError",e=>{const m=e.detail?.message||e.message;if(/Not implemented|navigation/.test(m))return;errs.push(m.slice(0,150));});
 const posts=[],gets=[];
-const BR={topics:[{name:"AI",weight:1}],suggested:[],date:new Date().toISOString().slice(0,10),times:["07:00"],archive:[],running:false,elapsed:0,took:90,
+const TODAY=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`)(new Date());   // local, like the page
+const BR={topics:[{name:"AI",weight:1}],suggested:[],date:TODAY,times:["07:00"],archive:[],running:false,elapsed:0,took:90,
   items:[{id:"br-n1",topic:"AI",title:"Today's story",summary:"s",url:"https://x.org/1",source:"X"}]};
 const R={"/api/ping":{ok:true,authed:true},"/api/state":{ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[]},"/api/chats":{chats:[]},"/api/tabs":{order:[]},
  "/api/news":{prefs:{quiz_at:1,topics:["AI"]}},"/api/briefing":BR,
- "/api/podcast":{settings:{on:true,minutes:10,at:"05:30"},lengths:[5,10,15,20],making:false,episode:{date:new Date().toISOString().slice(0,10),title:"Rates hold, AI everywhere",secs:612,minutes:10,made:Date.now()/1000,hosts:{A:"Maya",B:"Leo"},lines:[{host:"A",text:"Good morning!"},{host:"B",text:"Morning, Maya."}],url:"/api/podcast/audio?date=x"}},
+ "/api/podcast":{settings:{on:true,minutes:10,at:"05:30"},lengths:[5,10,15,20],making:false,episode:{date:TODAY,title:"Rates hold, AI everywhere",secs:612,minutes:10,made:Date.now()/1000,hosts:{A:"Maya",B:"Leo"},lines:[{host:"A",text:"Good morning!"},{host:"B",text:"Morning, Maya."}],url:"/api/podcast/audio?date=x"}},
  "/api/tabdots":{news:true,shopping:true,tasks:false}};
 const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/news",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
  beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};

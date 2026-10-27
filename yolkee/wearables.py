@@ -8,6 +8,7 @@ allow reading; Yolkee keeps the keys in the Mac's Keychain and brings in your sl
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import time
 import urllib.parse
@@ -173,8 +174,20 @@ def _api(pid: str, url: str, data: dict | None = None) -> dict:
 
 
 # ---- reading: every source becomes {day: {"Sleep": h, "HRV": ms, ...}} ------------------------------------------
-def _day(iso: str) -> str:
-    return (iso or "")[:10]
+def _day(iso: str, offset: str = "") -> str:
+    """The person's own date for a WHOOP time: WHOOP gives UTC ("…Z") plus the wearer's offset ("-05:00"), so a
+    7 AM wake-up in Shanghai (23:00 UTC the day before) still counts as this morning."""
+    try:
+        t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            return str(iso)[:10]
+        m = re.fullmatch(r"([+-])(\d{2}):?(\d{2})", offset or "")
+        if m:
+            sign = 1 if m.group(1) == "+" else -1
+            return (t + sign * timedelta(hours=int(m.group(2)), minutes=int(m.group(3)))).date().isoformat()
+        return t.astimezone().date().isoformat()                # no offset given: this Mac's time zone
+    except (TypeError, ValueError):
+        return (iso or "")[:10]
 
 
 def _whoop(days: int) -> dict:
@@ -192,7 +205,7 @@ def _whoop(days: int) -> dict:
                 break
     for r in pages("/v2/recovery"):
         sc = r.get("score") or {}
-        d = out.setdefault(_day(r.get("created_at")), {})
+        d = out.setdefault(_day(r.get("created_at"), r.get("timezone_offset", "")), {})
         if sc.get("recovery_score") is not None:
             d["Readiness"] = sc["recovery_score"]
         if sc.get("hrv_rmssd_milli") is not None:
@@ -204,7 +217,7 @@ def _whoop(days: int) -> dict:
     try:
         for r in pages("/v2/cycle"):                          # the day's strain and energy
             sc = r.get("score") or {}
-            d = out.setdefault(_day(r.get("start")), {})
+            d = out.setdefault(_day(r.get("start"), r.get("timezone_offset", "")), {})
             if sc.get("strain") is not None:
                 d["Strain"] = round(sc["strain"], 1)
             if sc.get("kilojoule") is not None:
@@ -220,7 +233,7 @@ def _whoop(days: int) -> dict:
         sc, st = r.get("score") or {}, (r.get("score") or {}).get("stage_summary") or {}
         asleep = sum(st.get(k, 0) for k in ("total_light_sleep_time_milli", "total_slow_wave_sleep_time_milli",
                                             "total_rem_sleep_time_milli"))
-        d = out.setdefault(_day(r.get("end")), {})
+        d = out.setdefault(_day(r.get("end"), r.get("timezone_offset", "")), {})
         if asleep:
             d["Sleep"] = round(asleep / 3_600_000, 2)
         if sc.get("sleep_performance_percentage") is not None:
@@ -342,6 +355,7 @@ def sync(pid: str, days: int = 56) -> int:
     try:
         data = reader(days)
     except WearableError as e:
+        s = _get(pid)                                     # read again: the sync may have saved new tokens meanwhile
         s["error"] = str(e)
         _set(pid, s)
         raise

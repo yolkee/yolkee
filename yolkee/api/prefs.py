@@ -132,13 +132,31 @@ class PrefsRoutes:
             steps = [e["text"] for e in db.events_for_task(t["id"]) if e["kind"] == "tool"]
             out.append({"id": t["id"], "chat_id": t["thread_id"], "chat": titles.get(t["thread_id"], ""),
                         "title": (t["label"] or "") if "label" in t.keys() and t["label"] else " ".join(t["prompt"].split())[:80],
-                        "status": t["status"], "step": steps[-1] if steps else "",
-                        "web": any(self.WEB_STEP.search(s or "") for s in steps)})
+                        "status": t["status"], "step": steps[-1] if steps else "", "steps": len(steps),
+                        "since": t["created_at"], "web": any(self.WEB_STEP.search(s or "") for s in steps)})
+        return out
+
+    def _done_today(self) -> list[dict]:
+        """What Yolkee finished for you since midnight (not the background passes, not a repeating task's runs:
+        those show under Keeps Going), newest first, with the first line of what it found."""
+        import time as _t
+        from datetime import datetime
+        midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        rows = self.core.db._x("SELECT * FROM tasks WHERE status='done' AND thread_id IS NOT NULL AND updated_at>=? "
+                               "AND source NOT IN ('helper','yolkee','job') ORDER BY updated_at DESC LIMIT 8", (midnight,)).fetchall()
+        out = []
+        for t in rows:
+            first = next((ln.strip(" #*-") for ln in (t["result"] or "").splitlines() if ln.strip(" #*-")), "")
+            out.append({"id": t["id"], "chat_id": t["thread_id"], "at": t["updated_at"], "result": first[:120],
+                        "title": (t["label"] or "") if "label" in t.keys() and t["label"] else " ".join(t["prompt"].split())[:80]})
         return out
 
     async def jobs_view(self, request: web.Request) -> web.Response:
         from .. import jobs, watch
-        return web.json_response({"working": await asyncio.to_thread(self._working), "jobs": jobs.view(),
+        seen = {c["id"]: float(dict(c).get("seen_at") or 0) for c in self.core.db.list_chats()}
+        js = [dict(j, fresh=bool(j.get("new_at")) and float(j["new_at"]) > seen.get(j.get("chat_id"), 0)) for j in jobs.view()]
+        return web.json_response({"working": await asyncio.to_thread(self._working), "jobs": js,
+                                  "done": await asyncio.to_thread(self._done_today), "days": jobs.DAYS,
                                   "watches": [w for w in watch.items() if not w.get("done")], "every": jobs.EVERY})
 
     async def jobs_add(self, request: web.Request) -> web.Response:
@@ -168,6 +186,12 @@ class PrefsRoutes:
             asyncio.create_task(jobs.tick(self.core, self._notify))
         elif b.get("op") in ("pause", "resume"):
             j = jobs.update(jid, on=b["op"] == "resume")
+        elif b.get("op") == "edit":
+            try:
+                j = jobs.edit(jid, str(b.get("title", "")), str(b.get("prompt", "")), str(b.get("every", "")),
+                              str(b.get("at", "")), str(b.get("day", "")))
+            except ValueError as e:
+                return web.json_response({"error": str(e)}, status=400)
         else:
             return web.json_response({"error": "Unknown action."}, status=400)
         return web.json_response({"job": j}) if j else web.json_response({"error": "That task is gone."}, status=404)

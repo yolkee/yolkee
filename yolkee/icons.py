@@ -1,4 +1,5 @@
-"""The app icon in the colour you picked: on the iPhone Home Screen and on the Mac (Dock, Finder, Applications).
+"""The app icon in the colour you picked: on the iPhone Home Screen, and in the Mac's Dock (the window app sets it
+from /mac-icon.png; the app in Applications keeps the colour it was downloaded in).
 
 The icons ship in blue; they're recoloured here by turning the blue hues to your colour, so the plush look,
 shading and texture stay the same.
@@ -13,7 +14,6 @@ from functools import lru_cache
 from pathlib import Path
 
 STATIC = Path(__file__).parent / "static"
-SHIPPED = "yellow"            # the colour the Mac app's own icon is built in
 TARGET = {   # hue (0-1), saturation scale, brightness scale
     "blue": None,
     "purple": (0.72, 1.0, 1.0), "pink": (0.94, 0.9, 1.0), "orange": (0.075, 1.0, 1.0),
@@ -66,7 +66,7 @@ def recolor_bytes(raw: bytes, color: str) -> bytes:
         for x in range(w):
             r, g, b, a = px[x, y]
             hh, ss, vv = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-            if ss > 0.06 and 0.5 < hh < 0.75:                       # the blue parts only (eyes and shadows stay)
+            if ss > 0.1 and 0.5 < hh < 0.75:                        # the blue fur only (eyes, shadows and the pale tile stay)
                 if rainbow:
                     sh, sv_s, sv_v = _stripe((y - y0) / span)
                     nr, ng, nb = colorsys.hsv_to_rgb(sh, min(1.0, sv_s * (ss / s_ref) ** 0.8), min(1.0, sv_v * (vv / v_ref)))
@@ -78,23 +78,12 @@ def recolor_bytes(raw: bytes, color: str) -> bytes:
     return out.getvalue()
 
 
-def apply_to_mac(color: str) -> bool:
-    """Give the Mac app (and its helper in Privacy settings) the same colour, like pasting an icon in Get Info."""
+def bundle_color() -> str:
+    """The colour this copy of Yolkee was downloaded in (picked on the website; written into the app when it's
+    built). Rainbow when there's no app (running from source)."""
+    app = os.environ.get("YOLKEE_APP", "/Applications/Yolkee.app")
     try:
-        from AppKit import NSImage, NSWorkspace
-        from Foundation import NSData
-    except Exception:
-        return False
-    ok = False
-    img = None                                    # the shipped colour: use the app's own icon
-    if color != SHIPPED:
-        data = recolor("yolkee-1024.png", color)
-        img = NSImage.alloc().initWithData_(NSData.dataWithBytes_length_(data, len(data)))
-    apps = [os.environ.get("YOLKEE_APP", "/Applications/Yolkee.app")]
-    for app in apps:
-        if app and os.path.isdir(app):
-            try:
-                ok = bool(NSWorkspace.sharedWorkspace().setIcon_forFile_options_(img, app, 0)) or ok
-            except Exception as e:
-                log.info("icon: %s", e)
-    return ok
+        c = (Path(app) / "Contents" / "Resources" / "color").read_text().strip()
+        return c if c in TARGET else "rainbow"
+    except OSError:
+        return "rainbow"

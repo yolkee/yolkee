@@ -1905,6 +1905,8 @@ html.nkb .sheet{transition:bottom var(--kbT,.25s) var(--kbE)}html.nkb body.kb .s
 .st-foot{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;padding:14px 24px 26px;background:linear-gradient(to top,var(--bg) 70%,transparent);z-index:3}
 .st-foot .btn-wide{max-width:472px}
 .st-msg{font-size:var(--t-subhead);color:var(--label2);margin:12px 0 0;min-height:18px}
+.st-note{font-size:var(--t-footnote);color:var(--label2);margin:10px 4px 0;line-height:1.4}
+.st-note:empty{display:none}
 .st-scan .row{align-items:center}
 .st-ic{width:24px;height:24px;flex:none;display:grid;place-items:center;font-size:var(--t-subhead);margin-right:12px}
 .st-ic.done{color:var(--green)}.st-ic.skip{color:var(--gray)}

@@ -74,7 +74,11 @@ def feed_url() -> str:
             url = (HERE.parent / "UPDATE_FEED").read_text().strip()
         except OSError:
             url = ""
-    return url if url.startswith("https://") else ""
+    if not url.startswith("https://"):
+        return ""
+    from . import icons                                    # a pink Yolkee updates to a pink Yolkee (latest-pink.json)
+    c = icons.bundle_color()
+    return url.replace("latest.json", f"latest-{c}.json") if c != "rainbow" and url.endswith("latest.json") else url
 
 
 def _v(s: str) -> tuple:

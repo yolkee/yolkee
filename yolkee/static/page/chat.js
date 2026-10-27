@@ -260,7 +260,7 @@ function card(a,from){
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="takeover">
       <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Your Turn${done?` · ${a.status==="rejected"?"Skipped":"Done"}`:""}</div>
       <div class="body">${esc(p.reason||"Something on your Mac needs you.")}</div>
-      ${done?"":IS_PHONE&&a.task_id!=null&&!(S.chrome?.ready&&S.chrome?.use)?`<div class="acts" data-tkacts="${a.task_id}"><button class="no" data-act="reject">Not Now</button><a class="go btn-a" data-pgurl="${a.task_id}" data-tkopen href="${esc(S.pageUrl?.[a.task_id]||"#")}" target="_blank" rel="noopener">Open on iPhone</a><button class="go" data-act="approve" hidden>Done</button></div>`
+      ${done?"":IS_PHONE&&a.task_id!=null&&!(S.chrome?.ready&&S.chrome?.use)?`<div class="acts" data-tkacts="${a.task_id}"><button class="no" data-act="reject">Not Now</button><a class="go btn-a" data-pgurl="${a.task_id}" data-tkopen href="${esc(safeUrl(S.pageUrl?.[a.task_id]||"#"))}" target="_blank" rel="noopener">Open on iPhone</a><button class="go" data-act="approve" hidden>Done</button></div>`
         :`<div class="acts"><button class="no" data-act="reject">Not Now</button><button class="go" data-act="takeover">Take Over</button></div>`}</div>`;}
   if(a.kind==="app_action"){const p=a.payload,done=a.status!=="pending",tag={done:"Done",rejected:"Not done",failed:"Didn't work",unsure:"Not Sure It Went"}[a.status]||"";
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="app_action">
@@ -389,8 +389,11 @@ function bindCards(root, after){
     const aid=c.dataset.aid, hash=c.dataset.hash, kind=c.dataset.kind||"send_email", to=c.querySelector(".kv div:nth-child(2)")?.textContent;
     c.querySelectorAll("[data-ccdrop]").forEach(b=>b.onclick=async()=>{   // reply all by default: take someone off
       const ap=(S.msgs||[]).flatMap(m=>m.approvals||[]).find(x=>String(x.id)===String(aid));if(!ap)return;const p=ap.payload;
-      b.closest(".cc-chip")?.remove();
-      try{await post(`/api/approvals/${aid}/edit`,{hash,body:p.body,to:p.to,cc:(p.cc||[]).filter(x=>x!==b.dataset.ccdrop)});loadState();after?.();}catch(e){toast(e.message);}});
+      const cc=[...c.querySelectorAll("[data-ccdrop]")].map(x=>x.dataset.ccdrop).filter(x=>x!==b.dataset.ccdrop);   // what the card shows now
+      const acts=[...c.querySelectorAll("button")];acts.forEach(x=>x.disabled=true);   // nothing sends until the card and the Mac agree
+      try{const j=await post(`/api/approvals/${aid}/edit`,{hash:c.dataset.hash||hash,body:p.body,to:p.to,cc});
+        b.closest(".cc-chip")?.remove();p.cc=cc;if(j?.hash)c.dataset.hash=j.hash;acts.forEach(x=>x.disabled=false);loadState();after?.();}
+      catch(e){toast(e.message);acts.forEach(x=>x.disabled=false);after?.();}});   // not changed: the card shows what will really go
     c.querySelectorAll("[data-callgo]").forEach(a=>a.addEventListener("click",()=>{        // the phone dials (it asks first)
       post(`/api/approvals/${aid}/approve`,{hash}).then(()=>{loadState();after?.();}).catch(()=>{});}));
     c.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
@@ -704,7 +707,7 @@ async function textSheet(who,handle,fu,mid){
 }
 async function fillWeek(box){
   if(box.dataset.done) return; box.dataset.done="1";
-  const days=+box.dataset.days||7, s0=new Date(box.dataset.week+"T00:00"), s1=new Date(s0.getTime()+days*864e5);
+  const days=+box.dataset.days||7, s0=new Date(box.dataset.week+"T00:00"), s1=new Date(s0.getFullYear(),s0.getMonth(),s0.getDate()+days);
   let d; try{d=await api(`/api/calendar?start=${ymd(s0)}T00:00&end=${ymd(s1)}T00:00`);}catch(e){box.innerHTML=`${failHTML(e)}`;failBind(box,()=>{delete box.dataset.done;fillWeek(box);});return;}
   if(d.allowed===false){box.innerHTML=`<div class="empty">Calendar isn't allowed<br><button class="pill-btn fill" style="margin-top:10px" data-wkallow>Allow Calendar</button></div>`;
     box.querySelector("[data-wkallow]").onclick=()=>allowAllSheet();return;}

@@ -3,7 +3,7 @@ process.on("unhandledRejection",()=>{});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];const now=Date.now()/1000;
 const vc=new VirtualConsole();vc.on("jsdomError",e=>{const m=e.detail?.message||e.message;if(/Not implemented|navigation/.test(m))return;errs.push(m.slice(0,150));});
-let msgs=[{id:1,prompt:"Find covers on xiaohongshu",label:"Searching for AI notes",status:"running",result:"",steps:[{kind:"tool",text:"Open xiaohongshu.com"}],approvals:[],files:[],attachments:[],created_at:now-30}];
+let msgs=[{id:1,prompt:"Find hiking trails near me",label:"Finding hiking trails",status:"running",result:"",steps:[{kind:"tool",text:"Open alltrails.com"}],approvals:[],files:[],attachments:[],created_at:now-30}];
 const posts=[];
 const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat/5",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
  beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
@@ -12,10 +12,10 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat/5",runScripts:"dange
     if(p.startsWith("/api/ping"))body={ok:true,authed:true};else if(p.startsWith("/api/state"))body={ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[],chrome:{ready:true,use:true}};
     else if(p.startsWith("/api/chats/5"))body={chat:{id:5,title:"T"},messages:msgs};
     else if(p.startsWith("/api/chats/9"))body={chat:{id:9,title:"Cheap flights"},messages:[{id:20,prompt:"Watch fares… (This is “Cheap flights”…)",label:"Cheap flights",source:"job",status:"done",result:"Nothing new.",steps:[],approvals:[],files:[],attachments:[],created_at:now-60}]};else if(p.startsWith("/api/chats"))body={chats:[{id:5,title:"T",updated_at:now}]};
-    else if(p.startsWith("/api/chrome/url"))body={url:"https://www.xiaohongshu.com/search_result"};
+    else if(p.startsWith("/api/chrome/url"))body={url:"https://www.alltrails.com/explore"};
     else if(p.startsWith("/api/chrome/hold"))body={ok:true};else if(/\/api\/tasks\/1\/stop/.test(p))body={message:"Stopping"};
     else if(p==="/api/jobs"&&o?.method==="POST")body={job:{id:"j2"},chat_id:7};
-    else if(p.startsWith("/api/jobs"))body={working:[{id:1,chat_id:5,title:"Searching for AI notes",status:"running",step:"Open xiaohongshu.com",web:true}],
+    else if(p.startsWith("/api/jobs"))body={working:[{id:1,chat_id:5,title:"Finding hiking trails",status:"running",step:"Open alltrails.com",web:true}],
       jobs:[{id:"j1",title:"Cheap flights",when:"Every 6 hours",on:true,last:"Nothing new.",chat_id:9}],watches:[],every:{hours:"Every 6 hours",daily:"Every day",weekly:"Every week"}};
     else if(p.startsWith("/api/chrome/shot")||p.startsWith("/api/browser/taskshot"))return {ok:false,status:404,headers:{get:()=>"application/json"},json:async()=>({}),blob:async()=>new w.Blob([])};
     return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>body,blob:async()=>new w.Blob([])};};

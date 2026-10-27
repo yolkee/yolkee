@@ -192,7 +192,7 @@ async function submit(spoken,isVoice,label){
   const atts=S.atts.map(a=>a.id);
   // show it right away: your message and Yolkee starting, before the Mac has even answered
   const temp={id:-Date.now(),prompt,label,status:"running",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000};
-  S.msgs=[...(S.msgs||[]),temp]; if(typeof spoken!=="string")input.value=""; S.atts=[];paintAtts();grow();$("#hint").hidden=true;
+  S.msgs=[...(S.msgs||[]),temp]; if(typeof spoken!=="string")input.value=""; const keptAtts=S.atts;S.atts=[];paintAtts();grow();$("#hint").hidden=true;
   renderChat(); paint();
   try{
     const location=await Promise.race([LOC.now(),new Promise(r=>setTimeout(()=>r(null),1200))]).catch(()=>null);
@@ -201,7 +201,8 @@ async function submit(spoken,isVoice,label){
     if(!S.chatId&&made.chat_id){setChat(made.chat_id);S.mainChat=S.mainChat||made.chat_id;S.chatNew=false;history.replaceState(null,"","#/chat/"+made.chat_id);paint();}
     if(isVoice&&made?.id)S.voiceTasks.add(made.id);
     await loadChat();loadSideChats();
-  }catch(e){S.msgs=S.msgs.filter(x=>x!==temp);renderChat();toast("Couldn't send: "+e.message);if(typeof spoken!=="string"&&!input.value)input.value=prompt;}
+  }catch(e){S.msgs=S.msgs.filter(x=>x!==temp);renderChat();toast("Couldn't send: "+e.message);if(typeof spoken!=="string"&&!input.value)input.value=prompt;
+    if(!S.atts.length){S.atts=keptAtts;paintAtts();}}   // the photos and files come back too
   finally{S.sending=false;$("#send").disabled=!input.value.trim();}
 }
 

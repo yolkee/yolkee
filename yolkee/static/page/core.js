@@ -28,8 +28,18 @@ function persona(){return PERSONAS[S.st?.agent?.persona]||PERSONAS.calm;}
 function look(){let k=S.st?.agent?.color;if(!k)try{k=localStorage.getItem("yolkee.color")||"";}catch{}   // your color everywhere, even before the Mac answers
   return COLORS[k==="teal"?"green":k]||COLORS.rainbow;}   // teal retired; rainbow is the default (it colors only Yolkee; everything else is one calm blue) (too close to green)
 const ACCENT={blue:"#2a68f2",purple:"#7a45f0",pink:"#e8457f",orange:"#f07a12",yellow:"#e39400",green:"#2aa84b",teal:"#2aa84b",rainbow:"#0a84ff",gray:"#5f6875"};
-function applyAccent(){   // Yolkee's color is for Yolkee (and the glow around it); text, links and buttons stay the calm system blue
-  const m=document.querySelector('meta[name="theme-color"]');if(m&&!THEME.dark())m.setAttribute("content","#f6f6f3");}   // the paper, same as the bottom
+function applyAccent(){   // your color is the app's color: buttons, links and your own messages (Rainbow keeps the calm blue)
+  let k=S.st?.agent?.color;if(!k)try{k=localStorage.getItem("yolkee.color")||"";}catch{}
+  k=k==="teal"?"green":k;const R=document.documentElement.style,dark=THEME.dark(),c=k&&k!=="rainbow"?ACCENT[k]:"";
+  if(c){R.setProperty("--tint",c);R.setProperty("--me",c);R.setProperty("--me-ink",k==="yellow"?"#2b2100":"#fff");
+    R.setProperty("--tint-soft",`color-mix(in srgb, ${c} ${dark?26:12}%, ${dark?"#000":"#fff"})`);}
+  else["--tint","--me","--me-ink","--tint-soft"].forEach(v=>R.removeProperty(v));   // the stylesheet's blue
+  const m=document.querySelector('meta[name="theme-color"]');if(m&&!dark)m.setAttribute("content","#f6f6f3");   // the paper, same as the bottom
+  dockIcon(k||"rainbow");}
+function dockIcon(k){   // on the Mac app: the Dock shows Yolkee in your color too (the window app swaps its icon)
+  const h=window.webkit?.messageHandlers?.yolkeeMac;if(!h||S.dockColor===k)return;S.dockColor=k;
+  fetch("/mac-icon.png?c="+encodeURIComponent(k),{credentials:"same-origin"}).then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;
+    const fr=new FileReader();fr.onload=()=>{try{h.postMessage({icon:String(fr.result).split(",")[1]});}catch{}};fr.readAsDataURL(b);}).catch(()=>{S.dockColor="";});}
 const RB_CONIC="conic-gradient(from 0deg,#ff6f8e,#ffa45e,#ffd54f,#72d39a,#5eaefc,#a283ff,#ff6f8e)";
 function rbRing(dash){   // rainbow progress ring for the 160-box "know" ring: 48 colored arcs, masked by the progress stroke
   const id="r"+Math.random().toString(36).slice(2,8),R=COLORS.rainbow.rainbow.concat([COLORS.rainbow.rainbow[0]]),n=48;
@@ -195,7 +205,8 @@ function actionSheet({title,message,actions}){
   box.innerHTML=`<div class="grp">${title||message?`<div class="msg">${title?`<b>${esc(title)}</b>`:""}${esc(message||"")}</div>`:""}${main.map((a,i)=>`<button data-i="${i}" class="${a.style||""}">${esc(a.label)}</button>`).join("")}</div><div class="grp" style="background:none;backdrop-filter:none"><button class="cancel">${esc(cancel.label)}</button></div>`;
   const close=()=>{scrim.remove();box.remove();};
   scrim.onclick=()=>{close();cancel.fn&&cancel.fn();}; box.querySelector(".cancel").onclick=()=>{close();cancel.fn&&cancel.fn();};
-  box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{close();main[+b.dataset.i].fn&&main[+b.dataset.i].fn();});
+  box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{close();const f=main[+b.dataset.i].fn;   // a failure says why, never silence
+    if(f)Promise.resolve().then(f).catch(e=>toast(e?.message||"Something went wrong."));});
   l.append(scrim,box);
 }
 // Birthday: type it any way ("March 14", "3/14", "14 Mar", "3\u670814\u65e5"); no year needed. Remove it if it's wrong.
@@ -231,7 +242,8 @@ function sheet({title,left="Cancel",right,onRight,body,onOpen,share}){
   sh.innerHTML=`<div class="grabber"></div><div class="sheet-nav"><button class="navbtn l">${esc(left)}</button><b>${esc(title||"")}</b>${right?`<button class="navbtn r">${esc(right)}</button>`:share?`<button class="navbtn r icon sh-btn" aria-label="Share">${I(SHARE_I)}</button>`:"<span></span>"}</div><div class="sheet-body">${body}</div>`;
   const close=()=>{scrim.remove();sh.remove();};
   scrim.onclick=close; sh.querySelector(".l").onclick=close;
-  if(right) sh.querySelector(".r").onclick=async()=>{ if(await onRight?.(sh)!==false) close(); };
+  if(right) sh.querySelector(".r").onclick=async()=>{ let ok;   // a failure says why and keeps the sheet open
+    try{ok=await onRight?.(sh);}catch(e){toast(e?.message||"Something went wrong.");return;} if(ok!==false) close(); };
   else if(share) sh.querySelector(".sh-btn").onclick=()=>share(sh);
   l.append(scrim,sh); onOpen?.(sh,close); return {el:sh,close};
 }
@@ -343,7 +355,7 @@ function applyLook(){   // only when you chose an accent in Profile; otherwise t
 let warmed=false;
 function warmPages(){if(warmed)return;warmed=true;setTimeout(()=>{["/api/connectors","/api/logins","/api/accounts","/api/identity"].forEach(p=>apiFast(p).catch(()=>{}));},2500);}
 function pageReload(){   // never under the user's fingers: only with nothing typed and nothing open, else when they leave
-  const busy=()=>!!(document.querySelector(".sheet,.sheet-bg,.action-sheet")||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(e=>e.value&&e.value.trim()));
+  const busy=()=>!!(document.querySelector(".sheet,.sheet-bg,.action-sheet,.asheet")||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(e=>e.value&&e.value.trim()));
   if(!busy())return setTimeout(()=>{if(!busy())location.reload();else pageReload();},1500);
   if(!pageReload.wait){pageReload.wait=true;document.addEventListener("visibilitychange",()=>{if(document.hidden)location.reload();},{once:true});}
 }
@@ -368,7 +380,6 @@ function route(){
   $("#nav").hidden=full; $("#tabs").hidden=full; $("#side").style.visibility=full?"hidden":"";
   for(const v of ["chat","tasks","inbox","notes","calendar","money","food","shopping","health","insurance","dev","goals","friends","travel","news","mac","yolkee","accounts","settings","chats","ct","group"]) $("#v-"+v).hidden=full||t!==v;
   try{taskPaneSync();}catch{}   // the side browser belongs to Chat only
-  if(location.hash.startsWith("#/tasks"))history.replaceState(null,"","#/chat/main");   // Tasks is part of Chat now
   if(location.hash.startsWith("#/chat/main")){   // Chat: your one conversation (none yet: an empty one, made with your first message)
     if(S.mainChat){history.replaceState(null,"","#/chat/"+S.mainChat);S.chatNew=false;}
     else{S.chatNew=true;if(!S.mainAsked){S.mainAsked=true;loadChats().then(()=>{S.mainAsked=false;if(S.mainChat&&location.hash.startsWith("#/chat/main"))route();}).catch(()=>{S.mainAsked=false;});}}}

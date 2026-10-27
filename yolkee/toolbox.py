@@ -1342,8 +1342,8 @@ def usuals_list(ctx: Ctx) -> str:
 # ---- tasks that keep going (jobs.py) ------------------------------------------------------------------------------
 @tool("keep", "web", say=lambda a: f"Keep doing: {short(a.get('title'), 40)}")
 def keep_doing(ctx: Ctx, title: str, prompt: str, every: str, at: str = "", day: str = "") -> str:
-    """Do something again and again for the user, on a schedule, in this chat: watch for a cheap flight, draft a
-    Xiaohongshu or WeChat post every week, check a page or a price. prompt: the full instruction for each run, as the
+    """Do something again and again for the user, on a schedule, in this chat: watch for a cheap flight, plan the
+    week every Monday, sum up spending every Sunday, check a page or a price. prompt: the full instruction for each run, as the
     user would say it (where, what, the limit, the style). every: "hours" (every 6 hours, for prices and anything
     that changes), "daily" or "weekly"; at: "HH:MM" (24h) for daily/weekly; day: mon…sun for weekly. title: a short
     name ("Cheap flights to Shanghai"). Each run that finds something new tells the user once; posting, sending or

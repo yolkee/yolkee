@@ -360,7 +360,10 @@ def get(rid: str) -> dict | None:
 
 def recent(n: int = 14) -> list[dict]:
     out = []
-    for p in sorted(_dir().glob("*.json"), reverse=True)[:n]:
+    # newest first by date, then by kind within the day (an evening report comes after that morning's)
+    order = {"morning": 0, "evening": 1}
+    key = lambda p: (p.stem[:10], order.get(p.stem[11:], 2), p.stat().st_mtime)
+    for p in sorted(_dir().glob("*.json"), key=key, reverse=True)[:n]:
         try:
             r = json.loads(p.read_text())
             out.append({"id": r["id"], "kind": r["kind"], "date": r["date"], "summary": r.get("summary", "")})

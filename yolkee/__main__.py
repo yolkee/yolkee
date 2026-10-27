@@ -32,8 +32,8 @@ async def amain() -> None:
         log.info("Picked up requests that were waiting before the restart.")
     core.identity._export_quietly()          # ~/Yolkee/Memory/Me.md, the portable "about me" file
     from . import icons
-    if core.identity.fields().get("color", icons.SHIPPED) != icons.SHIPPED:    # the Mac app icon in your colour
-        asyncio.get_running_loop().run_in_executor(None, icons.apply_to_mac, core.identity.fields()["color"])
+    if "color:" not in core.identity.read("identity").lower():   # never picked: the colour chosen on the website
+        core.identity.set_fields(color=icons.bundle_color())
     from . import switches
     switches.apply_keep_awake()
     # Talking is the main way to use Yolkee: fetch the private speech model once, in the background.
@@ -53,12 +53,15 @@ async def amain() -> None:
         log.info("Telegram not configured; web app only.")
 
     worker = asyncio.create_task(core.worker())
-    from . import learn
-    learner = asyncio.create_task(learn.loop(core))
-    from . import cal_tidy
-    tidier = asyncio.create_task(cal_tidy.loop(core))
-    from . import night
-    sleeper = asyncio.create_task(night.loop(core))        # overnight, while you're away: memory tidied, all filed
+    from . import cal_tidy, learn, night, start
+
+    async def after_setup(make):                           # nothing reads Mail or Calendar before setup is done
+        while not start.done(core.db):
+            await asyncio.sleep(3)
+        await make()
+    learner = asyncio.create_task(after_setup(lambda: learn.loop(core)))
+    tidier = asyncio.create_task(after_setup(lambda: cal_tidy.loop(core)))
+    sleeper = asyncio.create_task(after_setup(lambda: night.loop(core)))   # overnight: memory tidied, all filed
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):

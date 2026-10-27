@@ -352,7 +352,7 @@ function hmChart(B,kind,col){
     <rect id="hmHit" x="${L}" y="0" width="${W-L-R}" height="${H}" fill="transparent"/></svg>`;}
 async function metricSheet(k){
   let D;try{D=await api("/api/health/metric/"+k);}catch(e){return toast(e.message);}
-  const col=HCOL[k]||"#ff2d55", unit=k==="sleep"?"":D.unit, today=new Date().toISOString().slice(0,10);
+  const col=HCOL[k]||"#ff2d55", unit=k==="sleep"?"":D.unit, today=ymd(new Date());
   const has=D.points.length, span=has?(Date.now()-new Date(D.points[0].day+"T12:00"))/864e5:0;
   S.hmR=S.hmR&&(S.hmR!=="All"||span>365)?S.hmR:(span>730?"All":span>200?"6M":span>31?"M":"W");   // long history: start with the years
   const rng=(a,b)=>{const f=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});const e=new Date(Math.min(b-864e5,Date.now()-864e5));return a&&b?(f(a)===f(e)?f(a):`${f(a)} – ${f(e)}`):"";};
