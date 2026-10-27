@@ -415,10 +415,11 @@ function podIcons(){   // every play button for the show says whether it's playi
     if(svg)svg.outerHTML=I(on?PAUSE_I:PLAY_I);b.setAttribute("aria-label",on?"Pause the morning show":"Play the morning show");});}
 function letterParas(t){return t.split(/\n\n+/).filter(Boolean).map(x=>x.split("\n").every(l=>/^\s*[-•]\s/.test(l))?`<ul>${x.split("\n").map(l=>`<li>${esc(l.replace(/^\s*[-•]\s*/,""))}</li>`).join("")}</ul>`:`<p>${esc(x).replace(/\n/g,"<br>")}</p>`).join("");}
 function letterSheet(r){
-  const body=r.kind==="morning"&&(r.parts?.hello||r.sleep||r.events?.length||r.news?.length)?morningPage(r):`<div class="lt-read">
+  const eve=r.kind==="evening"&&(r.parts?.hello||r.done?.length||r.did?.length||r.events?.length||r.body);
+  const body=eve?eveningPage(r):r.kind==="morning"&&(r.parts?.hello||r.sleep||r.events?.length||r.news?.length)?morningPage(r):`<div class="lt-read">
     ${r.show?`<button class="lt-show" id="lsShow">${I(PLAY_I)}<span><b>Morning Show</b><small>${esc(r.show.title)} · ${r.show.min} min</small></span></button>`:""}
     <div class="lt-paper">${letterParas(r.letter)}<div class="lt-sign">${yolkee(34,"happy")}<span>${esc(name())}</span></div></div></div>`;
-  sheet({title:"",left:"Done",body,onOpen:(el,close)=>{el.classList.add("lt-sheet");
+  sheet({title:"",left:"Done",body,onOpen:(el,close)=>{el.classList.add("lt-sheet");if(eve)el.classList.add("eve");
     el.querySelectorAll("[data-mpnews]").forEach(n=>n.onclick=e=>{e.stopPropagation();const x=r.news[+n.dataset.mpnews],it=(BR.d?.items||[]).find(y=>y.title===x.title);   // the story itself
       close();setTimeout(()=>it?readStory({id:it.id,title:it.title,link:it.url,source:it.source,ts:Date.now()/1000}):nav("#/news"),300);});
     el.querySelectorAll("[data-mpgo]").forEach(n=>n.onclick=e=>{if(e.target.closest("a,[data-mpnews],#lsShow"))return;e.stopPropagation();const to=n.dataset.mpgo;close();setTimeout(()=>nav(to),300);});   // every part leads to its page
@@ -447,6 +448,29 @@ function morningPage(r){const P=r.parts||{},sl=r.sleep||{},n=sl.numbers||{},u=sl
       ${r.news.slice(0,3).map((x,i)=>`<div class="mp-news" data-mpnews="${i}"><i style="--c:${["#ff9f0a","#0a84ff","#bf5af2"][i%3]}"></i><span><b>${esc(x.title)}</b><small>${esc((P.news||[])[i]||x.why_it_matters||"")}</small></span></div>`).join("")}</div>`:""}
     ${r.show?`<button class="lt-show mp-show" id="lsShow">${I(PLAY_I)}<span><b>Your morning show</b><small>${esc(r.show.title)} · ${r.show.min} min</small></span></button>`:""}
     <div class="mp-end"><p>${esc(P.wish||"Have a lovely day.")}</p><div class="lt-sign">${yolkee(36,"happy")}<span>${esc(name())}</span></div></div></div>`;}
+/* the evening letter, designed: how today went, the body's day and when to sleep, what's first tomorrow, good
+   night. The facts come from the Mac; the AI adds only a few short lines (hello, day, rest, tomorrow, wish) */
+function eveningPage(r){const P=r.parts||{},b=r.body||{};
+  const day=new Date((r.date||ymd(new Date()))+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+  const done=[...(r.done||[]).map(e=>({t:e.time,x:e.title,w:e.where})),...(r.did||[]).map(x=>({t:"",x}))].slice(0,6);
+  const nxt=(r.events||[]).slice(0,4).map(e=>({t:e.time,x:e.title,w:e.where,j:e.join,jr:e.register}));
+  const ev=i=>`<div class="mp-ev"><span class="mp-t">${esc(i.t||"✓")}</span><span><b>${esc(i.x)}</b>${i.w?`<small>${esc(i.w)}</small>`:""}</span>${i.j?`<a class="join-pill" href="${esc(i.j)}" target="_blank" rel="noopener"${i.jr?" data-reg":""}>${i.jr?"Register":"Join"}</a>`:""}</div>`;
+  const money=r.spent!=null?`$${Number(r.spent).toLocaleString("en-US",{maximumFractionDigits:0})}`:"";
+  const steps=b.steps!=null?`${Number(b.steps).toLocaleString("en-US")}`:"";
+  return `<div class="mp eve">
+    <div class="mp-hero"><div class="mp-moon"></div><small>${esc(day)}</small><h1>Good evening, ${esc(S.youName||"")}</h1>${P.hello?`<p>${esc(P.hello)}</p>`:""}</div>
+    ${done.length||P.day?`<div class="mp-card mp-tap" data-mpgo="#/calendar"><div class="mp-h">${I(SUN_I)}<b>Today</b>${CHEV}</div>${P.day?`<p class="mp-note">${esc(P.day)}</p>`:""}
+      ${done.length?`<div class="mp-tl">${done.map(ev).join("")}</div>`:""}</div>`:""}
+    ${money?`<div class="mp-card mp-tap" data-mpgo="#/money"><div class="mp-h">${I(CARD_I)}<b>Spent today</b>${CHEV}</div>
+      <div class="mp-big">${esc(money)}</div>${(r.spent_on||[]).length?`<div class="mp-chips">${r.spent_on.map(x=>`<span class="mp-chip">${esc(x.what)} · $${Math.round(x.amount)}</span>`).join("")}</div>`:""}</div>`:""}
+    ${steps||b.bed||P.rest?`<div class="mp-card mp-tap" data-mpgo="#/health"><div class="mp-h">${I(MOON_I)}<b>Winding down</b>${CHEV}</div>
+      <div class="mp-sleep">${steps?`<div class="mp-sl"><b>${esc(steps)}</b><span>steps today${b.usual_steps?` · usual ${Number(b.usual_steps).toLocaleString("en-US")}`:""}</span></div>`:""}
+        ${b.bed?`<div class="mp-sl"><b>${esc(b.bed)}</b><span>in bed for a full night${b.wake?` · up at ${esc(b.wake)}`:""}</span></div>`:""}</div>
+      ${P.rest?`<p class="mp-note">${esc(P.rest)}</p>`:""}</div>`:""}
+    ${nxt.length||P.tomorrow?`<div class="mp-card mp-tap" data-mpgo="#/calendar"><div class="mp-h">${I('<path d="M3 17h18M6 17a6 6 0 0 1 12 0"/><path d="M12 5v2M4.6 9.6l1.4 1.4M19.4 9.6 18 11"/>')}<b>Tomorrow</b>${CHEV}</div>
+      ${P.tomorrow?`<p class="mp-note">${esc(P.tomorrow)}</p>`:""}${nxt.length?`<div class="mp-tl">${nxt.map(ev).join("")}</div>`:""}
+      ${r.weather?`<div class="mp-chips"><span class="mp-chip">${esc(r.weather)}</span></div>`:""}</div>`:""}
+    <div class="mp-end"><p>${esc(P.wish||"Sleep well.")}</p><div class="lt-sign">${yolkee(36,"sleep")}<span>${esc(name())}</span></div></div></div>`;}
 function bindLetter(){const b=$("#homeLetter");if(!b)return;const r=homeNow().report;
   const o=b.querySelector("#ltOpen");if(o)o.onclick=()=>letterSheet(r);
   const s=b.querySelector("#ltShow");if(s)s.onclick=e=>{e.stopPropagation();podToggle({date:r.show.date,url:r.show.url,title:r.show.title});};}

@@ -2501,10 +2501,26 @@ body.taskchat #v-chat{background:linear-gradient(to bottom,color-mix(in srgb,var
 .mp-show{margin-top:12px;background:#fff!important;box-shadow:0 1px 2px rgba(60,40,10,.06)}
 .mp-end{margin-top:18px;text-align:center}.mp-end p{margin:0;font-size:var(--t-title3);font-family:var(--round,var(--font));color:#3a3226}
 .mp-end .lt-sign{justify-content:center;margin-top:8px}
+/* the evening letter: the same page at dusk */
+.lt-sheet.eve .sheet-body{background:linear-gradient(180deg,#ece6ff 0,#fbf1ee 280px,var(--grouped,#f2f2f7) 560px)}
+.mp.eve,.mp.eve .mp-hero h1,.mp.eve .mp-h b,.mp.eve .mp-ev b,.mp.eve .mp-sl b{color:#2a2440}
+.mp.eve .mp-hero small,.mp.eve .mp-h{color:#7d6fae}.mp.eve .mp-hero p,.mp.eve .mp-note{color:#4a4262}
+.mp-moon{position:absolute;right:-26px;top:-38px;width:110px;height:110px;border-radius:50%;opacity:.7;
+  background:radial-gradient(circle at 38% 40%,#fffaf0 0,#fbeed2 40%,rgba(251,238,210,0) 68%)}
+.mp.eve .mp-end p{color:#3a3354}
+.mp.eve .mp-t{color:#8e7cf0}.mp.eve .mp-chip{background:#f1ecff;color:#5a4d8f}.mp.eve .mp-card{box-shadow:0 1px 2px rgba(40,30,80,.06),0 8px 24px -16px rgba(40,30,80,.28)}
+.mp-big{margin-top:6px;font-size:32px;font-weight:400;font-family:var(--round,var(--font));color:#2a2440}
+.mp.eve .mp-sleep{gap:28px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .lt-sheet .sheet-body{background:linear-gradient(180deg,#2a2118 0,#1c1814 300px,var(--grouped) 560px)}
   :root:not([data-theme="light"]) .mp,:root:not([data-theme="light"]) .mp-hero h1,:root:not([data-theme="light"]) .mp-card b,:root:not([data-theme="light"]) .mp-note{color:#f4ead9}
   :root:not([data-theme="light"]) .mp-card{background:#2a241d}:root:not([data-theme="light"]) .mp-ring{background:radial-gradient(closest-side,#2a241d 78%,transparent 79% 100%),conic-gradient(var(--rc,#34c759) calc(var(--p)*1%),#3a3128 0)}
-  :root:not([data-theme="light"]) .mp-chip{background:#3a2e1f;color:#f0d6a8}:root:not([data-theme="light"]) .mp-wx{background:rgba(0,0,0,.3);color:#f0d6a8}}
+  :root:not([data-theme="light"]) .mp-chip{background:#3a2e1f;color:#f0d6a8}:root:not([data-theme="light"]) .mp-wx{background:rgba(0,0,0,.3);color:#f0d6a8}
+  :root:not([data-theme="light"]) .lt-sheet.eve .sheet-body{background:linear-gradient(180deg,#221d38 0,#17141f 300px,var(--grouped) 560px)}
+  :root:not([data-theme="light"]) .mp.eve,:root:not([data-theme="light"]) .mp.eve .mp-hero h1,:root:not([data-theme="light"]) .mp.eve .mp-h b,
+  :root:not([data-theme="light"]) .mp.eve .mp-ev b,:root:not([data-theme="light"]) .mp.eve .mp-sl b,:root:not([data-theme="light"]) .mp-big{color:#ece6ff}
+  :root:not([data-theme="light"]) .mp.eve .mp-card{background:#241f33}:root:not([data-theme="light"]) .mp.eve .mp-note,:root:not([data-theme="light"]) .mp.eve .mp-hero p{color:#cfc6ee}
+  :root:not([data-theme="light"]) .mp.eve .mp-chip{background:#332b4d;color:#ddd4ff}
+  :root:not([data-theme="light"]) .mp-moon{opacity:.32}:root:not([data-theme="light"]) .mp.eve .mp-end p{color:#ece6ff}}
 .wl-sync{border:0;background:none;color:var(--tint);padding:0 0 0 6px;vertical-align:-3px;cursor:pointer}.wl-sync svg{width:15px;height:15px}
 .wl-sync.spin svg{animation:spin 1s linear infinite}
 /* one tap to join a meeting */
@@ -4386,10 +4402,11 @@ function podIcons(){   // every play button for the show says whether it's playi
     if(svg)svg.outerHTML=I(on?PAUSE_I:PLAY_I);b.setAttribute("aria-label",on?"Pause the morning show":"Play the morning show");});}
 function letterParas(t){return t.split(/\n\n+/).filter(Boolean).map(x=>x.split("\n").every(l=>/^\s*[-•]\s/.test(l))?`<ul>${x.split("\n").map(l=>`<li>${esc(l.replace(/^\s*[-•]\s*/,""))}</li>`).join("")}</ul>`:`<p>${esc(x).replace(/\n/g,"<br>")}</p>`).join("");}
 function letterSheet(r){
-  const body=r.kind==="morning"&&(r.parts?.hello||r.sleep||r.events?.length||r.news?.length)?morningPage(r):`<div class="lt-read">
+  const eve=r.kind==="evening"&&(r.parts?.hello||r.done?.length||r.did?.length||r.events?.length||r.body);
+  const body=eve?eveningPage(r):r.kind==="morning"&&(r.parts?.hello||r.sleep||r.events?.length||r.news?.length)?morningPage(r):`<div class="lt-read">
     ${r.show?`<button class="lt-show" id="lsShow">${I(PLAY_I)}<span><b>Morning Show</b><small>${esc(r.show.title)} · ${r.show.min} min</small></span></button>`:""}
     <div class="lt-paper">${letterParas(r.letter)}<div class="lt-sign">${yolkee(34,"happy")}<span>${esc(name())}</span></div></div></div>`;
-  sheet({title:"",left:"Done",body,onOpen:(el,close)=>{el.classList.add("lt-sheet");
+  sheet({title:"",left:"Done",body,onOpen:(el,close)=>{el.classList.add("lt-sheet");if(eve)el.classList.add("eve");
     el.querySelectorAll("[data-mpnews]").forEach(n=>n.onclick=e=>{e.stopPropagation();const x=r.news[+n.dataset.mpnews],it=(BR.d?.items||[]).find(y=>y.title===x.title);   // the story itself
       close();setTimeout(()=>it?readStory({id:it.id,title:it.title,link:it.url,source:it.source,ts:Date.now()/1000}):nav("#/news"),300);});
     el.querySelectorAll("[data-mpgo]").forEach(n=>n.onclick=e=>{if(e.target.closest("a,[data-mpnews],#lsShow"))return;e.stopPropagation();const to=n.dataset.mpgo;close();setTimeout(()=>nav(to),300);});   // every part leads to its page
@@ -4418,6 +4435,29 @@ function morningPage(r){const P=r.parts||{},sl=r.sleep||{},n=sl.numbers||{},u=sl
       ${r.news.slice(0,3).map((x,i)=>`<div class="mp-news" data-mpnews="${i}"><i style="--c:${["#ff9f0a","#0a84ff","#bf5af2"][i%3]}"></i><span><b>${esc(x.title)}</b><small>${esc((P.news||[])[i]||x.why_it_matters||"")}</small></span></div>`).join("")}</div>`:""}
     ${r.show?`<button class="lt-show mp-show" id="lsShow">${I(PLAY_I)}<span><b>Your morning show</b><small>${esc(r.show.title)} · ${r.show.min} min</small></span></button>`:""}
     <div class="mp-end"><p>${esc(P.wish||"Have a lovely day.")}</p><div class="lt-sign">${yolkee(36,"happy")}<span>${esc(name())}</span></div></div></div>`;}
+/* the evening letter, designed: how today went, the body's day and when to sleep, what's first tomorrow, good
+   night. The facts come from the Mac; the AI adds only a few short lines (hello, day, rest, tomorrow, wish) */
+function eveningPage(r){const P=r.parts||{},b=r.body||{};
+  const day=new Date((r.date||ymd(new Date()))+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+  const done=[...(r.done||[]).map(e=>({t:e.time,x:e.title,w:e.where})),...(r.did||[]).map(x=>({t:"",x}))].slice(0,6);
+  const nxt=(r.events||[]).slice(0,4).map(e=>({t:e.time,x:e.title,w:e.where,j:e.join,jr:e.register}));
+  const ev=i=>`<div class="mp-ev"><span class="mp-t">${esc(i.t||"✓")}</span><span><b>${esc(i.x)}</b>${i.w?`<small>${esc(i.w)}</small>`:""}</span>${i.j?`<a class="join-pill" href="${esc(i.j)}" target="_blank" rel="noopener"${i.jr?" data-reg":""}>${i.jr?"Register":"Join"}</a>`:""}</div>`;
+  const money=r.spent!=null?`$${Number(r.spent).toLocaleString("en-US",{maximumFractionDigits:0})}`:"";
+  const steps=b.steps!=null?`${Number(b.steps).toLocaleString("en-US")}`:"";
+  return `<div class="mp eve">
+    <div class="mp-hero"><div class="mp-moon"></div><small>${esc(day)}</small><h1>Good evening, ${esc(S.youName||"")}</h1>${P.hello?`<p>${esc(P.hello)}</p>`:""}</div>
+    ${done.length||P.day?`<div class="mp-card mp-tap" data-mpgo="#/calendar"><div class="mp-h">${I(SUN_I)}<b>Today</b>${CHEV}</div>${P.day?`<p class="mp-note">${esc(P.day)}</p>`:""}
+      ${done.length?`<div class="mp-tl">${done.map(ev).join("")}</div>`:""}</div>`:""}
+    ${money?`<div class="mp-card mp-tap" data-mpgo="#/money"><div class="mp-h">${I(CARD_I)}<b>Spent today</b>${CHEV}</div>
+      <div class="mp-big">${esc(money)}</div>${(r.spent_on||[]).length?`<div class="mp-chips">${r.spent_on.map(x=>`<span class="mp-chip">${esc(x.what)} · $${Math.round(x.amount)}</span>`).join("")}</div>`:""}</div>`:""}
+    ${steps||b.bed||P.rest?`<div class="mp-card mp-tap" data-mpgo="#/health"><div class="mp-h">${I(MOON_I)}<b>Winding down</b>${CHEV}</div>
+      <div class="mp-sleep">${steps?`<div class="mp-sl"><b>${esc(steps)}</b><span>steps today${b.usual_steps?` · usual ${Number(b.usual_steps).toLocaleString("en-US")}`:""}</span></div>`:""}
+        ${b.bed?`<div class="mp-sl"><b>${esc(b.bed)}</b><span>in bed for a full night${b.wake?` · up at ${esc(b.wake)}`:""}</span></div>`:""}</div>
+      ${P.rest?`<p class="mp-note">${esc(P.rest)}</p>`:""}</div>`:""}
+    ${nxt.length||P.tomorrow?`<div class="mp-card mp-tap" data-mpgo="#/calendar"><div class="mp-h">${I('<path d="M3 17h18M6 17a6 6 0 0 1 12 0"/><path d="M12 5v2M4.6 9.6l1.4 1.4M19.4 9.6 18 11"/>')}<b>Tomorrow</b>${CHEV}</div>
+      ${P.tomorrow?`<p class="mp-note">${esc(P.tomorrow)}</p>`:""}${nxt.length?`<div class="mp-tl">${nxt.map(ev).join("")}</div>`:""}
+      ${r.weather?`<div class="mp-chips"><span class="mp-chip">${esc(r.weather)}</span></div>`:""}</div>`:""}
+    <div class="mp-end"><p>${esc(P.wish||"Sleep well.")}</p><div class="lt-sign">${yolkee(36,"sleep")}<span>${esc(name())}</span></div></div></div>`;}
 function bindLetter(){const b=$("#homeLetter");if(!b)return;const r=homeNow().report;
   const o=b.querySelector("#ltOpen");if(o)o.onclick=()=>letterSheet(r);
   const s=b.querySelector("#ltShow");if(s)s.onclick=e=>{e.stopPropagation();podToggle({date:r.show.date,url:r.show.url,title:r.show.title});};}

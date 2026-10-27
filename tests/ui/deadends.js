@@ -17,7 +17,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
 (async()=>{await W(3000);const d=dom.window.document,w=dom.window;
  const ring=d.querySelector("#v-yolkee .know-ring");ok(ring&&/--kc:#/.test(ring.getAttribute("style")||""),"the ring takes Yolkee's color");
  ok(!d.querySelector("#v-yolkee .ap-card"),"no Appearance card on the page");
- ok(!d.documentElement.style.getPropertyValue("--tint"),"green Yolkee: only Yolkee is green; text and buttons keep the system color");
+ ok(/2aa84b/i.test(d.documentElement.style.getPropertyValue("--tint")),"green Yolkee: the app is green too (buttons and links follow your colour)");
  const tb=d.querySelector("#themeBtn");ok(tb,"theme symbol at the top right");tb.click();ok(w.localStorage.getItem("yolkee.theme")==="light","tap: Light");
  ok(!/· Claude|· Codex/.test(d.querySelector("#pfStatus")?.textContent||""),"status line without the AI name");
  d.querySelector("#knowOpen").click();await W(400);let sh=[...d.querySelectorAll(".sheet")].pop();

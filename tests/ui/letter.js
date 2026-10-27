@@ -21,8 +21,11 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   ok(c&&/Your (morning|evening) letter/.test(c.textContent)&&/Slept 6h 10m/.test(c.textContent)&&!c.querySelector("p,li"),"Home: one row, the letter's one line, not the letter itself");
   let played=0;w.HTMLMediaElement.prototype.play=function(){played++;return Promise.resolve();};c.querySelector("#ltShow").click();await W(100);ok(played===1,"the morning show plays from the row");
   c.querySelector("#ltOpen").click();await W(300);const sh=[...d.querySelectorAll(".sheet")].pop();
-  ok(sh&&(sh.querySelector(".mp")?/Good morning/.test(sh.textContent)&&/Rates held/.test(sh.textContent):/You slept 6h 10m/.test(sh.textContent))&&/morning show/i.test(sh.textContent),"tap: the whole letter (designed in the morning), the show in it");
-  if(d.querySelector(".sheet .mp")){d.querySelector('.sheet .mp-card[data-mpgo="#/health"]').click();await W(700);
+  const eve=new Date().getHours()>=14;   // the fixture's letter is an evening one after 2 PM: its own page, no show
+  ok(sh&&(eve?sh.querySelector(".mp.eve")&&/Good evening/.test(sh.textContent)
+    :(sh.querySelector(".mp")?/Good morning/.test(sh.textContent)&&/Rates held/.test(sh.textContent):/You slept 6h 10m/.test(sh.textContent))&&/morning show/i.test(sh.textContent)),
+    "tap: the whole letter, designed (the morning one with its show, the evening one at dusk)");
+  if(!eve&&d.querySelector(".sheet .mp")){d.querySelector('.sheet .mp-card[data-mpgo="#/health"]').click();   // the evening page's taps: eveletter.jsawait W(700);
     ok(w.location.hash==="#/health","tap Last night: Health");
     w.location.hash="#/home";await W(800);d.querySelector("#ltOpen").click();await W(400);d.querySelector('.sheet .mp-chip[data-mpgo="#/money"]').click();await W(700);
     ok(w.location.hash==="#/money","tap a bill: Finance");

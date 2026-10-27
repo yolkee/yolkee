@@ -168,3 +168,12 @@ def test_a_booking_tools_title_gets_a_name_that_says_who_and_what(tmp_path, monk
     e = eventnames.shown([dict(ev)])[0]
     assert e["title"] == "Intro call with Dana (Acme)" and e["title_full"] == "Alex Kim and Magnify"
     assert asyncio.run(eventnames.learn(core, [dict(ev)])) == 0 and len(asked) == 1   # named once, not asked again
+
+
+def test_the_evening_letter_has_its_own_warm_lines():
+    from yolkee import report
+    p = report.prompt({"kind": "evening", "date": "2026-10-26", "body": {"bed": "11:15 PM"}}, "Alex", "Yolkee")
+    assert '"rest"' in p and '"tomorrow"' in p and "good night" in p and "Never nag" in p
+    got = report.parts_of('{"letter":"x","parts":{"hello":"You did a lot.","day":"Two meetings.","rest":"Bed by 11:15.",'
+                          '"tomorrow":"Standup at 9.","wish":"Sleep well."}}')
+    assert got["rest"] == "Bed by 11:15." and got["tomorrow"] == "Standup at 9." and got["wish"] == "Sleep well."

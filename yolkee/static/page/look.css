@@ -370,10 +370,26 @@ body.taskchat #v-chat{background:linear-gradient(to bottom,color-mix(in srgb,var
 .mp-show{margin-top:12px;background:#fff!important;box-shadow:0 1px 2px rgba(60,40,10,.06)}
 .mp-end{margin-top:18px;text-align:center}.mp-end p{margin:0;font-size:var(--t-title3);font-family:var(--round,var(--font));color:#3a3226}
 .mp-end .lt-sign{justify-content:center;margin-top:8px}
+/* the evening letter: the same page at dusk */
+.lt-sheet.eve .sheet-body{background:linear-gradient(180deg,#ece6ff 0,#fbf1ee 280px,var(--grouped,#f2f2f7) 560px)}
+.mp.eve,.mp.eve .mp-hero h1,.mp.eve .mp-h b,.mp.eve .mp-ev b,.mp.eve .mp-sl b{color:#2a2440}
+.mp.eve .mp-hero small,.mp.eve .mp-h{color:#7d6fae}.mp.eve .mp-hero p,.mp.eve .mp-note{color:#4a4262}
+.mp-moon{position:absolute;right:-26px;top:-38px;width:110px;height:110px;border-radius:50%;opacity:.7;
+  background:radial-gradient(circle at 38% 40%,#fffaf0 0,#fbeed2 40%,rgba(251,238,210,0) 68%)}
+.mp.eve .mp-end p{color:#3a3354}
+.mp.eve .mp-t{color:#8e7cf0}.mp.eve .mp-chip{background:#f1ecff;color:#5a4d8f}.mp.eve .mp-card{box-shadow:0 1px 2px rgba(40,30,80,.06),0 8px 24px -16px rgba(40,30,80,.28)}
+.mp-big{margin-top:6px;font-size:32px;font-weight:400;font-family:var(--round,var(--font));color:#2a2440}
+.mp.eve .mp-sleep{gap:28px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .lt-sheet .sheet-body{background:linear-gradient(180deg,#2a2118 0,#1c1814 300px,var(--grouped) 560px)}
   :root:not([data-theme="light"]) .mp,:root:not([data-theme="light"]) .mp-hero h1,:root:not([data-theme="light"]) .mp-card b,:root:not([data-theme="light"]) .mp-note{color:#f4ead9}
   :root:not([data-theme="light"]) .mp-card{background:#2a241d}:root:not([data-theme="light"]) .mp-ring{background:radial-gradient(closest-side,#2a241d 78%,transparent 79% 100%),conic-gradient(var(--rc,#34c759) calc(var(--p)*1%),#3a3128 0)}
-  :root:not([data-theme="light"]) .mp-chip{background:#3a2e1f;color:#f0d6a8}:root:not([data-theme="light"]) .mp-wx{background:rgba(0,0,0,.3);color:#f0d6a8}}
+  :root:not([data-theme="light"]) .mp-chip{background:#3a2e1f;color:#f0d6a8}:root:not([data-theme="light"]) .mp-wx{background:rgba(0,0,0,.3);color:#f0d6a8}
+  :root:not([data-theme="light"]) .lt-sheet.eve .sheet-body{background:linear-gradient(180deg,#221d38 0,#17141f 300px,var(--grouped) 560px)}
+  :root:not([data-theme="light"]) .mp.eve,:root:not([data-theme="light"]) .mp.eve .mp-hero h1,:root:not([data-theme="light"]) .mp.eve .mp-h b,
+  :root:not([data-theme="light"]) .mp.eve .mp-ev b,:root:not([data-theme="light"]) .mp.eve .mp-sl b,:root:not([data-theme="light"]) .mp-big{color:#ece6ff}
+  :root:not([data-theme="light"]) .mp.eve .mp-card{background:#241f33}:root:not([data-theme="light"]) .mp.eve .mp-note,:root:not([data-theme="light"]) .mp.eve .mp-hero p{color:#cfc6ee}
+  :root:not([data-theme="light"]) .mp.eve .mp-chip{background:#332b4d;color:#ddd4ff}
+  :root:not([data-theme="light"]) .mp-moon{opacity:.32}:root:not([data-theme="light"]) .mp.eve .mp-end p{color:#ece6ff}}
 .wl-sync{border:0;background:none;color:var(--tint);padding:0 0 0 6px;vertical-align:-3px;cursor:pointer}.wl-sync svg{width:15px;height:15px}
 .wl-sync.spin svg{animation:spin 1s linear infinite}
 /* one tap to join a meeting */
