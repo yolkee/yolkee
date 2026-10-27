@@ -37,3 +37,15 @@ def test_ring_numbers_today_card_and_welcome(tmp_path, monkeypatch):
 def test_no_ring_no_card(tmp_path, monkeypatch):
     monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
     assert health.today_card() == {"wear": None}
+
+
+def test_today_shows_only_today_and_waits_for_last_night(tmp_path, monkeypatch):
+    from datetime import date, timedelta
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    y = (date.today() - timedelta(days=1)).isoformat()
+    health.save_wearable("Oura", {y: {"sleep": 6.17, "readiness": 80}}, {"sleep": "h", "readiness": ""})
+    w = health.today_card()["wear"]
+    assert w["values"] == {} and w["waiting"]                           # yesterday is never shown as today
+    health.save_wearable("Oura", {date.today().isoformat(): {"sleep": 5.33, "readiness": 66}}, {"sleep": "h", "readiness": ""})
+    w = health.today_card()["wear"]
+    assert w["values"]["sleep"] == 5.33 and not w["waiting"] and w["usual"]["sleep"] == 6.2

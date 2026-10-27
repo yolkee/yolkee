@@ -414,3 +414,5 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 /* your people */
 .ci-rel{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}.ci-rel .chip.on{background:var(--tint);color:var(--me-ink,#fff)}
 .ci-priv{margin:2px 0 10px}.ci-del{margin-top:8px;width:100%;background:var(--cell);border-radius:var(--r-lg)}
+.wt-wait{display:flex;align-items:center;gap:12px;margin:10px 0 4px;padding:12px 14px;border-radius:var(--r-lg);background:var(--fill2,rgba(120,120,128,.1))}
+.wt-wait>span:nth-child(2){flex:1;min-width:0}.wt-wait b{display:block;font-size:var(--t-callout);font-weight:600}.wt-wait small{display:block;font-size:var(--t-footnote);color:var(--label2)}

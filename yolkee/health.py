@@ -430,10 +430,10 @@ def today_card() -> dict:
     source = max(rows, key=lambda r: r[0])[4]
     mine = [r for r in rows if r[4] == source]
     day = max(r[0] for r in mine)
-    recent = (date.today() - timedelta(days=3)).isoformat()
+    today_s = date.today().isoformat()
     vals, days = {}, {}
-    for d, m, v, u, s in sorted(mine):                 # each number's newest reading (the ring sends them at different times)
-        if d >= recent:
+    for d, m, v, u, s in sorted(mine):                 # today's numbers only: an older day is never shown as today
+        if d == today_s:                               # (last night is dated today; the days before are in Past 2 Weeks)
             vals[m], days[m] = v, d
     base = {}
     for m in ("hrv", "resting", "readiness", "sleep"):
@@ -443,6 +443,7 @@ def today_card() -> dict:
     now = _now_state().get(source, {})
     today = now.get("hr_day") == date.today().isoformat()
     return {"wear": {"source": source, "day": day, "values": vals, "days": days, "usual": base, "synced": now.get("synced", 0),
+                     "waiting": "sleep" not in vals,           # last night hasn't reached Yolkee yet
                      "hr": now.get("hr"), "hr_at": now.get("hr_at", ""), "hr_series": now.get("hr_series", []) if today else [],
                      "advice": advice(vals, base)}}
 

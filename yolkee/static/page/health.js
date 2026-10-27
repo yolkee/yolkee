@@ -387,6 +387,9 @@ async function loadHealth(){
     <div style="height:24px"></div>`;
   $("#hxAdd2").onclick=()=>healthAddSheet();
   {const wa=$("#wtAsk");if(wa)wa.onclick=()=>wearAsk(d.wear);}
+  clearTimeout(S.wtWait);if(d.wear?.waiting)S.wtWait=setTimeout(()=>{if(tab()==="health"&&!document.hidden)loadHealth();},60000);   // last night lands: here by itself
+  {const sn=$("#wtSyncNow"),ws=$("#wlSync");if(sn&&ws)sn.onclick=()=>ws.click();else if(sn)sn.onclick=async()=>{sn.disabled=true;
+    try{await post(`/api/health/wearables/${String(d.wear.source||"").toLowerCase()}/sync`,{});loadHealth();}catch(e){toast(e.message);sn.disabled=false;}};}
   {const ws=$("#wlSync");if(ws)ws.onclick=async()=>{ws.classList.add("spin");const pid=String(d.wear.source||"").toLowerCase(),was=d.wear.hr_at;   // bring the ring's latest in now
     try{await post(`/api/health/wearables/${pid}/sync`,{});const o=await api("/api/health/overview");
       if(o.wear?.hr_at===was)toast(`Up to date. Open the ${d.wear.source} app to sync your ring`);else toast("Synced",true);loadHealth();}
@@ -540,6 +543,8 @@ function wearToday(w,M){M=M||{};const v=w.values||{},u=w.usual||{},D=w.days||{},
   const hrAt=w.hr_at?new Date(w.hr_at):null;
   return `<div class="wt">
     <div class="wt-h"><span><b>Today</b><small>${esc(w.source)} · updated ${esc(wtAgo(w.synced))}</small></span><button class="wt-ask" id="wtAsk">Ask About Today</button></div>
+    ${w.waiting?`<div class="wt-wait"><span class="tk-spin" aria-hidden="true"></span><span><b>Waiting for last night</b><small>Open the ${esc(w.source)} app and it arrives here by itself</small></span>
+      <button class="pill-btn" id="wtSyncNow">Sync</button></div>`:""}
     <div class="wt-top">${r!=null?`<div class="wt-ring ${tone}" style="--p:${Math.min(100,r)}"><b>${Math.round(r)}</b><small>${whoop?"Recovery":"Readiness"}</small></div>`:""}
       <div class="wt-grid">${tile("Last night",v.sleep!=null?wtHM(v.sleep):null,v.sleepscore!=null?`score ${Math.round(v.sleepscore)}`:"","","sleep")}
         ${tile("HRV",v.hrv!=null?`${Math.round(v.hrv)}<i>ms</i>`:null,vs("hrv"," ms"),u.hrv&&v.hrv<u.hrv*.8?"low":"","hrv")}

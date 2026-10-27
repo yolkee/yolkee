@@ -437,10 +437,11 @@ def last_night_in() -> bool:
 
 
 async def loop() -> None:
-    """While something is connected: every 5 minutes in the day, every half hour at night. (The ring itself reaches
+    """While something is connected: every 2 minutes from 5 to 10 (when last night lands), 5 in the day, 30 at night. (The ring itself reaches
     the company's cloud through its own app, so this is as fresh as the cloud is.)"""
     import asyncio
     import logging
+    from datetime import datetime as _dt
     log = logging.getLogger("yolkee.wearables")
     await asyncio.sleep(90)
     while True:
@@ -450,5 +451,5 @@ async def loop() -> None:
                     await asyncio.to_thread(sync, r["id"], 3 if time.time() - (r["synced"] or 0) < 6 * 3600 else 56)
                 except Exception as e:
                     log.info("wearable %s: %s", r["id"], e.__class__.__name__)
-        from datetime import datetime as _dt
-        await asyncio.sleep(300 if 6 <= _dt.now().hour < 23 else 1800)   # every 5 minutes while you're up
+        h = _dt.now().hour                      # every 2 minutes when you wake (last night lands then), 5 in the day
+        await asyncio.sleep(120 if 5 <= h < 10 else 300 if h < 23 else 1800)
