@@ -226,6 +226,12 @@ class BrowserRoutes:
             return web.json_response({"error": "Which task?"}, status=400)
         on = bool(b.get("on"))
         self.chrome.hold(task, on)
+        if on and b.get("phone"):                            # from a phone: the site's phone layout, at the phone's size
+            await self.chrome.mobile(task, True, int(b.get("w") or 390), int(b.get("h") or 760))
+            self.__dict__.setdefault("_mobile", set()).add(task)
+        elif not on and task in self.__dict__.get("_mobile", set()):
+            self._mobile.discard(task)
+            await self.chrome.mobile(task, False)
         if not on:
             for a in self.core.db.approvals_for_task(task):
                 if a["status"] == "pending" and a["kind"] == "takeover":

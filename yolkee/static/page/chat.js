@@ -507,7 +507,9 @@ async function takeFull(tk){
   ov.querySelector("#tkfDone").onclick=async()=>{open=false;ov.classList.remove("on");setTimeout(()=>ov.remove(),250);
     await post("/api/chrome/act",{task:tk,op:"view",phone:false}).catch(()=>{});await lwHold(tk,false);};}
 async function lwHold(task,on){S.held=S.held||{};
-  try{await post("/api/chrome/hold",{task,on});}catch(e){toast(e.message);return;}
+  const phone=on&&matchMedia("(max-width:899px)").matches;   // on a phone the page takes the phone's layout and size
+  const size=phone?{phone:true,w:Math.round(innerWidth),h:Math.max(480,Math.round(innerHeight-190))}:{};
+  try{await post("/api/chrome/hold",{task,on,...size});}catch(e){toast(e.message);return;}
   if(on){S.held[task]=1;(S.tpWasHeld=S.tpWasHeld||{})[task]=1;}else delete S.held[task];
   renderChat();if(!on)toast(`${name()} is back on it`,true);}
 // Developer, from any chat: the request's timeline lives in the chat it was asked from; the chat waits while it works

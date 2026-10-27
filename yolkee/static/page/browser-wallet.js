@@ -65,7 +65,8 @@ async function chromePane(box,alive,task){   // task: a task's own page (the sid
   img.addEventListener("touchstart",e=>{y0=e.touches[0].clientY;moved=0;},{passive:true});
   img.addEventListener("touchmove",e=>{if(y0==null)return;const t0=e.touches[0],dy=y0-t0.clientY;if(Math.abs(dy)>12){moved=1;scrollBy(0,dy*2.2,at(t0.clientX,t0.clientY));y0=t0.clientY;}},{passive:true});
   img.addEventListener("wheel",e=>{e.preventDefault();const k=e.deltaMode===1?32:e.deltaMode===2?600:1;scrollBy(e.deltaX*k,e.deltaY*k,at(e.clientX,e.clientY));},{passive:false});
-  img.addEventListener("click",e=>{if(moved){moved=0;return;}const r=img.getBoundingClientRect();act({op:"tap",x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}).catch(()=>{});quick=6;if(phone)setTimeout(()=>inp.focus(),120);});
+  img.addEventListener("click",e=>{if(moved){moved=0;return;}const r=img.getBoundingClientRect();if(phone)inp.focus();   // in the tap itself: iOS only brings the keyboard up inside a tap
+    act({op:"tap",x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}).catch(()=>{});quick=6;});
   q("#cpPw").onclick=()=>{const pw=inp.type!=="password";inp.type=pw?"password":"text";inp.name=pw?"password":"username";   // the iPhone fills it in; it goes to the page, never to the AI
     inp.autocomplete=pw?"current-password":"username";inp.placeholder=pw?"Password":"Tap the page, then type";q("#cpPw").classList.toggle("on",pw);inp.focus();};
   box.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const t=inp.value;inp.value="";act({op:"type",text:t,key:b.dataset.k}).catch(()=>{});quick=4;});
@@ -543,7 +544,7 @@ function chromeView({task=-1,url="",title="",onDone}={}){
       img.addEventListener("touchstart",e=>{y0=e.touches[0].clientY;moved=0;},{passive:true});
       img.addEventListener("touchmove",e=>{if(y0==null)return;const dy=y0-e.touches[0].clientY;if(Math.abs(dy)>12){moved=1;act({op:"scroll",dy:dy*2.2});y0=e.touches[0].clientY;}},{passive:true});
       img.addEventListener("wheel",e=>{e.preventDefault();act({op:"scroll",dy:e.deltaY});},{passive:false});
-      img.addEventListener("click",e=>{if(moved){moved=0;return;}const r=img.getBoundingClientRect();act({op:"tap",x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height});setTimeout(()=>inp.focus(),120);});
+      img.addEventListener("click",e=>{if(moved){moved=0;return;}const r=img.getBoundingClientRect();inp.focus();act({op:"tap",x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height});});   // focus first: the keyboard comes up
       el.querySelector("#cvPw").onclick=()=>{const pw=inp.type!=="password";inp.type=pw?"password":"text";inp.name=pw?"password":"username";
         inp.autocomplete=pw?"current-password":"username";inp.placeholder=pw?"Password":"Tap a field on the page, then type";el.querySelector("#cvPw").classList.toggle("on",pw);inp.focus();};
       el.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const t=inp.value;inp.value="";act({op:"type",text:t,key:b.dataset.k});});

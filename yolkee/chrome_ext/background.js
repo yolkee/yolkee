@@ -148,7 +148,7 @@ async function run(m) {
       return {tab: t.id};
     });
     case "navigate": return keepFocus(async () => { await chrome.tabs.update(own(m.tab), {url: m.url, active: true}); return {}; });
-    case "tab": { const t = await chrome.tabs.get(own(m.tab)), n = newest(m.tab);
+    case "tab": { const n = newest(m.tab), t = await chrome.tabs.get(mine.has(m.tab) ? m.tab : own(n));   // reopened: the new one
       return {url: t.url || t.pendingUrl || "", title: t.title || "", status: t.status, ...(n !== m.tab ? {next: n} : {})}; }
     case "tabs": return {tabs: [...mine]};
     case "reload": setTimeout(() => chrome.runtime.reload(), 200); return {};   // Yolkee updated: load the new files
@@ -194,8 +194,26 @@ async function run(m) {
     case "fbSize": return run1(own(m.tab), () => ({w: innerWidth, h: innerHeight}), []);
     case "winState": return {state: await winState(own(m.tab))};
     case "live": { const tabId = own(m.tab); if (m.on) await liveOn(tabId, m); else await liveOff(tabId); return {}; }
-    case "fbShot": { const t = await chrome.tabs.get(own(m.tab));
+    case "fbShot": { const tabId = own(m.tab);
+        try { await attach(tabId);                     // the page itself, whatever tab is in front of that window
+              const r = await chrome.debugger.sendCommand({tabId}, "Page.captureScreenshot", {format: "jpeg", quality: 55});
+              if (r && r.data) return {data: r.data}; } catch {}
+        const t = await chrome.tabs.get(tabId);      // no debugger: bring it to the front of its own window, then look
+        if (!t.active) { try { await chrome.tabs.update(tabId, {active: true}); await new Promise(r => setTimeout(r, 150)); } catch {} }
         const url = await chrome.tabs.captureVisibleTab(t.windowId, {format: "jpeg", quality: 55}); return {data: url.split(",")[1] || ""}; }
+    case "mobile": { const tabId = own(m.tab); await attach(tabId);   // taken over on a phone: the site's phone layout
+        if (m.on) {
+          await chrome.debugger.sendCommand({tabId}, "Emulation.setDeviceMetricsOverride",
+            {width: Math.max(320, Math.min(500, m.w || 390)), height: Math.max(480, Math.min(1000, m.h || 760)), deviceScaleFactor: 3, mobile: true});
+          await chrome.debugger.sendCommand({tabId}, "Emulation.setTouchEmulationEnabled", {enabled: true, maxTouchPoints: 5});
+          await chrome.debugger.sendCommand({tabId}, "Emulation.setUserAgentOverride",
+            {userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"});
+        } else {
+          for (const c of ["Emulation.clearDeviceMetricsOverride"]) { try { await chrome.debugger.sendCommand({tabId}, c, {}); } catch {} }
+          try { await chrome.debugger.sendCommand({tabId}, "Emulation.setTouchEmulationEnabled", {enabled: false}); } catch {}
+          try { await chrome.debugger.sendCommand({tabId}, "Emulation.setUserAgentOverride", {userAgent: ""}); } catch {}
+        }
+        return {}; }
     default: throw new Error("Unknown command");
   }
 }
@@ -205,7 +223,27 @@ async function run1(tabId, func, args) {
   return {value: r && r[0] ? r[0].result : null};
 }
 
-chrome.tabs.onRemoved.addListener(id => { if (mine.delete(id)) saveMine(); });
+// Yolkee's window closed while it was working: it comes back by itself, behind your windows, on the same pages,
+// and each task follows its page into the new tab (Chrome lets no extension stop a window closing, so it returns)
+const lastUrl = {}, reopen = [];
+chrome.tabs.onUpdated?.addListener((id, ch, t) => { if (mine.has(id) && t.url && /^https?:/.test(t.url)) lastUrl[id] = t.url; });
+chrome.tabs.onRemoved.addListener((id, info) => {
+  if (info && info.isWindowClosing && info.windowId === win && mine.has(id) && lastUrl[id] && Date.now() - (idle[id] || 0) < 180000)
+    reopen.push({old: id, url: lastUrl[id]});
+  if (mine.delete(id)) saveMine();
+});
+chrome.windows.onRemoved?.addListener(async id => {
+  if (id !== win) return;
+  win = null; group = null;
+  const back = reopen.splice(0);
+  if (!back.length) return;
+  try {
+    const w = await chrome.windows.create({url: back.map(b => b.url), focused: false, width: 1280, height: 860, left: 60, top: 60});
+    win = w.id;
+    w.tabs.forEach((t, i) => { mine.add(t.id); next[back[i].old] = t.id; idle[t.id] = Date.now(); grouped(t.id); });
+    saveMine();
+  } catch {}
+});
 // The window you're in (Yolkee, say), so a page Yolkee works on never takes your place
 chrome.windows.onFocusChanged?.addListener(id => { if (id !== chrome.windows.WINDOW_ID_NONE && id !== win) yours = id; });
 // A Yolkee page opens another (a "Sign in" link with target=_blank, a login pop-up): it's Yolkee's too.

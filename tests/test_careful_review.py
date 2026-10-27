@@ -263,3 +263,31 @@ def test_the_letter_waits_for_the_ring_then_catches_up(monkeypatch):
     asyncio.run(daily._sleep_came_in(None, st, datetime(2026, 10, 27, 8, 5)))
     asyncio.run(daily._sleep_came_in(None, st, datetime(2026, 10, 27, 8, 10)))
     assert made == ["morning"]                                                    # written again, once
+
+
+def test_taking_over_on_a_phone_gives_the_page_its_phone_layout(tmp_path, monkeypatch):
+    import asyncio
+    import sys
+    sys.path.insert(0, os.path.dirname(__file__))
+    from aiohttp.test_utils import TestClient, TestServer
+    from test_core import make_cfg
+    from yolkee.core import Core
+    from yolkee.web import WebFrontend
+    calls = []
+
+    async def go():
+        core = Core(make_cfg(tmp_path))
+        webfe = WebFrontend(core)
+
+        async def mobile(task, on, w=390, h=760):
+            calls.append((task, on, w, h))
+        monkeypatch.setattr(webfe.chrome, "mobile", mobile)
+        async with TestClient(TestServer(webfe.app)) as c:
+            core.db.add_login_code("m1")
+            await c.post("/api/login", json={"code": "m1"})
+            H = {"X-Yolkee": "1"}
+            await c.post("/api/chrome/hold", headers=H, json={"task": 7, "on": True, "phone": True, "w": 393, "h": 640})
+            await c.post("/api/chrome/hold", headers=H, json={"task": 7, "on": False})
+            await c.post("/api/chrome/hold", headers=H, json={"task": 8, "on": True})            # from the Mac: as it is
+    asyncio.run(go())
+    assert calls == [(7, True, 393, 640), (7, False, 390, 760)]

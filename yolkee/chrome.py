@@ -890,6 +890,17 @@ class ChromeLink:
         """Take Over (on): the agent's browser steps wait while the page is yours. Done (off): it goes on."""
         (self.held.add if on else self.held.discard)(task)
 
+    async def mobile(self, task: int, on: bool, w: int = 390, h: int = 760) -> None:
+        """Taken over on a phone: the page shows its phone layout at the phone's size, so it fits and every tap lands
+        where you put it. Done: back to the desktop layout the agent works in."""
+        t = await self.tab(task, create=False)
+        if t is None:
+            return
+        try:
+            await self.call("mobile", tab=t, on=on, w=int(w), h=int(h), timeout=8)
+        except Exception:
+            pass
+
     async def wait_released(self, task: int, limit: float = 900) -> None:
         t0 = time.time()
         while task in self.held and time.time() - t0 < limit:
