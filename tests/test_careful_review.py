@@ -104,3 +104,13 @@ def test_yolkee_keeps_the_colour_it_was_downloaded_in(tmp_path, monkeypatch):
     assert updater.feed_url() == "https://example.org/yolkee/latest-pink.json"    # a pink Yolkee updates to pink
     (app / "Contents" / "Resources" / "color").write_text("not-a-colour")
     assert icons.bundle_color() == "rainbow" and updater.feed_url().endswith("/latest.json")
+
+
+def test_a_meeting_link_in_the_title_becomes_the_join_button():
+    t = "Lab training https://example.zoom.us/meeting/register/tJ0kcuGorz8sE9aB"
+    assert links.join(t)["app"] == "Zoom" and links.clean_title(t) == "Lab training"
+    assert links.clean_title("Weekly sync (https://meet.google.com/abc-defg-hij)") == "Weekly sync"
+    assert links.clean_title("https://example.zoom.us/j/123456789") == "Zoom meeting"
+    assert links.clean_title("Dinner with Sam") == "Dinner with Sam"
+    e = links.enrich([{"title": t, "start": "2026-10-27T13:00"}], mail=False)[0]
+    assert e["join"]["url"].startswith("https://example.zoom.us/") and e["title"] == "Lab training" and e["title_full"] == t

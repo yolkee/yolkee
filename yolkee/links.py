@@ -34,6 +34,20 @@ ADDRESS = re.compile(r"\b\d{1,5}\s+(?:[A-Z][\w'.-]*\s){1,4}(?:Street|St|Avenue|A
 CODE = re.compile(r"(?:verification|security|confirmation|one-time|access|login|sign-in)?\s*(?<!pass)code\s*(?:is|:)?\s*([A-Z0-9]{4,8})\b", re.I)
 
 
+ANY_URL = re.compile(r"\s*\(?(?:https?://|www\.)[^\s<>\"')]+\)?")
+
+
+def clean_title(title: str) -> str:
+    """An event title with the links taken out ("Lab training https://x.zoom.us/…" → "Lab training"): the link
+    becomes the Join button instead. The full title stays on the event, so editing it never drops the link."""
+    t = ANY_URL.sub(" ", title or "")
+    t = re.sub(r"\s{2,}", " ", t).strip(" \t-–—|:·,")
+    if t:
+        return t
+    j = join(title or "")                                  # nothing but a link: say what it is
+    return f"{j['app']} meeting" if j and j["app"] != "the meeting" else (title or "").strip()
+
+
 def _app(url: str) -> str:
     host = urllib.parse.urlparse(url).hostname or ""
     return next((name for h, name in APP.items() if host == h or host.endswith("." + h)), "the meeting")
@@ -130,6 +144,10 @@ def enrich(events: list[dict], mail: bool = True, limit: int = 12) -> list[dict]
     """Events with their join link: from the event itself, or else its invite email (a few, the soonest first)."""
     n = 0
     for e in events:
+        if not e.get("join"):                              # in the event itself first: title, place, notes, link
+            e["join"] = join(e.get("title_full") or e.get("title", ""), e.get("location", ""), e.get("notes", ""), e.get("url", ""))
+            if e["join"] and not e.get("title_full") and clean_title(e.get("title", "")) != e.get("title", ""):
+                e["title_full"], e["title"] = e["title"], clean_title(e["title"])
         if e.get("join") or e.get("all_day") or not mail or n >= limit:
             continue
         if re.search(r"meet|call|sync|1:1|interview|zoom|teams|webinar|seminar|talk|office hours|chat|standup|review|catch",

@@ -115,7 +115,7 @@ function newEventSheet(day){eventForm(day,null);}
 function eventForm(day,e){
   const t=x=>x?x.slice(11,16):"", st=e?t(e.start):"09:00", en=e?t(e.end):"10:00", d0=e?e.start.slice(0,10):day;
   sheet({title:e?"Edit Event":"New Event",left:"Cancel",right:e?"Save":"Add",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
-      <input class="inp" id="neT" placeholder="Title" value="${esc(e?.title||"")}"><div style="border-top:.5px solid var(--sep)"></div>
+      <input class="inp" id="neT" placeholder="Title" value="${esc(e?.title_full||e?.title||"")}"><div style="border-top:.5px solid var(--sep)"></div>
       <input class="inp" id="neL" placeholder="Location" value="${esc(e?.location||"")}"></div></div>
     <div class="section"><div class="list" style="padding:0 16px">
       <label class="af"><span>Date</span><input class="inp" id="neD" type="date" value="${d0}"></label><div style="border-top:.5px solid var(--sep)"></div>
@@ -127,7 +127,7 @@ function eventForm(day,e){
       if(!v("#neT")){toast("Add a title.");return false;}
       const start=`${v("#neD")}T${v("#neS")}`, end=`${v("#neD")}T${v("#neE")}`;
       if(end<=start){toast("The end should be after the start.");return false;}
-      if(e){const n={};if(v("#neT")!==(e.title||""))n.title=v("#neT");if(v("#neL")!==(e.location||""))n.location=v("#neL");
+      if(e){const n={};if(v("#neT")!==(e.title_full||e.title||""))n.title=v("#neT");if(v("#neL")!==(e.location||""))n.location=v("#neL");
         if(start!==e.start.slice(0,16))n.start=start;if(end!==e.end.slice(0,16))n.end=end;
         if(!Object.keys(n).length)return;
         return calChange({action:"edit",id:e.id,start:e.start,series:!!sh.querySelector("#neAll")?.checked,new:n});}
