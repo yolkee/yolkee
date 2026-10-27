@@ -26,6 +26,29 @@ def test_text_recognition_slips_are_fixed_or_left_out():
     assert passport.read_mrz("just a photo of a cat") is None
 
 
+def test_what_a_real_photo_does_to_the_lines():
+    L1, L2 = SPECIMEN.splitlines()[2:]
+    for text in ("P<UTOERIKSSON<<ANNA<MARIA<<<<\n<<<<<<<<<<<<<<<\nL898902C36UTO740\n8122F1204159ZE184226B<<<<<10",   # split up
+                 L1.replace("<<<<<<<<<<<<<<<<<<<", "KKKKKKKKKKKKKKKKKKK") + "\n" + L2.replace("<<<<<", "KKKKK"),  # < read as K
+                 " ".join(L1).replace("<", "«") + "\n" + " ".join(L2),                                            # spaces, «
+                 L1 + "\n" + L2.replace("0", "O")):                                                               # 0 read as O
+        p = passport.read_mrz(text)
+        assert (p["name"], p["number"], p["birth"], p["expiry"]) == ("Anna Maria Eriksson", "L898902C3", "1974-08-12", "2012-04-15"), text
+
+
+def test_a_sideways_photo_is_turned(monkeypatch, tmp_path):
+    seen = []
+
+    def ocr(path):
+        seen.append(path.name)
+        return SPECIMEN if "turned90" in path.name else "a sideways page"   # only right way up does it read
+    monkeypatch.setattr(passport, "_ocr", ocr)
+    monkeypatch.setattr(passport.subprocess, "run", lambda cmd, **k: (__import__("pathlib").Path(cmd[-1]).write_bytes(b"x"),
+                                                                      __import__("types").SimpleNamespace(returncode=0))[1])
+    p = passport.read_image(b"photo", ".heic")
+    assert p and p["complete"] and seen == ["page.heic", "turned90.jpg"]
+
+
 def test_saved_under_the_right_person(tmp_path, monkeypatch):
     monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
     monkeypatch.setattr(vault, "_mac", lambda: False)
