@@ -74,7 +74,8 @@ def test_profile_and_private_use(tmp_path, monkeypatch):
             await c.post("/api/vault", headers=H, json={"label": "Passport number", "value": "X12345678"})
             rules = core.identity.prompt_block()
             assert "Passport number" in rules and "X12345678" not in rules
-            assert (await c.post("/api/vault/passport_number/reveal", headers=H, json={})).status == 403   # needs Face ID
+            r = await c.post("/api/vault/passport_number/reveal", headers=H, json={})   # signed in is enough to see it
+            assert (await r.json())["value"] == "X12345678"
 
             # the gate tool waits for the user's OK
             tid = core.db.create_task(0, "book a flight", None, "web", "claude", None)
@@ -108,11 +109,10 @@ def test_profile_and_private_use(tmp_path, monkeypatch):
             await asyncio.to_thread(th.join, 10)
             assert out["v"].startswith("Passport number: X12345678")
             assert core.db.get_approval(aid)["status"] == "used"
-            # Show needs a fresh Face ID
-            assert (await c.post("/api/vault/passport_number/reveal", headers=H, json={})).status == 403
-            ch = await (await c.post("/api/passkey/challenge", headers=H, json={})).json()
-            r = await c.post("/api/vault/passport_number/reveal", headers=H, json={"face": face.get(ch["challenge"])})
+            # seeing your own detail doesn't ask again, even with Face ID Lock on
+            r = await c.post("/api/vault/passport_number/reveal", headers=H, json={})
             assert (await r.json())["value"] == "X12345678"
+            assert (await c.post("/api/vault/nothing_here/reveal", headers=H, json={})).status == 404
     asyncio.run(go())
 
 

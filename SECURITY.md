@@ -11,7 +11,7 @@ you, and where the limits are. If something here doesn't match what the code doe
    them have no tools at all.
 3. **Only your devices can reach it.** The service listens only on the Mac itself; your phone reaches it through
    your own Tailscale network after you pair it.
-4. **Your phone's Face ID guards the dangerous parts:** remote control, saved passwords, payments, private details.
+4. **Your phone's Face ID guards the dangerous parts:** remote control, saved passwords, payments, an AI using a private detail.
 5. **No surprise bills, no data to us.** Background work never uses a paid API key unless you allow it. Nothing
    is sent to Yolkee's authors.
 
@@ -78,7 +78,7 @@ misleading text. Read what you approve.
 With **Face ID Lock** on (a passkey kept in your iPhone's Secure Enclave), these need a fresh Face ID on that phone:
 
 - **Starting remote control** of your Mac
-- Seeing saved passwords and private details
+- Seeing saved passwords
 - Approving payments and the use of private details
 - Running Shortcuts, adding a custom AI endpoint
 - Removing a device, and turning Face ID Lock off
@@ -86,6 +86,9 @@ With **Face ID Lock** on (a passkey kept in your iPhone's Secure Enclave), these
 **Remote control** is off until you start it. It then works only from the phone that started it, ends after
 10 minutes without a touch, and shows a banner at the top of the Mac's screen the whole time. It needs the macOS
 Accessibility permission, which you can withdraw in System Settings at any time. It can't unlock a locked Mac.
+
+**Your own private details** (passport, date of birth, traveler numbers) are hidden on screen, shown by a tap on a
+signed-in device without a second unlock, so you can read and copy them. The AI never sees them: each use asks you.
 
 ## 5. What the AI can do on its own
 

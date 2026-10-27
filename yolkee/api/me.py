@@ -280,12 +280,8 @@ class MeRoutes:
 
     async def vault_reveal(self, request: web.Request) -> web.Response:
         from .. import vault
-        body = await request.json()
-        err = await self._face_check(request, body, required=True)
-        if err:
-            return web.json_response({"error": err, "face": True}, status=403)
-        key = request.match_info["key"]
-        if not any(r["key"] == key for r in vault.items()):
+        key = request.match_info["key"]              # signed in to Yolkee is enough to see your own details; the AI
+        if not any(r["key"] == key for r in vault.items()):    # still asks each time it wants to use one
             return web.json_response({"error": "Not found"}, status=404)
         return web.json_response({"value": await asyncio.to_thread(vault.get, key)})
 

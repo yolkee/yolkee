@@ -405,8 +405,8 @@ async function loadAbout(){
     requestAnimationFrame(()=>{const v=`${(465*Math.max(.02,Math.min(1,k.percent/100))).toFixed(1)} 465`;r.setAttribute("stroke-dasharray",v);b.querySelector(".rb-dash")?.setAttribute("stroke-dasharray",v);});
     b.onclick=()=>knowSheet(k);}).catch(()=>{const b=$("#knowOpen");if(b)b.onclick=()=>memorySheet();});
   box.querySelectorAll("[data-vkey]").forEach(b=>b.onclick=()=>{const v=d.vault.find(x=>x.key===b.dataset.vkey);
-    actionSheet({title:v.label,actions:[{label:"Show",fn:async()=>{try{const j=await withFace(f=>post(`/api/vault/${v.key}/reveal`,f));
-        actionSheet({title:v.label,message:j.value,actions:[{label:"Done",style:"cancel"}]});}catch(e){toast(e.message);}}},
+    actionSheet({title:v.label,actions:[{label:"Show",fn:async()=>{try{const j=await post(`/api/vault/${v.key}/reveal`,{});
+        actionSheet({title:v.label,message:j.value,actions:[{label:"Copy",fn:async()=>{if(await copyText(j.value))toast("Copied",true);}},{label:"Done",style:"cancel"}]});}catch(e){toast(e.message);}}},
       {label:"Delete",style:"destructive",fn:async()=>{await del("/api/vault/"+v.key);loadAbout();}},{label:"Cancel",style:"cancel"}]});});
   if($("#vAdd"))$("#vAdd").onclick=()=>{const used=new Set(d.vault.map(v=>v.label));
     sheet({title:"Add Private Info",right:"Save",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">

@@ -655,17 +655,19 @@ function privHTML(list,who,first){const by=Object.fromEntries((list||[]).map(x=>
   const kinds=[...new Set([...CI_PRIV,"Name on passport","Nationality",...(list||[]).map(x=>x.what)])].filter(k=>by[k]||CI_PRIV.includes(k));
   return `<div class="list ci-priv"><button type="button" class="row tap" data-pscan><span class="g-ic" style="background:#5e5ce6">${I(PASS_I)}</span><span class="txt"><b style="color:var(--tint)">Scan ${esc(first)} Passport</b></span></button>
     ${kinds.map(k=>by[k]?`<div class="row pv-row" data-pvkey="${esc(by[k].key)}"><button type="button" class="txt pv-show" data-pvshow><b style="font-weight:400">${esc(k)}</b><small class="pv-val">${esc(by[k].hint)}</small></button>
-        <button type="button" class="vc-try pv-more" data-pvmore aria-label="More">${I('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}</button></div>`
+        <button type="button" class="pill-btn pv-copy" hidden>Copy</button><button type="button" class="vc-try pv-more" data-pvmore aria-label="More">${I('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}</button></div>`
       :`<button type="button" class="row tap" data-pvadd="${esc(k)}"><span class="txt"><b style="font-weight:400">${esc(k)}</b></span><span class="val" style="color:var(--tint)">Add</span></button>`).join("")}</div>`;}
 function privBind(el,who,after){   // who: "" for you, or the person's name
   const label=k=>who?`${who} · ${k}`:k;
+  const hide=row=>{row.dataset.shown="";row.querySelector(".pv-val").textContent=row.dataset.hint;row.querySelector(".pv-copy").hidden=true;};
   el.querySelectorAll("[data-pvshow]").forEach(b=>b.onclick=async()=>{const row=b.closest("[data-pvkey]"),val=row.querySelector(".pv-val");
-    if(row.dataset.shown){row.dataset.shown="";val.textContent=row.dataset.hint;row.querySelector(".pv-copy")?.remove();return;}
-    try{const j=await withFace(f=>post(`/api/vault/${row.dataset.pvkey}/reveal`,f));row.dataset.hint=row.dataset.hint||val.textContent;row.dataset.shown="1";val.textContent=j.value;
-      if(!row.querySelector(".pv-copy"))row.querySelector("[data-pvmore]").insertAdjacentHTML("beforebegin",`<button type="button" class="pill-btn pv-copy">Copy</button>`);
-      row.querySelector(".pv-copy").onclick=async e=>{e.stopPropagation();try{await navigator.clipboard.writeText(j.value);toast("Copied",true);}catch{toast("Couldn't copy");}};
-      clearTimeout(row._t);row._t=setTimeout(()=>{if(row.isConnected&&row.dataset.shown){row.dataset.shown="";val.textContent=row.dataset.hint;row.querySelector(".pv-copy")?.remove();}},30000);}
+    if(row.dataset.shown)return hide(row);
+    try{const j=await post(`/api/vault/${row.dataset.pvkey}/reveal`,{});row.dataset.hint=row.dataset.hint||val.textContent;row.dataset.shown="1";
+      row._v=j.value;val.textContent=j.value;row.querySelector(".pv-copy").hidden=false;
+      clearTimeout(row._t);row._t=setTimeout(()=>{if(row.isConnected&&row.dataset.shown)hide(row);},60000);}
     catch(e){toast(e.message);}});
+  el.querySelectorAll(".pv-copy").forEach(b=>b.onclick=async e=>{e.stopPropagation();const row=b.closest("[data-pvkey]");
+    if(row._v&&await copyText(row._v))toast("Copied",true);});
   el.querySelectorAll("[data-pvmore]").forEach(b=>b.onclick=()=>{const row=b.closest("[data-pvkey]"),k=row.querySelector("b").textContent;
     actionSheet({title:k,actions:[{label:"Change",fn:()=>privEdit(k,label(k),after)},
       {label:"Remove",style:"destructive",fn:async()=>{await del("/api/vault/"+row.dataset.pvkey);row.remove();toast("Removed",true);after?.();}},{label:"Cancel",style:"cancel"}]});});

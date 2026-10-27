@@ -26,8 +26,17 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   d.querySelector('[data-ci="0"]').click();await W(300);sh=[...d.querySelectorAll(".sheet")].pop();
   const row=sh.querySelector('[data-pvkey="mia_kim_passport_number"]');
   ok(sh.querySelector("#ciN").value==="Mia Kim"&&sh.querySelector('[data-rel="Spouse"]').classList.contains("on")&&/•••• 67/.test(row.textContent)&&!/X1234567/.test(sh.innerHTML),"a saved passport number: hidden, only its last two");
+  ok(row.querySelector(".pv-copy").hidden,"…and no Copy until it's shown");
   row.querySelector("[data-pvshow]").click();await W(300);
-  ok(/X1234567/.test(row.textContent)&&row.querySelector(".pv-copy"),"tap: the whole number, with Copy");
+  ok(/X1234567/.test(row.textContent)&&!row.querySelector(".pv-copy").hidden,"tap: the whole number, with Copy");
+  ok(!posts.some(x=>/reveal/.test(x[1])&&x[2]?.face),"no second unlock: being signed in is enough");
+  let copied="";Object.defineProperty(w.navigator,"clipboard",{configurable:true,value:{writeText:async t=>{copied=t;}}});
+  row.querySelector(".pv-copy").click();await W(100);ok(copied==="X1234567","Copy: the whole number on the clipboard");
+  Object.defineProperty(w.navigator,"clipboard",{configurable:true,value:{writeText:async()=>{throw new Error("no");}}});
+  row.querySelector(".pv-copy").click();await W(300);
+  ok([...d.querySelectorAll(".sheet textarea")].some(t=>t.value==="X1234567"),"where the clipboard isn't allowed: a sheet to press and copy");
+  [...d.querySelectorAll(".sheet")].pop().querySelector(".navbtn.l").click();await W(300);
+  row.querySelector("[data-pvshow]").click();await W(100);ok(/•••• 67/.test(row.textContent)&&!/X1234567/.test(row.textContent),"tap again: hidden");
   ok(sh.querySelector("[data-pscan]")&&/Scan Mia's Passport/.test(sh.textContent),"…and a passport is one photo away");
   sh.querySelector('[data-pvadd="Known Traveler Number"]').click();await W(300);const pv=[...d.querySelectorAll(".sheet")].pop();
   pv.querySelector("#pvV").value="KTN12345";pv.querySelector(".navbtn.r").click();await W(400);

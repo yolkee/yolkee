@@ -421,4 +421,4 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 /* a page's last look, shown while the fresh one comes: it can't be tapped */
 .view.snap{pointer-events:none}
 .pv-row{gap:8px}.pv-show{flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
-.pv-show small{display:block;font-family:var(--mono,ui-monospace,monospace);color:var(--label2);word-break:break-all}.pv-copy{flex:none}
+.pv-show small{display:block;font-family:var(--mono,ui-monospace,monospace);color:var(--label2);word-break:break-all;-webkit-user-select:text;user-select:text}.pv-copy{flex:none}.pv-copy[hidden]{display:none}.pv-row[data-shown="1"] .pv-val{color:var(--label);font-size:15px}

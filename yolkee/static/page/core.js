@@ -234,6 +234,11 @@ function bdaySheet(who,cur,save){
       inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();sh.querySelector(".navbtn.r").click();}};
       const dl=sh.querySelector("#bdDel");if(dl)dl.onclick=()=>{close();save("");};},
     onRight:sh=>{const v=bdayParse(sh.querySelector("#bdT").value);if(v===null){toast("Try something like March 14");return false;}save(v);}});}
+async function copyText(text){   // the clipboard, or the page's own copy where it isn't allowed, or a sheet to hold and copy
+  try{await navigator.clipboard.writeText(text);return true;}catch{}
+  const t=document.createElement("textarea");t.value=text;t.readOnly=true;t.style.cssText="position:fixed;top:0;left:0;opacity:0;font-size:16px";
+  document.body.appendChild(t);t.focus();t.setSelectionRange(0,text.length);let ok=false;try{ok=document.execCommand("copy");}catch{}t.remove();
+  if(!ok)copySheet(text);return ok;}
 function copySheet(text){sheet({title:"Copy",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:12px 16px"><textarea class="inp" readonly rows="3" style="width:100%;resize:none">${esc(text)}</textarea></div><p class="foot">Press and hold to copy.</p></div>`,
   onOpen:sh=>{const t=sh.querySelector("textarea");setTimeout(()=>{t.focus();t.select();},50);}});}
 function sheet({title,left="Cancel",right,onRight,body,onOpen,share}){
