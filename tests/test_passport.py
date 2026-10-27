@@ -89,7 +89,27 @@ def test_upload_reads_guesses_whose_and_saves(tmp_path, monkeypatch):
             assert j["passport"]["number"] == "L898902C3" and j["whose"]["kind"] == "person" and j["whose"]["name"] == "Anna Eriksson"
             s = await (await c.post("/api/passport/save", headers=H, json={"passport": j["passport"], "to": j["whose"]["id"]})).json()
             assert s["ok"] and s["who"] == "Anna Eriksson" and "Passport number" in s["saved"]
+            assert "Name on passport" in s["saved"]               # the passport's has her middle name: worth keeping
             s = await (await c.post("/api/passport/save", headers=H, json={"passport": j["passport"], "to": "new", "relation": "Mom"})).json()
             return s
     s = asyncio.run(go())
     assert s["ok"] and any(r["relation"] == "Mom" and r["birthday"] == "1974-08-12" for r in circle.items())
+    assert "Name on passport" not in s["saved"]                    # a new person is named from it: no second name
+
+
+def test_the_name_is_not_kept_twice(tmp_path, monkeypatch):
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    monkeypatch.setattr(vault, "_mac", lambda: False)
+    monkeypatch.setattr(circle, "_tidied", False)
+    p = passport.read_mrz(SPECIMEN)                                # Anna Maria Eriksson
+    assert circle.same_name("ERIKSSON Anna Maria", "anna maria eriksson") and not circle.same_name("Anna Eriksson", p["name"])
+    assert "Name on passport" not in passport.save(p, "", "Anna Maria Eriksson")      # yours, the name you go by
+    circle.add({"name": "Anna Maria Eriksson", "relation": "Mom"})
+    assert "Name on passport" not in passport.save(p, "Anna Maria Eriksson")
+    vault.put("Name on passport", "Eriksson Anna Maria")                              # kept by an older scan
+    vault.put(circle.label("Anna Maria Eriksson", "Name on passport"), "Anna Maria Eriksson")
+    vault.put(circle.label("Anna Maria Eriksson", "Known Traveler Number"), "KTN1")
+    circle.tidy("Anna Maria Eriksson")
+    assert "Name on passport" not in [x["what"] for x in circle.you()]
+    assert [x["what"] for x in circle.view()[0]["private"]].count("Name on passport") == 0
+    assert "Known Traveler Number" in [x["what"] for x in circle.view()[0]["private"]]

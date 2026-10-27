@@ -125,6 +125,34 @@ def _rename_private(old: str, new: str) -> None:
             pass
 
 
+def same_name(a: str, b: str) -> bool:
+    """The same name, whatever the order or case ("KIM Mia" is Mia Kim)."""
+    w = lambda x: sorted(re.findall(r"[^\W\d_]+", (x or "").lower()))
+    return bool(w(a)) and w(a) == w(b)
+
+
+_tidied = False
+
+
+def tidy(you_name: str) -> None:
+    """Once: a "Name on passport" that only repeats the name already shown is taken out (older scans kept one)."""
+    global _tidied
+    if _tidied:
+        return
+    _tidied = True
+    from . import vault
+    theirs = {f"{r['name']} · ": r["name"] for r in items()}
+    for v in vault.items():
+        pre = next((t for t in theirs if v["label"].startswith(t)), "")
+        if v["label"][len(pre):] != "Name on passport":
+            continue
+        try:
+            if same_name(vault.get(v["key"]), theirs[pre] if pre else you_name):
+                vault.remove(v["key"])
+        except Exception:
+            pass
+
+
 def _details(rows: list[dict], cut: int) -> list[dict]:
     return [{"what": v["label"][cut:], "key": v["key"], "hint": v.get("hint", "••••")} for v in rows]
 

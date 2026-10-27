@@ -186,9 +186,10 @@ class MeRoutes:
     async def circle_view(self, request: web.Request) -> web.Response:
         """Your people (partner, children, parents…): what helps Yolkee book and plan for them."""
         from .. import circle
+        me = " ".join(x for x in self.core.identity.name_parts().values() if x)
+        await asyncio.to_thread(circle.tidy, me)
         return web.json_response({"people": await asyncio.to_thread(circle.view), "relations": list(circle.RELATIONS),
-                                  "you": {"name": " ".join(x for x in self.core.identity.name_parts().values() if x),
-                                          "private": await asyncio.to_thread(circle.you)}})
+                                  "you": {"name": me, "private": await asyncio.to_thread(circle.you)}})
 
     async def circle_add(self, request: web.Request) -> web.Response:
         from .. import circle
@@ -247,7 +248,8 @@ class MeRoutes:
         to = str(b.get("to") or "")
         try:
             if to == "me":
-                saved = await asyncio.to_thread(passport.save, p)
+                saved = await asyncio.to_thread(passport.save, p, "",
+                                                " ".join(x for x in self.core.identity.name_parts().values() if x))
                 who = "you"
             else:
                 r = next((x for x in circle.items() if x["id"] == to), None)

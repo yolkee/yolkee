@@ -138,12 +138,15 @@ FIELDS = (("number", "Passport number"), ("expiry", "Passport expiry"), ("birth"
           ("name", "Name on passport"), ("nationality", "Nationality"))
 
 
-def save(p: dict, person: str = "") -> list[str]:
-    """Into the vault: yours (person "") or one of your people's ("Mia Kim · Passport number"). Returns what was saved."""
+def save(p: dict, person: str = "", known: str = "") -> list[str]:
+    """Into the vault: yours (person "") or one of your people's ("Mia Kim · Passport number"). Returns what was saved.
+    The name on the passport is kept only when it isn't the name Yolkee already has (`known`): a middle name, say."""
     from . import circle, vault
     saved = []
     for k, what in FIELDS:
         v = str(p.get(k) or "").strip()
+        if k == "name" and circle.same_name(v, known or person):
+            continue
         if v:
             vault.put(circle.label(person, what) if person else what, v)
             saved.append(what)
