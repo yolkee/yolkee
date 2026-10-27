@@ -57,9 +57,10 @@ def _app(url: str) -> str:
 def join(*texts: str) -> dict | None:
     """The meeting's join link from an event's location, notes or URL (or an invite email)."""
     blob = "\n".join(t for t in texts if t)
-    m = MEET.search(blob)
-    if not m:
+    found = list(MEET.finditer(blob))
+    if not found:
         return None
+    m = next((x for x in found if not REGISTER.search(x.group(0))), found[0])   # your own link over a sign-up page
     url = m.group(0).rstrip(".,;")
     out = {"kind": "join", "url": url, "app": _app(url), "label": f"Join {_app(url)}"}
     if REGISTER.search(url):                              # sign up first; Zoom emails your own join link after
@@ -136,8 +137,16 @@ def join_from_mail(title: str, start: str, personal: bool = False) -> dict | Non
     if len(t) >= 4:
         try:
             from . import mailindex
-            for m in mailindex.search(t[:60], 8):
-                j = join((mailindex.read(m["id"], 8000) or {}).get("body", ""))
+            words = [w for w in re.findall(r"[A-Za-z0-9]+", t.lower()) if len(w) >= 3]
+            near = lambda subj: sum(w in (subj or "").lower() for w in words) >= min(2, len(words))
+            seen, cands = set(), []
+            for q in [t[:60], " ".join(t.split()[:3]), "zoom.us", "zoom"]:   # the title, its first words, Zoom's own mail
+                for m in mailindex.search(q, 12):
+                    if m["id"] not in seen and (q == t[:60] or near(m.get("subject", ""))):
+                        seen.add(m["id"])
+                        cands.append(m)
+            for m in sorted(cands, key=lambda m: m.get("ts", 0) or 0, reverse=True)[:10]:   # newest first
+                j = join((mailindex.read(m["id"], 12000) or {}).get("body", ""))
                 if j and not (personal and j.get("register")):
                     found = j
                     break

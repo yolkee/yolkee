@@ -416,6 +416,10 @@ def latest(max_age: float = 12 * 3600) -> dict | None:
                     if j and not e.get("join"):
                         e["join"], e["register"] = j["url"], bool(j.get("register"))
                     e["title"] = links.clean_title(e.get("title", ""))
+                    if e.get("register"):                  # registered since? your own link, from the confirmation
+                        mine = links.join_from_mail(e["title"], full.get("date", ""), personal=True)
+                        if mine:
+                            e["join"], e["register"] = mine["url"], False
             except Exception:
                 pass
             if full["kind"] == "morning":                  # the morning show goes with the morning letter

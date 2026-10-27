@@ -189,3 +189,16 @@ def test_a_saved_letter_shows_titles_without_links(tmp_path, monkeypatch):
                                                     "where": "", "join": ""}]}))
     e = report.latest()["events"][0]
     assert e["title"] == "Lab training" and e["join"].endswith("/register/abc") and e["register"]
+
+
+def test_the_zoom_confirmation_is_found_by_its_words_and_its_button(monkeypatch):
+    from yolkee import mailindex
+    links._from_mail.clear()
+    mails = [{"id": "a", "ts": 1, "subject": "Large Animal Training - DCM Confirmation", "from": "Zoom <no-reply@zoom.us>"}]
+    monkeypatch.setattr(mailindex, "search", lambda q, n=12: mails if q in ("zoom.us", "zoom") else [])
+    html_body = ('<p>Thank you for registering.</p><a href="https://example.zoom.us/meeting/register/abc">Cancel registration</a>'
+                 '<a href="https://example.zoom.us/w/93012345678?tk=AbC">Click Here to Join</a>')
+    monkeypatch.setattr(mailindex, "read", lambda mid, n=12000: {"body": mailindex._text(__import__("email").message_from_string(
+        "Content-Type: text/html; charset=utf-8\n\n" + html_body, policy=__import__("email.policy", fromlist=["default"]).default))})
+    j = links.join_from_mail("Large animal training DCM https://example.zoom.us/meeting/register/abc", "2026-10-27T13:00", personal=True)
+    assert j and "/w/93012345678" in j["url"] and not j.get("register")

@@ -186,6 +186,7 @@ def _text(msg) -> str:
         body = (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
     if part.get_content_type() == "text/html":
         body = re.sub(r"(?is)<(script|style).*?</\1>", " ", body)
+        body = re.sub(r"""(?is)<a\s[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""", r" \2 \1 ", body)   # keep the link behind a button
         body = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</tr>", "\n", body)
         body = re.sub(r"<[^>]+>", " ", body)
         import html
