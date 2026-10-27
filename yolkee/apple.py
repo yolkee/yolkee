@@ -96,10 +96,10 @@ _ek_use = threading.RLock()       # Calendar's store isn't safe to use from seve
 
 def list_events(start: str, end: str, query: str = "", limit: int = 300) -> list[dict]:
     with _ek_use:
-        return _list_events(start, end, query)
+        return _list_events(start, end, query, limit)
 
 
-def _list_events(start: str, end: str, query: str = "") -> list[dict]:
+def _list_events(start: str, end: str, query: str = "", limit: int = 300) -> list[dict]:
     s = store("events")
     a, b = _when(start), _when(end)
     if b <= a:
