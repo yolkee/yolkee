@@ -9,9 +9,16 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:                      # a newer push replaces a run still going
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
+# While the repository is private, a push to main doesn't run here: Actions minutes are billed then (macOS at 10×),
+# and every change has passed the full suite on the maintainer's Mac first. Pull requests always run. Once the
+# repository is public (free Actions), pushes run again, with no change to this file.
 jobs:
   tests:
+    if: github.event_name != 'push' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +29,7 @@ jobs:
       - run: python -m pytest -q
 
   pages:
+    if: github.event_name != 'push' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +41,7 @@ jobs:
 
   # The exact libraries (and checksums) people's Macs will install really exist for Apple silicon and Intel.
   locked-libraries:
+    if: github.event_name != 'push' || !github.event.repository.private
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
