@@ -9,7 +9,12 @@ const TASK_IDEAS=[
   {e:"💸",t:"Spending recap",every:"weekly",day:"sun",at:"18:00",p:"Sum up what I spent this week by category, compared with a usual week, and flag anything unusual."},
   {e:"📝",t:"Weekly wins",every:"weekly",day:"fri",at:"16:00",p:"Draft a short recap of what I got done this week from my calendar, email and notes. Show me the draft; don't send it."},
   {e:"🏠",t:"New listings",every:"daily",at:"08:00",p:"Check new apartment listings that match what I describe and tell me only the new ones, with price, area and link."},
-  {e:"🎟️",t:"Concert tickets",every:"daily",at:"10:00",p:"Check for new concert dates near me for the artists I name, and tell me when tickets go on sale."}];
+  {e:"📍",t:"Events near me",every:"daily",at:"08:00",p:"EVENTS"}];   // filled in with your city when you pick it (eventsPrompt)
+function myCity(){const p=(S.home?.weather?.place||"").split(",")[0].trim();return p;}
+function eventsPrompt(){const c=myCity()||"my city";
+  return `Find new events happening in ${c} in the next three weeks that fit me: check Luma (lu.ma/${c.toLowerCase().replace(/\s+/g,"")} and its city page), Eventbrite, Meetup and ${c}'s local event calendars, and anything I'm subscribed to by email. `+
+    `List them by date, one line each: the name (linked), the day and date, the place, the price (or "free"), and a few words on what it is. Put a ⭐ on the two or three that fit me best (my work, what I care about, the people I'd like to meet) and say why in a few words. `+
+    `Only events that are new since you last told me; leave out ones already past or sold out. End with one line offering to register me for any of them.`;}
 const TK_DAY={mon:"Monday",tue:"Tuesday",wed:"Wednesday",thu:"Thursday",fri:"Friday",sat:"Saturday",sun:"Sunday"};
 const tkTime=at=>{const [h,m]=(at||"09:00").split(":").map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}).replace(":00 "," ");};
 const tkEvery=o=>o.every==="hours"?"Every few hours":o.every==="weekly"?`${(TK_DAY[o.day]||"Monday").slice(0,3)}s at ${tkTime(o.at)}`:`Every day at ${tkTime(o.at)}`;
@@ -46,7 +51,7 @@ async function loadTasks(){
     ${J.length||Wt.length?"":`<div class="section">${secH("Ideas")}<div class="tk-ideas">${TASK_IDEAS.map((x,i)=>`<button class="tk-idea" data-tkidea="${i}">
       <span class="tk-ie" aria-hidden="true">${x.e}</span><b>${esc(x.t)}</b><small>${esc(tkEvery(x))}</small></button>`).join("")}</div></div>`}`;
   el.querySelector("#tkNew").onclick=()=>taskNew();
-  el.querySelectorAll("[data-tkidea]").forEach(b=>b.onclick=()=>taskNew(TASK_IDEAS[+b.dataset.tkidea]));
+  el.querySelectorAll("[data-tkidea]").forEach(b=>b.onclick=()=>{const x=TASK_IDEAS[+b.dataset.tkidea];taskNew(x.p==="EVENTS"?{...x,p:eventsPrompt()}:x);});
   el.querySelectorAll("[data-job]").forEach(r=>{const j=J.find(x=>x.id===r.dataset.job);
     r.onclick=e=>{if(e.target.closest("[data-jsw]"))return;taskMenu(j);};
     const sw=r.querySelector("[data-jsw] input");sw.onchange=async()=>{   // a tap is the answer: on or paused, right away
