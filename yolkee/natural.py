@@ -2,8 +2,8 @@
 
 The Mac's built-in voices sound robotic unless you download Apple's Premium ones; this sounds like a person. It's
 an optional add-on (one tap in Voice & Sounds): the code goes into ~/Yolkee/addons, the model (about 120 MB) into
-~/Yolkee/models/kokoro. After that, answers read aloud and the morning show use it for English; Chinese and other
-languages keep Apple's own voices. Nothing is sent anywhere.
+~/Yolkee/models/kokoro. After that, answers read aloud and the morning show use it for English and Mandarin Chinese;
+other languages keep Apple's own voices. Nothing is sent anywhere.
 """
 from __future__ import annotations
 
@@ -26,6 +26,8 @@ RATE = 24000
 PERSONA = {"calm": "af_heart", "sunny": "af_bella", "caring": "af_nicole", "playful": "am_puck",
            "direct": "am_michael", "thoughtful": "bm_george"}
 HOSTS = ("af_heart", "am_michael")
+CHOICES_ZH = [("zf_xiaoxiao", "Xiaoxiao"), ("zf_xiaoyi", "Xiaoyi"), ("zf_xiaobei", "Xiaobei"), ("zm_yunxi", "Yunxi"),
+              ("zm_yunjian", "Yunjian")]                       # Mandarin: reads Chinese messages
 CHOICES = [("af_heart", "Heart"), ("af_bella", "Bella"), ("af_nicole", "Nicole"), ("am_michael", "Michael"),
            ("am_puck", "Puck"), ("bf_emma", "Emma (British)"), ("bm_george", "George (British)")]
 _k = None
@@ -99,7 +101,7 @@ def pcm(text: str, who: str = "af_heart", speed: float = 1.0) -> bytes:
     import numpy as np
     k = _load()
     with _lock:                                   # one at a time: the model is shared
-        a, sr = k.create(text, voice=who, speed=speed, lang="en-gb" if who.startswith("b") else "en-us")
+        a, sr = k.create(text, voice=who, speed=speed, lang="cmn" if who.startswith("z") else "en-gb" if who.startswith("b") else "en-us")
     return (np.clip(a, -1, 1) * 32767).astype("<i2").tobytes()
 
 

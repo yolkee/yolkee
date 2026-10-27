@@ -86,12 +86,13 @@ def test_a_script_slipped_into_index_html_itself_never_installs_by_itself(tmp_pa
 
 
 def test_no_two_page_parts_define_the_same_function():
-    """The page parts share one script: a second `function x` silently replaces the first (it happened)."""
+    """The page parts share one script: a second `function x` silently replaces the first, and a second top-level
+    `const x` stops the whole page loading (both happened)."""
     import re
     from collections import defaultdict
     seen = defaultdict(list)
     for p in sorted((ROOT / "yolkee" / "static" / "page").glob("*.js")):
-        for m in re.finditer(r"(?m)^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", p.read_text()):
-            seen[m.group(1)].append(p.name)
+        for m in re.finditer(r"(?m)^(?:(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=)", p.read_text()):
+            seen[m.group(1) or m.group(2)].append(p.name)
     dup = {k: v for k, v in seen.items() if len(v) > 1}
     assert not dup, dup

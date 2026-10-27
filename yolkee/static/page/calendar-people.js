@@ -326,17 +326,25 @@ async function voiceSheet(){
   let v=S.voiceCfg||{}; try{v=await api("/api/voice/settings");S.voiceCfg=v;}catch{}
   const cur=v.voice||"", tick=on=>on?'<span class="ok">✓</span>':"";
   const mac=(v.voices||[]).filter(x=>x.kind==="mac"), nat=v.natural_voices||[];
-  const vrow=x=>`<button class="row tap" data-voice="${esc(x.id)}"><span class="txt"><b style="font-weight:400">${esc(x.name)}</b></span>${tick(cur===x.id)}</button>`;
+  const PLAY='<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', zhCur=v.voice_zh||"nat:zf_xiaoxiao", ZH="你好，我是你的助手。今天下午三点有个会，记得早点出门。";
+  const vrow=x=>`<div class="row vc-row"><button class="txt vc-pick" data-voice="${esc(x.id)}"><b style="font-weight:400">${esc(x.name)}</b></button>
+    <button class="vc-try" data-try="${esc(x.id)}" aria-label="Preview ${esc(x.name)}">${I(PLAY)}</button>${tick(cur===x.id)}</div>`;
+  const zrow=x=>`<div class="row vc-row"><button class="txt vc-pick" data-vzh="${esc(x.id)}"><b style="font-weight:400">${esc(x.name)}</b></button>
+    <button class="vc-try" data-tryzh="${esc(x.id)}" aria-label="Preview ${esc(x.name)}">${I(PLAY)}</button>${tick(zhCur===x.id)}</div>`;
   sheet({title:"Voice & Sounds",left:"Done",body:`
     <div class="section" style="margin-top:12px"><h3>Sounds</h3><div class="seg" style="margin:0 16px 8px">${Object.entries(SND.sets).map(([k,l])=>`<button data-snd="${k}" class="${SND.set===k?"on":""}">${l}</button>`).join("")}</div></div>
     <div class="section"><h3>Voice</h3><div class="list">
       <button class="row tap" data-voice=""><span class="txt"><b style="font-weight:400">Matches the personality</b>${v.natural?"<small>Natural voice</small>":""}</span>${tick(!cur)}</button>
       ${nat.map(vrow).join("")}${nat.length?`<div class="row"><span class="txt"><small>Mac voices</small></span></div>`:""}${mac.map(vrow).join("")}</div></div>
+    ${(v.chinese_voices||[]).length?`<div class="section"><h3>Chinese Voice</h3><div class="list">${v.chinese_voices.map(zrow).join("")}</div></div>`:""}
     ${v.natural?"":`<div class="section"><div class="list"><button class="row tap" id="getNatural"><span class="txt"><b style="color:var(--tint)">Add Natural Voices</b><small>Free, on your Mac. Sounds like a person</small></span>${CHEV}</button></div><div class="out" id="out-natvoice"></div></div>`}
     ${v.mac_quality<2?`<div class="section"><div class="list"><button class="row tap" id="getVoice"><span class="txt"><b style="color:var(--tint)">Get a Better Mac Voice</b><small>${v.here?"Download a Premium voice, like Ava":"Opens the voices on your Mac"}</small></span>${CHEV}</button></div></div>`:""}
     <div style="padding:6px 16px 20px"><button class="btn-wide" id="vPrev">Play a Sample</button></div>`,
     onOpen:(el,close)=>{
       el.querySelectorAll("[data-snd]").forEach(b=>b.onclick=()=>{SND.set=b.dataset.snd;el.querySelectorAll("[data-snd]").forEach(x=>x.classList.toggle("on",x===b));SND.play("done",b.dataset.snd==="off"?"off":b.dataset.snd);const e=$("#voiceVal");if(e)e.textContent=SND.set==="off"?"Sounds off":SND.sets[SND.set];});
+      el.querySelectorAll("[data-try]").forEach(b=>b.onclick=e=>{e.stopPropagation();speakTry(SAMPLE[S.st?.agent?.persona||"calm"],b.dataset.try);});
+      el.querySelectorAll("[data-tryzh]").forEach(b=>b.onclick=e=>{e.stopPropagation();speakTry(ZH,b.dataset.tryzh);});
+      el.querySelectorAll("[data-vzh]").forEach(b=>b.onclick=async()=>{try{S.voiceCfg=await post("/api/voice/settings",{voice_zh:b.dataset.vzh});close();voiceSheet();speakTry(ZH,b.dataset.vzh);}catch(e){toast(e.message);}});
       el.querySelectorAll("[data-voice]").forEach(b=>b.onclick=async()=>{try{S.voiceCfg=await post("/api/voice/settings",{voice:b.dataset.voice});close();voiceSheet();unlockSpeech();speak(SAMPLE[S.st?.agent?.persona||"calm"]);}catch(e){toast(e.message);}});
       const g=el.querySelector("#getVoice"); if(g) g.onclick=()=>betterVoices();
       const gn=el.querySelector("#getNatural"); if(gn) gn.onclick=()=>{close();runAction("install_natural","","natvoice");};

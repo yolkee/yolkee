@@ -34,15 +34,15 @@ def language(text: str) -> str:
 # personality → (unused, how it sounds, preferred Mac voices EN, preferred Mac voices ZH, Mac rate wpm)
 STYLE = {
     "calm": ("sage", "Calm, warm and unhurried, like a thoughtful friend. Natural pauses.",
-             ["Ava", "Zoe", "Samantha"], ["Tingting", "Lili", "Yu-shu"], 185),
+             ["Ava", "Zoe", "Samantha"], ["Tingting", "Lili", "Yu-shu"], 165),
     "sunny": ("coral", "Bright, upbeat and smiling. Light energy, friendly and natural, never shouty.",
-              ["Zoe", "Ava", "Karen"], ["Lili", "Tingting", "Meijia"], 200),
+              ["Zoe", "Ava", "Karen"], ["Lili", "Tingting", "Meijia"], 178),
     "playful": ("ballad", "Playful and a little witty, with a smile in the voice. Relaxed timing.",
-                ["Evan", "Nathan", "Daniel"], ["Yu-shu", "Tingting", "Lili"], 195),
+                ["Evan", "Nathan", "Daniel"], ["Yu-shu", "Tingting", "Lili"], 172),
     "caring": ("shimmer", "Soft, gentle and caring. Reassuring, slightly slower, close and warm.",
-               ["Ava", "Samantha", "Zoe"], ["Tingting", "Lili"], 175),
+               ["Ava", "Samantha", "Zoe"], ["Tingting", "Lili"], 158),
     "direct": ("onyx", "Clear, confident and efficient. Crisp delivery, no fluff.",
-               ["Nathan", "Evan", "Alex"], ["Yu-shu", "Tingting"], 205),
+               ["Nathan", "Evan", "Alex"], ["Yu-shu", "Tingting"], 182),
     "thoughtful": ("ash", "Measured and wise. Calm, low and reflective, with gentle emphasis.",
                    ["Evan", "Alex", "Daniel"], ["Yu-shu", "Tingting"], 170),
 }
@@ -148,32 +148,37 @@ def engine() -> str:
     return "natural" if switches.get("voice_natural") is not False and natural.ready() else "mac"
 
 
-def synth_natural(text: str, persona: str) -> tuple[bytes, str]:
+def synth_natural(text: str, persona: str, lang: str = "en", voice: str = "") -> tuple[bytes, str]:
     from . import natural
-    chosen = str(switches.get("voice_name") or "")
-    who = chosen[4:] if chosen.startswith("nat:") else natural.PERSONA.get(persona, "af_heart")
+    if lang == "zh":
+        chosen = voice or str(switches.get("voice_zh") or "")
+        who = chosen[4:] if chosen.startswith("nat:") else "zf_xiaoxiao"
+    else:
+        chosen = voice or str(switches.get("voice_name") or "")
+        who = chosen[4:] if chosen.startswith("nat:") else natural.PERSONA.get(persona, "af_heart")
     with tempfile.TemporaryDirectory() as d:
         w, m4a = Path(d) / "v.wav", Path(d) / "v.m4a"
-        w.write_bytes(natural.wav(text, who, 1.0))
+        w.write_bytes(natural.wav(text, who, 0.94))            # a touch slower than the model's own pace
         subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(w), str(m4a)], check=True, capture_output=True, timeout=60)
         return m4a.read_bytes(), "audio/mp4"
 
 
-def speak(text: str, persona: str) -> tuple[bytes, str]:
+def speak(text: str, persona: str, voice: str = "") -> tuple[bytes, str]:
+    """voice: try one voice ("nat:…" or "mac:…") instead of the chosen one (Preview in Voice & Sounds)."""
     text = clean(text)
     if not text:
         raise RuntimeError("Nothing to read.")
     lang = language(text)
     eng = engine()
-    key = hashlib.sha256(f"{eng}|{switches.get('voice_name') or ''}|{persona}|{text}".encode()).hexdigest()[:24]
+    key = hashlib.sha256(f"{eng}|{switches.get('voice_name') or ''}|{switches.get('voice_zh') or ''}|{voice}|{persona}|{text}".encode()).hexdigest()[:24]
     for ext, mime in (("mp3", "audio/mpeg"), ("m4a", "audio/mp4")):
         f = _cache_dir() / f"{key}.{ext}"
         if f.exists():
             return f.read_bytes(), mime
-    chosen = str(switches.get("voice_name") or "")
-    if eng == "natural" and lang == "en" and not chosen.startswith("mac:"):
+    chosen = voice or str(switches.get("voice_zh" if lang == "zh" else "voice_name") or "")
+    if eng == "natural" and lang in ("en", "zh") and not chosen.startswith("mac:"):   # English and Mandarin: natural
         try:
-            data, mime = synth_natural(text, persona)
+            data, mime = synth_natural(text, persona, lang, voice)
         except Exception:
             data, mime = synth_mac(text, lang, persona)
     else:

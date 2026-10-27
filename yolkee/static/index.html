@@ -2547,6 +2547,8 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .ci-priv{margin:2px 0 10px}.ci-del{margin-top:8px;width:100%;background:var(--cell);border-radius:var(--r-lg)}
 .wt-wait{display:flex;align-items:center;gap:12px;margin:10px 0 4px;padding:12px 14px;border-radius:var(--r-lg);background:var(--fill2,rgba(120,120,128,.1))}
 .wt-wait>span:nth-child(2){flex:1;min-width:0}.wt-wait b{display:block;font-size:var(--t-callout);font-weight:600}.wt-wait small{display:block;font-size:var(--t-footnote);color:var(--label2)}
+.vc-row{gap:10px}.vc-pick{flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.vc-try{flex:none;width:32px;height:32px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--fill2,rgba(120,120,128,.12));color:var(--tint);cursor:pointer}.vc-try svg{width:14px;height:14px}
 </style>
 </head>
 <body>
@@ -3255,7 +3257,8 @@ async function loadChat(){
 function renderChat(happyId){
   const ed=document.querySelector("#msgs .ed-txt"); if(ed&&!ed.dataset.done){clearTimeout(S.edWait);S.edWait=setTimeout(()=>renderChat(),1500);return;}   // you're editing an email: don't redraw under your fingers
   try{grow();}catch{}                                // Send, Stop or the mic, for what's going on now
-  if(happyId&&S.voiceTasks.has(happyId)){S.voiceTasks.delete(happyId);const t=S.msgs.find(m=>m.id===happyId);if(t)speak(t.result);}
+  if(happyId&&S.voiceTasks.has(happyId)){S.voiceTasks.delete(happyId);const t=S.msgs.find(m=>m.id===happyId);   // read aloud, unless the morning show is on
+    if(t&&!(typeof podPlaying==="function"&&podPlaying()))speak(t.result);}
   const el=$("#msgs");
   compSync(!S.st?.onboarded);   // chat first: the field at the bottom, everything else just above it
   if(!S.msgs.length&&S.chatId&&(S.chatErr||!S.chat)){   // a chat that hasn't arrived yet: never the home screen in its place
@@ -4409,7 +4412,7 @@ function letterHTML(){const r=homeNow().report;if(!r||!r.letter)return "";
       <span class="lt-t"><b>${esc(r.kind==="evening"?"Your evening letter":"Your morning letter")}</b><small>${esc(r.summary||"")}</small></span>${CHEV}</button>
     ${r.show?`<button class="lt-play" id="ltShow" aria-label="Play the morning show">${I(podPlaying(r.show.date)?PAUSE_I:PLAY_I)}</button>`:""}</div>`;}
 const LETTER_I='<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7.5 12 13l8.5-5.5"/>';
-const podPlaying=day=>!!(POD.audio&&!POD.audio.paused&&POD.audio.dataset.date===day);
+const podPlaying=day=>!!(POD.audio&&!POD.audio.paused&&(day==null||POD.audio.dataset.date===day));   // no day: any show
 function podIcons(){   // every play button for the show says whether it's playing (Home's row, the letter, News)
   document.querySelectorAll("#ltShow,#lsShow").forEach(b=>{const r=homeNow().report;const on=!!(r?.show&&podPlaying(r.show.date));const svg=b.querySelector("svg");
     if(svg)svg.outerHTML=I(on?PAUSE_I:PLAY_I);b.setAttribute("aria-label",on?"Pause the morning show":"Play the morning show");});}
@@ -5939,8 +5942,9 @@ const SILENT="data:audio/mp4;base64,AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAAhm
 S.audio=new Audio(); S.audio.preload="auto";
 function unlockAudio(){try{if(!S.audioReady){S.audio.src=SILENT;S.audio.play().catch(()=>{});S.audioReady=true;}}catch{}}
 function stopVoice(){try{S.audio.pause();}catch{}try{speechSynthesis.cancel();}catch{}document.querySelectorAll(".listen.on").forEach(b=>b.classList.remove("on"));}
-async function speakNatural(text,persona){   // the Mac makes the voice (a free voice built into the Mac)
-  const r=await fetch("/api/speak",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({text,persona})});
+async function speakNatural(text,persona,voice){   // the Mac makes the voice (a free voice on the Mac)
+  try{if(podPlaying())POD.audio.pause();}catch{}   // one thing plays at a time: reading pauses the morning show
+  const r=await fetch("/api/speak",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({text,persona,voice:voice||undefined})});
   if(!r.ok) throw new Error("voice");
   const url=URL.createObjectURL(await r.blob());
   if(S.audioUrl)URL.revokeObjectURL(S.audioUrl); S.audioUrl=url;
@@ -5980,6 +5984,7 @@ function speak(text){
   try{S.audio.pause();}catch{} try{speechSynthesis.cancel();}catch{}
   speakNatural(text,persona).then(()=>{S.speakAs=null;}).catch(()=>speakLocal(text));
 }
+function speakTry(text,voice){unlockSpeech();stopVoice();speakNatural(text,S.st?.agent?.persona||"calm",voice).catch(e=>toast("Couldn't play that voice"));}   // Preview
 function speakLocal(text){if(!window.SpeechSynthesisUtterance||!window.speechSynthesis)return;
   if(!window.speechSynthesis||!text)return;
   const clean=text.replace(/https?:\/\/\S+/g,"").replace(/[*_#`>|]/g,"").replace(/\n+/g,". ").slice(0,900);
@@ -8638,7 +8643,7 @@ function podToggle(ep){let a=POD.audio;
     for(const ev of ["ended","pause","play"])a.addEventListener(ev,()=>{loadPodcast();try{podIcons();}catch{}});}
   if(a.dataset.date!==ep.date){a.src=ep.url;a.dataset.date=ep.date;
     try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:ep.title,artist:"Morning Show",album:name()});}catch{}}
-  if(a.paused)a.play().catch(e=>toast(e.message));else a.pause();}
+  if(a.paused){try{stopVoice();}catch{}a.play().catch(e=>toast(e.message));}else a.pause();}   // the show stops a reply being read
 function podSettings(){const d=POD.d||{settings:{minutes:10,on:true,at:"05:30"},lengths:[5,10,15,20]};let m=d.settings.minutes;
   sheet({title:"Morning Show",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Length</h3><div class="seg" style="margin:0 16px" id="podLen">${d.lengths.map(n=>`<button data-len="${n}" class="${n===m?"on":""}">${n} min</button>`).join("")}</div></div>
     <div class="section"><div class="list"><div class="row"><span class="txt"><b>Every Morning</b><small>Made on your Mac before you wake</small></span><label class="switch"><input type="checkbox" id="podOn" ${d.settings.on?"checked":""}><span></span></label></div>
@@ -8980,17 +8985,25 @@ async function voiceSheet(){
   let v=S.voiceCfg||{}; try{v=await api("/api/voice/settings");S.voiceCfg=v;}catch{}
   const cur=v.voice||"", tick=on=>on?'<span class="ok">✓</span>':"";
   const mac=(v.voices||[]).filter(x=>x.kind==="mac"), nat=v.natural_voices||[];
-  const vrow=x=>`<button class="row tap" data-voice="${esc(x.id)}"><span class="txt"><b style="font-weight:400">${esc(x.name)}</b></span>${tick(cur===x.id)}</button>`;
+  const PLAY='<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', zhCur=v.voice_zh||"nat:zf_xiaoxiao", ZH="你好，我是你的助手。今天下午三点有个会，记得早点出门。";
+  const vrow=x=>`<div class="row vc-row"><button class="txt vc-pick" data-voice="${esc(x.id)}"><b style="font-weight:400">${esc(x.name)}</b></button>
+    <button class="vc-try" data-try="${esc(x.id)}" aria-label="Preview ${esc(x.name)}">${I(PLAY)}</button>${tick(cur===x.id)}</div>`;
+  const zrow=x=>`<div class="row vc-row"><button class="txt vc-pick" data-vzh="${esc(x.id)}"><b style="font-weight:400">${esc(x.name)}</b></button>
+    <button class="vc-try" data-tryzh="${esc(x.id)}" aria-label="Preview ${esc(x.name)}">${I(PLAY)}</button>${tick(zhCur===x.id)}</div>`;
   sheet({title:"Voice & Sounds",left:"Done",body:`
     <div class="section" style="margin-top:12px"><h3>Sounds</h3><div class="seg" style="margin:0 16px 8px">${Object.entries(SND.sets).map(([k,l])=>`<button data-snd="${k}" class="${SND.set===k?"on":""}">${l}</button>`).join("")}</div></div>
     <div class="section"><h3>Voice</h3><div class="list">
       <button class="row tap" data-voice=""><span class="txt"><b style="font-weight:400">Matches the personality</b>${v.natural?"<small>Natural voice</small>":""}</span>${tick(!cur)}</button>
       ${nat.map(vrow).join("")}${nat.length?`<div class="row"><span class="txt"><small>Mac voices</small></span></div>`:""}${mac.map(vrow).join("")}</div></div>
+    ${(v.chinese_voices||[]).length?`<div class="section"><h3>Chinese Voice</h3><div class="list">${v.chinese_voices.map(zrow).join("")}</div></div>`:""}
     ${v.natural?"":`<div class="section"><div class="list"><button class="row tap" id="getNatural"><span class="txt"><b style="color:var(--tint)">Add Natural Voices</b><small>Free, on your Mac. Sounds like a person</small></span>${CHEV}</button></div><div class="out" id="out-natvoice"></div></div>`}
     ${v.mac_quality<2?`<div class="section"><div class="list"><button class="row tap" id="getVoice"><span class="txt"><b style="color:var(--tint)">Get a Better Mac Voice</b><small>${v.here?"Download a Premium voice, like Ava":"Opens the voices on your Mac"}</small></span>${CHEV}</button></div></div>`:""}
     <div style="padding:6px 16px 20px"><button class="btn-wide" id="vPrev">Play a Sample</button></div>`,
     onOpen:(el,close)=>{
       el.querySelectorAll("[data-snd]").forEach(b=>b.onclick=()=>{SND.set=b.dataset.snd;el.querySelectorAll("[data-snd]").forEach(x=>x.classList.toggle("on",x===b));SND.play("done",b.dataset.snd==="off"?"off":b.dataset.snd);const e=$("#voiceVal");if(e)e.textContent=SND.set==="off"?"Sounds off":SND.sets[SND.set];});
+      el.querySelectorAll("[data-try]").forEach(b=>b.onclick=e=>{e.stopPropagation();speakTry(SAMPLE[S.st?.agent?.persona||"calm"],b.dataset.try);});
+      el.querySelectorAll("[data-tryzh]").forEach(b=>b.onclick=e=>{e.stopPropagation();speakTry(ZH,b.dataset.tryzh);});
+      el.querySelectorAll("[data-vzh]").forEach(b=>b.onclick=async()=>{try{S.voiceCfg=await post("/api/voice/settings",{voice_zh:b.dataset.vzh});close();voiceSheet();speakTry(ZH,b.dataset.vzh);}catch(e){toast(e.message);}});
       el.querySelectorAll("[data-voice]").forEach(b=>b.onclick=async()=>{try{S.voiceCfg=await post("/api/voice/settings",{voice:b.dataset.voice});close();voiceSheet();unlockSpeech();speak(SAMPLE[S.st?.agent?.persona||"calm"]);}catch(e){toast(e.message);}});
       const g=el.querySelector("#getVoice"); if(g) g.onclick=()=>betterVoices();
       const gn=el.querySelector("#getNatural"); if(gn) gn.onclick=()=>{close();runAction("install_natural","","natvoice");};

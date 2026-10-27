@@ -160,7 +160,7 @@ class VoiceRoutes:
         text = str(body.get("text", ""))[:4000]
         persona = str(body.get("persona") or self.core.identity.fields().get("persona", "calm"))
         try:
-            data, mime = await asyncio.to_thread(tts.speak, text, persona)
+            data, mime = await asyncio.to_thread(tts.speak, text, persona, str(body.get("voice") or "")[:80])
         except Exception as e:
             return web.json_response({"error": str(e) or "Couldn't make the voice."}, status=503)
         return web.Response(body=data, content_type=mime, headers={"Cache-Control": "private, max-age=86400"})
@@ -171,6 +171,8 @@ class VoiceRoutes:
         nat = await asyncio.to_thread(natural.ready)
         return web.json_response({"engine": await asyncio.to_thread(tts.engine), "natural": nat,
                                   "natural_voices": [{"id": "nat:" + k, "name": n, "kind": "natural"} for k, n in natural.CHOICES] if nat else [],
+                                  "chinese_voices": [{"id": "nat:" + k, "name": n, "kind": "natural"} for k, n in natural.CHOICES_ZH] if nat else [],
+                                  "voice_zh": switches.get("voice_zh") or "",
                                   "mac_quality": await asyncio.to_thread(tts.best_mac_quality),
                                   "voices": await asyncio.to_thread(tts.english_voices), "voice": switches.get("voice_name") or "",
                                   "here": self.on_mac(request)})
@@ -184,6 +186,12 @@ class VoiceRoutes:
             if v and v not in {x["id"] for x in await asyncio.to_thread(tts.english_voices, 40)} | {"nat:" + k for k, _ in natural.CHOICES}:
                 return web.json_response({"error": "That voice isn't available."}, status=400)
             switches.put("voice_name", v)
+        if "voice_zh" in body:                              # the voice that reads Chinese
+            from .. import natural
+            v = str(body.get("voice_zh") or "")
+            if v and v not in {"nat:" + k for k, _ in natural.CHOICES_ZH}:
+                return web.json_response({"error": "That voice isn't available."}, status=400)
+            switches.put("voice_zh", v)
         if body.get("open_mac_voices"):                   # from the phone too: it opens on the Mac, where the voices live
             subprocess.run(["open", "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent"])
         return await self.voice_settings(request)

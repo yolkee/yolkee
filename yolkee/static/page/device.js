@@ -218,8 +218,9 @@ const SILENT="data:audio/mp4;base64,AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAAhm
 S.audio=new Audio(); S.audio.preload="auto";
 function unlockAudio(){try{if(!S.audioReady){S.audio.src=SILENT;S.audio.play().catch(()=>{});S.audioReady=true;}}catch{}}
 function stopVoice(){try{S.audio.pause();}catch{}try{speechSynthesis.cancel();}catch{}document.querySelectorAll(".listen.on").forEach(b=>b.classList.remove("on"));}
-async function speakNatural(text,persona){   // the Mac makes the voice (a free voice built into the Mac)
-  const r=await fetch("/api/speak",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({text,persona})});
+async function speakNatural(text,persona,voice){   // the Mac makes the voice (a free voice on the Mac)
+  try{if(podPlaying())POD.audio.pause();}catch{}   // one thing plays at a time: reading pauses the morning show
+  const r=await fetch("/api/speak",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({text,persona,voice:voice||undefined})});
   if(!r.ok) throw new Error("voice");
   const url=URL.createObjectURL(await r.blob());
   if(S.audioUrl)URL.revokeObjectURL(S.audioUrl); S.audioUrl=url;
@@ -259,6 +260,7 @@ function speak(text){
   try{S.audio.pause();}catch{} try{speechSynthesis.cancel();}catch{}
   speakNatural(text,persona).then(()=>{S.speakAs=null;}).catch(()=>speakLocal(text));
 }
+function speakTry(text,voice){unlockSpeech();stopVoice();speakNatural(text,S.st?.agent?.persona||"calm",voice).catch(e=>toast("Couldn't play that voice"));}   // Preview
 function speakLocal(text){if(!window.SpeechSynthesisUtterance||!window.speechSynthesis)return;
   if(!window.speechSynthesis||!text)return;
   const clean=text.replace(/https?:\/\/\S+/g,"").replace(/[*_#`>|]/g,"").replace(/\n+/g,". ").slice(0,900);

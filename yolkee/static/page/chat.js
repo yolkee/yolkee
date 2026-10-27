@@ -28,7 +28,8 @@ async function loadChat(){
 function renderChat(happyId){
   const ed=document.querySelector("#msgs .ed-txt"); if(ed&&!ed.dataset.done){clearTimeout(S.edWait);S.edWait=setTimeout(()=>renderChat(),1500);return;}   // you're editing an email: don't redraw under your fingers
   try{grow();}catch{}                                // Send, Stop or the mic, for what's going on now
-  if(happyId&&S.voiceTasks.has(happyId)){S.voiceTasks.delete(happyId);const t=S.msgs.find(m=>m.id===happyId);if(t)speak(t.result);}
+  if(happyId&&S.voiceTasks.has(happyId)){S.voiceTasks.delete(happyId);const t=S.msgs.find(m=>m.id===happyId);   // read aloud, unless the morning show is on
+    if(t&&!(typeof podPlaying==="function"&&podPlaying()))speak(t.result);}
   const el=$("#msgs");
   compSync(!S.st?.onboarded);   // chat first: the field at the bottom, everything else just above it
   if(!S.msgs.length&&S.chatId&&(S.chatErr||!S.chat)){   // a chat that hasn't arrived yet: never the home screen in its place

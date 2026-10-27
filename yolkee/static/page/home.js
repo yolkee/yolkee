@@ -413,7 +413,7 @@ function letterHTML(){const r=homeNow().report;if(!r||!r.letter)return "";
       <span class="lt-t"><b>${esc(r.kind==="evening"?"Your evening letter":"Your morning letter")}</b><small>${esc(r.summary||"")}</small></span>${CHEV}</button>
     ${r.show?`<button class="lt-play" id="ltShow" aria-label="Play the morning show">${I(podPlaying(r.show.date)?PAUSE_I:PLAY_I)}</button>`:""}</div>`;}
 const LETTER_I='<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7.5 12 13l8.5-5.5"/>';
-const podPlaying=day=>!!(POD.audio&&!POD.audio.paused&&POD.audio.dataset.date===day);
+const podPlaying=day=>!!(POD.audio&&!POD.audio.paused&&(day==null||POD.audio.dataset.date===day));   // no day: any show
 function podIcons(){   // every play button for the show says whether it's playing (Home's row, the letter, News)
   document.querySelectorAll("#ltShow,#lsShow").forEach(b=>{const r=homeNow().report;const on=!!(r?.show&&podPlaying(r.show.date));const svg=b.querySelector("svg");
     if(svg)svg.outerHTML=I(on?PAUSE_I:PLAY_I);b.setAttribute("aria-label",on?"Pause the morning show":"Play the morning show");});}

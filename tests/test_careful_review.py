@@ -291,3 +291,19 @@ def test_taking_over_on_a_phone_gives_the_page_its_phone_layout(tmp_path, monkey
             await c.post("/api/chrome/hold", headers=H, json={"task": 8, "on": True})            # from the Mac: as it is
     asyncio.run(go())
     assert calls == [(7, True, 393, 640), (7, False, 390, 760)]
+
+
+def test_chinese_is_read_with_a_natural_voice_you_pick(tmp_path, monkeypatch):
+    from yolkee import natural, switches, tts
+    monkeypatch.setattr(switches, "home", lambda: tmp_path)
+    monkeypatch.setattr(tts, "_cache_dir", lambda: tmp_path)
+    monkeypatch.setattr(tts, "engine", lambda: "natural")
+    said = []
+    monkeypatch.setattr(tts, "synth_natural", lambda text, persona, lang="en", voice="": said.append((lang, voice)) or (b"a", "audio/mp4"))
+    monkeypatch.setattr(tts, "synth_mac", lambda text, lang, persona: said.append(("mac", lang)) or (b"m", "audio/mp4"))
+    tts.speak("今天下午三点有个会。", "calm")
+    assert said[-1] == ("zh", "")                                       # Chinese: natural (Xiaoxiao unless you pick)
+    tts.speak("今天下午三点有个会，记得出门。", "calm", "nat:zm_yunxi")
+    assert said[-1] == ("zh", "nat:zm_yunxi")                           # Preview: that voice, nothing saved
+    assert not switches.get("voice_zh")
+    assert ("zm_yunxi", "Yunxi") in natural.CHOICES_ZH
