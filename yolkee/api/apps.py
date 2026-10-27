@@ -225,7 +225,9 @@ text-decoration:none;padding:13px 26px;border-radius:14px;font-weight:600}}</sty
         from .. import apple, files_ops, finder, goals, healthrecords, insurance, meals, shopping, siri
         body = await request.json()
         op, a = str(body.get("op", "")), body.get("args") or {}
-        fn = {"events": lambda: apple.list_events(str(a.get("start", "")), str(a.get("end", "")), str(a.get("query", ""))),
+        from .. import eventnames, links
+        fn = {"events": lambda: eventnames.shown(links.enrich(apple.list_events(str(a.get("start", "")), str(a.get("end", "")),
+                                                                                str(a.get("query", ""))), mail=False)),
               "add_event": lambda: apple.add_event(str(a.get("title", "")), str(a.get("start", "")), str(a.get("end", "")),
                                                    str(a.get("location", "")), str(a.get("notes", "")),
                                                    str(a.get("calendar", ""))),

@@ -28,6 +28,10 @@ class CalendarRoutes:
         now = datetime.now().isoformat()
         soon = [e for e in evs if e.get("end", "") >= now][:20]            # the coming ones: their join link from the invite
         await asyncio.to_thread(links.enrich, soon)
+        from .. import eventnames
+        eventnames.shown(evs)                                              # names that say who and what
+        t = asyncio.create_task(eventnames.learn(self.core, soon))         # …and the ones that don't yet, quietly
+        self._bg_names = t                                                 # kept until it's done
         return web.json_response({"allowed": True, "events": evs})
 
     # ------------------------------------------------------------------ Add to Calendar

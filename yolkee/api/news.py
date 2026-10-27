@@ -686,8 +686,9 @@ class NewsRoutes:
 
     async def _mail_alert(self, found: list) -> None:
         """Important new email: the home screen shows it (live) and the phone gets a notification."""
-        from .. import links
+        from .. import eventnames, links
         links.forget_misses()                                    # a confirmation may have brought a meeting's link
+        eventnames.forget_misses()                               # …or who a booked meeting is with
         self._fresh("important", "home")
         for q in list(self.clients):
             if q.qsize() < 200:

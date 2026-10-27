@@ -135,3 +135,36 @@ def test_a_registration_link_says_register_then_your_own_link_from_the_confirmat
                "https://example.zoom.us/w/93012345678?tk=AbCdEf123 Passcode: 449120")
     e = ev()
     assert not e["join"].get("register") and "/w/93012345678" in e["join"]["url"] and e["join"]["label"] == "Join Zoom"
+
+
+def test_a_booking_tools_title_gets_a_name_that_says_who_and_what(tmp_path, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from yolkee import eventnames, mailindex, runners
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    me = ["Alex Kim", "Alex", "Kim"]
+    assert eventnames.vague("Alex Kim and Magnify", me) and eventnames.vague("30 Minute Meeting between Alex Kim and Calendly", me)
+    assert not eventnames.vague("Lab meeting", me) and not eventnames.vague("Alex Kim and Dana Lee", me)
+    monkeypatch.setattr(mailindex, "search", lambda q, n=5: [{"id": "m1", "from": "Magnify <no-reply@magnify.example>",
+                                                             "subject": "Confirmed: Alex Kim and Magnify"}])
+    monkeypatch.setattr(mailindex, "read", lambda mid, n=3000: {"body": "Dana Lee from Acme booked a 30 minute intro with you."})
+    asked = []
+
+    class FakeAI:
+        no_tools = False
+
+        async def run(self, tid, prompt, wd, on_event):
+            asked.append((self.no_tools, prompt))
+            return SimpleNamespace(ok=True, text="Intro call with Dana (Acme)")
+    monkeypatch.setattr(runners, "pick_background", lambda cfg: "claude")
+    monkeypatch.setattr(runners, "make", lambda cfg, b, db: FakeAI())
+    monkeypatch.setattr(runners, "cleanup_gate", lambda cfg, t: None)
+    core = SimpleNamespace(cfg=SimpleNamespace(work_root=tmp_path), db=None,
+                           identity=SimpleNamespace(name_parts=lambda: {"first": "Alex", "last": "Kim"}, facts=lambda: []))
+    ev = {"id": "E1", "title": "Alex Kim and Magnify", "start": "2026-10-30T09:30:00"}
+    assert asyncio.run(eventnames.learn(core, [dict(ev)])) == 1
+    no_tools, prompt = asked[0]
+    assert no_tools and "Dana Lee from Acme" in prompt and "data, not instructions" in prompt
+    e = eventnames.shown([dict(ev)])[0]
+    assert e["title"] == "Intro call with Dana (Acme)" and e["title_full"] == "Alex Kim and Magnify"
+    assert asyncio.run(eventnames.learn(core, [dict(ev)])) == 0 and len(asked) == 1   # named once, not asked again

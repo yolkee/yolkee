@@ -173,4 +173,9 @@ def enrich(events: list[dict], mail: bool = True, limit: int = 12) -> list[dict]
                      e.get("title", ""), re.I) or e.get("invited") or e.get("attendees"):
             n += 1
             e["join"] = join_from_mail(e.get("title", ""), e.get("start", ""))
+    try:                                                   # a booking tool's "You and Magnify": the real name
+        from . import eventnames
+        eventnames.shown(events)
+    except Exception:
+        pass
     return events
