@@ -188,7 +188,7 @@ async function api(path,opts={}){
   const sv=+(r.headers?.get?.("X-Yolkee-Saved")||0)||0;   // iPhone app: the Mac is off, this is the copy the phone kept
   if(sv){macLost();S.saved=Math.min(S.saved||Infinity,sv);paint();}
   let j={};try{j=await r.json();}catch{}
-  if(r.status===401){S.authed=false;DEV.clear();store.set("yolkee.snap",null);store.set("yolkee.fy",null);FY=null;route();throw new Error("Please sign in");}   // signed out: forget what was kept
+  if(r.status===401){S.authed=false;DEV.clear();store.set("yolkee.snap",null);store.set("yolkee.views",null);store.set("yolkee.fy",null);FY=null;route();throw new Error("Please sign in");}   // signed out: forget what was kept
   if(r.status===423){if(!S.locked&&t0>(S.unlockedAt||0)){S.locked=true;route();}throw new Error("Locked");}   // sent before you unlocked: stale, not a new lock
   if(!r.ok){const e=new Error(j.error||j.message||("Something went wrong ("+r.status+")"));e.data=j;e.status=r.status;throw e;}
   if(keep&&!sv)DEV.put(path,j);
@@ -337,7 +337,7 @@ async function ping(){const was=S.online,t0=Date.now();try{const ac=new AbortCon
   if(j.locked&&!S.locked&&t0>(S.unlockedAt||0)){S.locked=true;route();}
   updShow(j.upd||null);if(j.upd){clearTimeout(ping.fast);ping.fast=setTimeout(ping,1500);}}   // an update going on: watch it closely
   catch{S.online=false;if(UPD.last&&UPD.last.pct>=85)updShow({...UPD.last,step:"Restarting",pct:98,restarting:true});}paint();
-  if(S.online&&S.authed===false){store.set("yolkee.snap",null);store.set("yolkee.fy",null);store.set("yolkee.queue",null);store.set("yolkee.wq",null);DEV.clear();}   // signed out: forget the copy
+  if(S.online&&S.authed===false){store.set("yolkee.snap",null);store.set("yolkee.views",null);store.set("yolkee.fy",null);store.set("yolkee.queue",null);store.set("yolkee.wq",null);DEV.clear();}   // signed out: forget the copy
   if(S.online&&S.saved){S.saved=0;paint();}
   if(S.online&&S.authed&&!was)WQ.flush().then(n=>{if(n){toast(`Your Mac is back. Synced ${n} change${n>1?"s":""}.`,true);if(tab()==="goals")loadGoals();}});
   if(S.online&&S.authed&&(S.offView||was===false)){if(S.offView)route();OFF.flush();OFF.save();}
@@ -373,11 +373,26 @@ async function loadState(){try{S.st=await api("/api/state");setTimeout(()=>{try{
 // the message field at the bottom knows the page: these filter as you type, and each tells Yolkee where you asked from
 const AA_TAB={inbox:"inbox",calendar:"calendar",notes:"notes",health:"health",food:"food",travel:"travel",goals:"goals",insurance:"insurance",money:"money",friends:"people",news:"news"};
 const AA_SEARCH=new Set(["inbox","notes","health","money","people","news","travel"]);
+/* Pages open at once: the last look at each page is kept on this device (like the offline copies, everyday pages
+   only, cleared on sign out); opening it shows that right away and the fresh page takes its place when it arrives.
+   Until then the kept one can't be tapped, so nothing old is acted on. */
+const VIEWS={ok:new Set(["calendar","health","news","shopping","food","travel","friends","tasks","notes","goals","inbox"]),
+  all(){try{return JSON.parse(store.get("yolkee.views")||"{}");}catch{return {};}},
+  keep(t){if(!this.ok.has(t)||DEV.off())return;const el=$("#v-"+t);if(!el||el.classList.contains("snap"))return;
+    const h=el.innerHTML;if(!h||h.length>250000||/class="fail|Loading…/.test(h.slice(0,4000)))return;
+    const a=this.all();a[t]=h;try{store.set("yolkee.views",JSON.stringify(a));}catch{}},
+  show(t){if(!this.ok.has(t)||DEV.off())return;const el=$("#v-"+t);if(!el||el.children.length)return;
+    const h=this.all()[t];if(!h)return;el.innerHTML=h;el.classList.add("snap");
+    const mo=new MutationObserver(()=>{el.classList.remove("snap");mo.disconnect();});mo.observe(el,{childList:true});}};
+addEventListener("pagehide",()=>{try{VIEWS.keep(tab());}catch{}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)try{VIEWS.keep(tab());}catch{}});   // a Home Screen app leaving
 function route(){
   const login=S.online&&!S.authed, lock=!login&&S.locked, wel=!login&&!lock&&S.welcome, first=!login&&!lock&&!wel&&S.online&&startNeeded(), full=login||lock||wel||first, t=tab();
   $("#v-start").hidden=!first;
   $("#v-login").hidden=!login; $("#v-lock").hidden=!lock; $("#v-welcome").hidden=!wel;
   $("#nav").hidden=full; $("#tabs").hidden=full; $("#side").style.visibility=full?"hidden":"";
+  if(S.lastTab&&S.lastTab!==t)try{VIEWS.keep(S.lastTab);}catch{}   // the page you're leaving: kept for next time
+  S.lastTab=t;if(!full)try{VIEWS.show(t);}catch{}                 // the page you're opening: its last look, at once
   for(const v of ["chat","tasks","inbox","notes","calendar","money","food","shopping","health","insurance","dev","goals","friends","travel","news","mac","yolkee","accounts","settings","chats","ct","group"]) $("#v-"+v).hidden=full||t!==v;
   try{taskPaneSync();}catch{}   // the side browser belongs to Chat only
   if(location.hash.startsWith("#/chat/main")){   // Chat: your one conversation (none yet: an empty one, made with your first message)

@@ -1,6 +1,6 @@
 """Calendar, Add to Calendar, and Apple Calendar & Reminders for the AI. Part of the web app (web.py), as a mixin of WebFrontend."""
 from .common import (  # shared with every part of the web app (yolkee/api/common.py)
-    asyncio, datetime, json, secrets, timedelta, web,
+    asyncio, datetime, json, secrets, time, timedelta, web,
 )
 
 
@@ -19,20 +19,32 @@ class CalendarRoutes:
         except ValueError:
             end = start + timedelta(days=42)
         end = min(end, start + timedelta(days=62))
+        from .. import cal_tidy, eventnames, links
+
+        def build() -> list[dict]:                                         # quick: nothing here waits on Mail
+            evs = cal_tidy.dedupe(apple.list_events(start.isoformat(), end.isoformat()))
+            links.enrich(evs, mail=False)                                  # links in the events themselves
+            return eventnames.shown(evs)
+        if getattr(self.core, "cal_changed_at", 0) > self.__dict__.get("_cal_seen", 0):   # an approved change since
+            self._cal_changed()
+            self._cal_seen = time.time()
         try:
-            evs = await asyncio.to_thread(apple.list_events, start.isoformat(), end.isoformat())
+            evs = [dict(e) for e in await self._swr(f"cal:{start.isoformat()}:{end.isoformat()}", build, 15)]
         except apple.AppleError as e:
             return web.json_response({"error": str(e), "allowed": False, "events": []})
-        from .. import cal_tidy, links
-        evs = cal_tidy.dedupe(evs)
         now = datetime.now().isoformat()
-        soon = [e for e in evs if e.get("end", "") >= now][:20]            # the coming ones: their join link from the invite
-        await asyncio.to_thread(links.enrich, soon)
-        from .. import eventnames
-        eventnames.shown(evs)                                              # names that say who and what
-        t = asyncio.create_task(eventnames.learn(self.core, soon))         # …and the ones that don't yet, quietly
-        self._bg_names = t                                                 # kept until it's done
+        soon = [e for e in evs if e.get("end", "") >= now][:20]
+
+        async def later():                                                 # the slow part, after you have the page:
+            await asyncio.to_thread(links.enrich, [dict(e) for e in soon])  # join links from invite emails (kept, so
+            await eventnames.learn(self.core, soon)                        # the next look has them), meeting names
+        self._bg_names = asyncio.create_task(later())                      # kept until it's done
         return web.json_response({"allowed": True, "events": evs})
+
+    def _cal_changed(self) -> None:
+        """Something on the calendar changed: the next look reads it again (no 15-second-old answer)."""
+        for k in [k for k in self.__dict__.get("_cache", {}) if k.startswith("cal:")]:
+            self._cache.pop(k, None)
 
     # ------------------------------------------------------------------ Add to Calendar
     async def ics(self, request: web.Request) -> web.Response:

@@ -307,3 +307,38 @@ def test_chinese_is_read_with_a_natural_voice_you_pick(tmp_path, monkeypatch):
     assert said[-1] == ("zh", "nat:zm_yunxi")                           # Preview: that voice, nothing saved
     assert not switches.get("voice_zh")
     assert ("zm_yunxi", "Yunxi") in natural.CHOICES_ZH
+
+
+def test_calendar_answers_at_once_and_reads_again_after_a_change(tmp_path, monkeypatch):
+    import asyncio
+    import sys
+    sys.path.insert(0, os.path.dirname(__file__))
+    from aiohttp.test_utils import TestClient, TestServer
+    from test_core import make_cfg
+    from yolkee import apple
+    from yolkee.core import Core
+    from yolkee.web import WebFrontend
+    reads, mail = [], []
+    monkeypatch.setattr(apple, "list_events", lambda a, b, q="", limit=300: reads.append(1) or [
+        {"id": "e1", "title": "Lab sync", "start": "2099-01-05T10:00", "end": "2099-01-05T11:00", "calendar": "Work"}])
+    monkeypatch.setattr(links, "join_from_mail", lambda *a, **k: mail.append(1) or None)
+    monkeypatch.setattr(apple, "add_event", lambda *a, **k: {"id": "e2", "calendar": "Work"})
+
+    async def go():
+        core = Core(make_cfg(tmp_path))
+        webfe = WebFrontend(core)
+        async with TestClient(TestServer(webfe.app)) as c:
+            core.db.add_login_code("cl1")
+            await c.post("/api/login", json={"code": "cl1"})
+            H = {"X-Yolkee": "1"}
+            q = "/api/calendar?start=2099-01-01T00:00&end=2099-02-01T00:00"
+            a = await (await c.get(q)).json()
+            b = await (await c.get(q)).json()
+            n1 = len(reads)
+            await c.post("/api/calendar", headers=H, json={"title": "Dentist", "start": "2099-01-06T09:00"})
+            await (await c.get(q)).json()
+            await asyncio.sleep(0.2)
+            return a, b, n1
+    a, b, n1 = asyncio.run(go())
+    assert a["events"][0]["title"] == "Lab sync" and b["events"] == a["events"]
+    assert n1 == 1 and len(reads) == 2                      # the second look: the kept answer; after a change: read again

@@ -110,6 +110,7 @@ class NewsRoutes:
         b = await request.json()
         try:
             msg = await asyncio.to_thread(cal_tidy.undo, int(b.get("i", -1)))
+            self._cal_changed()
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e) or "Couldn't undo that."}, status=400)
         except Exception:
@@ -122,6 +123,7 @@ class NewsRoutes:
         from .. import cal_tidy
         if request.query.get("quick"):
             out = await cal_tidy.run(self.core, read_mail=False)
+            self._cal_changed()
             self._cal_bg = asyncio.create_task(cal_tidy.run(self.core))
             return web.json_response({"ok": True, **out})
         out = await cal_tidy.run(self.core)
@@ -759,6 +761,7 @@ class NewsRoutes:
             msg = await asyncio.to_thread(apple.change_from_app, b if isinstance(b, dict) else {})
         except apple.AppleError as e:
             return web.json_response({"error": str(e)}, status=400)
+        self._cal_changed()
         return web.json_response({"ok": True, "message": msg})
 
     async def calendar_add(self, request: web.Request) -> web.Response:
@@ -769,6 +772,7 @@ class NewsRoutes:
                                          str(b.get("end", "")), str(b.get("location", ""))[:200])
         except apple.AppleError as e:
             return web.json_response({"error": str(e)}, status=400)
+        self._cal_changed()
         return web.json_response({"ok": True, "event": ev})
 
     async def accounts_google(self, request: web.Request) -> web.Response:

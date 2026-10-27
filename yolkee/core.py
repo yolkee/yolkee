@@ -726,6 +726,7 @@ class Core:
             await self.emit("approval", a["task_id"], approval_id=aid, status="done" if ok else "failed", message=msg)
             return ok, msg
         if a["kind"] in ("calendar_tidy", "add_event", "calendar_change"):
+            self.cal_changed_at = time.time()              # Calendar's quick answers read it again (api/calendar.py)
             from . import apple, cal_tidy
             try:
                 msg = await asyncio.to_thread(apple.apply_changes, p["changes"]) if a["kind"] == "calendar_change" \

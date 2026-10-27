@@ -156,6 +156,12 @@ def join_from_mail(title: str, start: str, personal: bool = False) -> dict | Non
     return found
 
 
+def known(title: str, start: str, personal: bool = False) -> dict | None:
+    """What an earlier look in the mail already found for this meeting (no new search)."""
+    hit = _from_mail.get(f"{title}|{start[:10]}|{personal}")
+    return hit[1] if hit else None
+
+
 def forget_misses() -> None:
     """New mail arrived: every meeting whose link wasn't found yet is looked for again right away (a registration
     confirmation turns Register into Join within seconds of landing)."""
@@ -172,10 +178,13 @@ def enrich(events: list[dict], mail: bool = True, limit: int = 12) -> list[dict]
             if e["join"] and not e.get("title_full") and clean_title(e.get("title", "")) != e.get("title", ""):
                 e["title_full"], e["title"] = e["title"], clean_title(e["title"])
         if e.get("join") and e["join"].get("register"):   # registered? your own link, from the confirmation email
-            mine = join_from_mail(e.get("title_full") or e.get("title", ""), e.get("start", ""), personal=True) if mail else None
+            t0 = e.get("title_full") or e.get("title", "")
+            mine = join_from_mail(t0, e.get("start", ""), personal=True) if mail else known(t0, e.get("start", ""), True)
             if mine:
                 e["join"] = mine
             continue
+        if not e.get("join") and not mail:                 # a quick look: what the mail already gave, nothing new
+            e["join"] = known(e.get("title_full") or e.get("title", ""), e.get("start", ""))
         if e.get("join") or e.get("all_day") or not mail or n >= limit:
             continue
         if re.search(r"meet|call|sync|1:1|interview|zoom|teams|webinar|seminar|talk|office hours|chat|standup|review|catch",

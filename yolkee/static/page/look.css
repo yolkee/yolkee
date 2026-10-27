@@ -418,3 +418,5 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .wt-wait>span:nth-child(2){flex:1;min-width:0}.wt-wait b{display:block;font-size:var(--t-callout);font-weight:600}.wt-wait small{display:block;font-size:var(--t-footnote);color:var(--label2)}
 .vc-row{gap:10px}.vc-pick{flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .vc-try{flex:none;width:32px;height:32px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--fill2,rgba(120,120,128,.12));color:var(--tint);cursor:pointer}.vc-try svg{width:14px;height:14px}
+/* a page's last look, shown while the fresh one comes: it can't be tapped */
+.view.snap{pointer-events:none}
