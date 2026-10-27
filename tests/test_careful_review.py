@@ -177,3 +177,15 @@ def test_the_evening_letter_has_its_own_warm_lines():
     got = report.parts_of('{"letter":"x","parts":{"hello":"You did a lot.","day":"Two meetings.","rest":"Bed by 11:15.",'
                           '"tomorrow":"Standup at 9.","wish":"Sleep well."}}')
     assert got["rest"] == "Bed by 11:15." and got["tomorrow"] == "Standup at 9." and got["wish"] == "Sleep well."
+
+
+def test_a_saved_letter_shows_titles_without_links(tmp_path, monkeypatch):
+    import json as _json
+    import time as _time
+    from yolkee import report
+    monkeypatch.setattr(report, "_dir", lambda: tmp_path)
+    (tmp_path / "2026-10-26-evening.json").write_text(_json.dumps({"id": "2026-10-26-evening", "kind": "evening", "date": "2026-10-26",
+        "made": _time.time() - 60, "next_events": [{"time": "1 PM", "title": "Lab training https://example.zoom.us/meeting/register/abc",
+                                                    "where": "", "join": ""}]}))
+    e = report.latest()["events"][0]
+    assert e["title"] == "Lab training" and e["join"].endswith("/register/abc") and e["register"]

@@ -409,6 +409,15 @@ def latest(max_age: float = 12 * 3600) -> dict | None:
                    "bills": ((full.get("money") or {}).get("bills") or [])[:3], "spent": (full.get("money") or {}).get("total"),
                    "done": full.get("done_events") or [], "did": (full.get("did") or [])[:5], "body": full.get("body"),
                    "spent_on": [x for x in ((full.get("money") or {}).get("items") or []) if not x.get("pending")][:3]}
+            try:                                           # a letter saved before: a link in a title is its Join button
+                from . import links
+                for e in out["events"] + out["done"]:
+                    j = links.join(e.get("title", ""))
+                    if j and not e.get("join"):
+                        e["join"], e["register"] = j["url"], bool(j.get("register"))
+                    e["title"] = links.clean_title(e.get("title", ""))
+            except Exception:
+                pass
             if full["kind"] == "morning":                  # the morning show goes with the morning letter
                 try:
                     from . import podcast
