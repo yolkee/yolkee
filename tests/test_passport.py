@@ -57,7 +57,8 @@ def test_saved_under_the_right_person(tmp_path, monkeypatch):
     assert vault.get(vault.find("Passport number")["key"]) == "L898902C3"   # yours
     circle.add({"name": "Anna", "relation": "Spouse"})
     passport.save(p, "Anna")
-    assert circle.view()[0]["private"] == ["Passport number", "Passport expiry", "Date of birth", "Name on passport", "Nationality"]
+    assert [x["what"] for x in circle.view()[0]["private"]] == ["Passport number", "Passport expiry", "Date of birth", "Name on passport", "Nationality"]
+    assert [x["what"] for x in circle.you()] == ["Passport number", "Passport expiry", "Date of birth", "Name on passport", "Nationality"]
 
 
 def test_upload_reads_guesses_whose_and_saves(tmp_path, monkeypatch):

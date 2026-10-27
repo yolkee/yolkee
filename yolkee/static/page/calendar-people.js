@@ -649,6 +649,33 @@ function pplGift(p){shopGuide(`a gift for ${p.name}${(p.likes||[]).length?` (lik
 /* your people: partner, children, parents… with what helps Yolkee book and plan for them; their private details
    (passport, date of birth…) go to the Keychain under their name, like yours, and the AI only sees they're saved */
 const CI_PRIV=["Date of birth","Passport number","Passport expiry","Known Traveler Number","Frequent flyer number"];
+/* private details (yours or one of your people's): saved ones show only their last two characters; a tap shows
+   the whole thing (Face ID first where it's on), with Copy, and it hides again after 30 seconds. Not saved: Add. */
+function privHTML(list,who,first){const by=Object.fromEntries((list||[]).map(x=>[x.what,x]));
+  const kinds=[...new Set([...CI_PRIV,"Name on passport","Nationality",...(list||[]).map(x=>x.what)])].filter(k=>by[k]||CI_PRIV.includes(k));
+  return `<div class="list ci-priv"><button type="button" class="row tap" data-pscan><span class="g-ic" style="background:#5e5ce6">${I(PASS_I)}</span><span class="txt"><b style="color:var(--tint)">Scan ${esc(first)} Passport</b></span></button>
+    ${kinds.map(k=>by[k]?`<div class="row pv-row" data-pvkey="${esc(by[k].key)}"><button type="button" class="txt pv-show" data-pvshow><b style="font-weight:400">${esc(k)}</b><small class="pv-val">${esc(by[k].hint)}</small></button>
+        <button type="button" class="vc-try pv-more" data-pvmore aria-label="More">${I('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}</button></div>`
+      :`<button type="button" class="row tap" data-pvadd="${esc(k)}"><span class="txt"><b style="font-weight:400">${esc(k)}</b></span><span class="val" style="color:var(--tint)">Add</span></button>`).join("")}</div>`;}
+function privBind(el,who,after){   // who: "" for you, or the person's name
+  const label=k=>who?`${who} · ${k}`:k;
+  el.querySelectorAll("[data-pvshow]").forEach(b=>b.onclick=async()=>{const row=b.closest("[data-pvkey]"),val=row.querySelector(".pv-val");
+    if(row.dataset.shown){row.dataset.shown="";val.textContent=row.dataset.hint;row.querySelector(".pv-copy")?.remove();return;}
+    try{const j=await withFace(f=>post(`/api/vault/${row.dataset.pvkey}/reveal`,f));row.dataset.hint=row.dataset.hint||val.textContent;row.dataset.shown="1";val.textContent=j.value;
+      if(!row.querySelector(".pv-copy"))row.querySelector("[data-pvmore]").insertAdjacentHTML("beforebegin",`<button type="button" class="pill-btn pv-copy">Copy</button>`);
+      row.querySelector(".pv-copy").onclick=async e=>{e.stopPropagation();try{await navigator.clipboard.writeText(j.value);toast("Copied",true);}catch{toast("Couldn't copy");}};
+      clearTimeout(row._t);row._t=setTimeout(()=>{if(row.isConnected&&row.dataset.shown){row.dataset.shown="";val.textContent=row.dataset.hint;row.querySelector(".pv-copy")?.remove();}},30000);}
+    catch(e){toast(e.message);}});
+  el.querySelectorAll("[data-pvmore]").forEach(b=>b.onclick=()=>{const row=b.closest("[data-pvkey]"),k=row.querySelector("b").textContent;
+    actionSheet({title:k,actions:[{label:"Change",fn:()=>privEdit(k,label(k),after)},
+      {label:"Remove",style:"destructive",fn:async()=>{await del("/api/vault/"+row.dataset.pvkey);row.remove();toast("Removed",true);after?.();}},{label:"Cancel",style:"cancel"}]});});
+  el.querySelectorAll("[data-pvadd]").forEach(b=>b.onclick=()=>privEdit(b.dataset.pvadd,label(b.dataset.pvadd),after));}
+function privEdit(what,lab,after){sheet({title:what,right:"Save",body:`<div class="me-box"><div class="me-sec">${esc(what)}</div>
+    <input class="me-in" id="pvV" ${/date|expiry/i.test(what)?'type="date"':'autocomplete="off"'}></div>`,
+  onOpen:e2=>setTimeout(()=>e2.querySelector("#pvV").focus(),150),
+  onRight:async e2=>{const v=e2.querySelector("#pvV").value.trim();if(!v)return false;await post("/api/vault",{label:lab,value:v});toast("Saved to your Keychain",true);after?.();}});}
+function youSheet(Y,CI){sheet({title:Y?.name||"You",left:"Done",body:`<div class="me-box"><div class="me-sec">Your private details</div>${privHTML(Y?.private,"","Your")}</div>`,
+  onOpen:(el,close)=>{privBind(el,"",()=>{close();loadFriends();});el.querySelector("[data-pscan]").onclick=()=>{close();passportScan(CI,"me");};}});}
 const PASS_I='<rect x="5" y="3" width="14" height="18" rx="2.2"/><circle cx="12" cy="10" r="3.2"/><path d="M8.5 16.5h7"/>';
 /* a passport: one photo; the Mac reads the two lines at the bottom (every detail checked by its check digit),
    guesses whose it is, and one tap saves it to the Keychain under that person. Nothing to type. */
@@ -657,7 +684,7 @@ function passportScan(CI,forId){const inp=document.createElement("input");inp.ty
     const fd=new FormData();fd.append("file",f,f.name||"passport.jpg");
     let j;try{const r=await fetch("/api/passport/read",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1"},body:fd});j=await r.json();if(!r.ok)throw new Error(j.error||"Couldn't read it");}
     catch(e){toast(e.message);return;}
-    passportConfirm(j.passport,forId?{kind:"person",id:forId}:j.whose,CI);};
+    passportConfirm(j.passport,forId==="me"?{kind:"me"}:forId?{kind:"person",id:forId}:j.whose,CI);};
   inp.click();}
 function passportConfirm(p,whose,CI){const ppl=CI?.people||[];let to=whose.kind==="me"?"me":whose.kind==="person"?whose.id:"new",rel="";
   const R=(CI?.relations||["Partner","Spouse","Child","Mom","Dad","Parent","Sibling","Friend","Other"]);
@@ -680,22 +707,15 @@ function circleSheet(c,rels){const o=c||{},R=rels||["Partner","Spouse","Child","
   sheet({title:c?o.name:"Add Someone",right:c?"Save":"Add",body:`<div class="me-box">
       <div class="me-sec">Name</div><input class="me-in" id="ciN" value="${esc(o.name||"")}" placeholder="Their name" autocomplete="off">
       <div class="me-sec">They're your</div><div class="ci-rel">${R.map(r=>`<button type="button" class="chip ${r===rel?"on":""}" data-rel="${esc(r)}">${esc(r)}</button>`).join("")}</div>
+      ${c?`<div class="me-sec">Private details</div>${privHTML(o.private,o.name,esc(o.name.split(" ")[0])+"'s")}`:""}
       <div class="me-sec">Birthday</div><input class="me-in" id="ciB" type="date" value="${esc(/^\d{4}-/.test(o.birthday||"")?o.birthday:"")}">
       <div class="me-sec">Phone</div><input class="me-in" id="ciP" type="tel" value="${esc(o.phone||"")}" autocomplete="off">
       <div class="me-sec">Email</div><input class="me-in" id="ciE" type="email" value="${esc(o.email||"")}" autocomplete="off">
       <div class="me-sec">About them</div><textarea class="me-in" id="ciA" style="min-height:84px;font-family:var(--font)" placeholder="Allergic to shellfish. Aisle seat. Shoe size 8.">${esc(o.about||"")}</textarea>
-      ${c?`<div class="me-sec">Private details</div><div class="list ci-priv"><button type="button" class="row tap" id="ciScan"><span class="txt"><b style="color:var(--tint)">Scan ${esc(o.name.split(" ")[0])}'s Passport</b></span></button>${CI_PRIV.map(k=>`<button type="button" class="row tap" data-cipv="${esc(k)}"><span class="txt"><b style="font-weight:400">${esc(k)}</b></span>
-        <span class="val">${has.has(k)?"Saved":"Add"}</span></button>`).join("")}</div>
-      <button type="button" class="row tap ci-del" id="ciDel"><span class="txt"><b style="color:var(--red)">Remove ${esc(o.name)}</b></span></button>`:""}</div>`,
+      ${c?`<button type="button" class="row tap ci-del" id="ciDel"><span class="txt"><b style="color:var(--red)">Remove ${esc(o.name)}</b></span></button>`:""}</div>`,
     onOpen:(el,close)=>{el.querySelectorAll("[data-rel]").forEach(b=>b.onclick=()=>{rel=rel===b.dataset.rel?"":b.dataset.rel;el.querySelectorAll("[data-rel]").forEach(x=>x.classList.toggle("on",x.dataset.rel===rel));});
       if(!c)setTimeout(()=>el.querySelector("#ciN").focus(),150);
-      el.querySelectorAll("[data-cipv]").forEach(b=>b.onclick=()=>{const what=b.dataset.cipv;   // goes straight to the Keychain
-        sheet({title:what,right:"Save",body:`<div class="me-box"><div class="me-sec">${esc(o.name)}'s ${esc(what.toLowerCase())}</div>
-          <input class="me-in" id="pvV" ${/date|expiry/i.test(what)?'type="date"':'autocomplete="off"'}></div>`,
-          onOpen:e2=>setTimeout(()=>e2.querySelector("#pvV").focus(),150),
-          onRight:async e2=>{const v=e2.querySelector("#pvV").value.trim();if(!v)return false;
-            await post("/api/vault",{label:`${o.name} · ${what}`,value:v});b.querySelector(".val").textContent="Saved";toast("Saved to your Keychain",true);}});});
-      const sc=el.querySelector("#ciScan");if(sc)sc.onclick=()=>{close();passportScan({people:[o]},o.id);};
+      if(c){privBind(el,o.name,()=>{close();loadFriends();});el.querySelector("[data-pscan]").onclick=()=>{close();passportScan({people:[o]},o.id);};}
       const dl=el.querySelector("#ciDel");if(dl)dl.onclick=()=>actionSheet({message:`Remove ${o.name}? Their private details are deleted too.`,actions:[
         {label:"Remove",style:"destructive",fn:async()=>{await del("/api/circle/"+o.id);close();loadFriends();}},{label:"Cancel",style:"cancel"}]});},
     onRight:async el=>{const v=k=>el.querySelector(k).value.trim();
@@ -721,6 +741,7 @@ async function loadFriends(){   // your people, right away: everyone you text, n
       ${!S.pplBdOpen?"":soon.map(p=>`<div class="row pp-row"><button class="txt pp-open" data-pb="${esc(p.key)}">${pplAv(p,40)}<span><b>${esc(p.name)}</b><small>${esc(bd(p))} · ${esc(bdayDate(p.birthday))}</small></span></button>
         <button class="pill-btn" data-pbtext="${esc(p.key)}">Text</button></div>`).join("")}</div></div>`:""}
     <div class="section" id="pplCircle">${secH("Important People")}<div class="list">
+      <button class="row tap" id="ciYou">${pplAv({name:CI.you?.name||"You"},40)}<span class="txt"><b>You</b><small>${esc(CI.you?.private?.length?`${CI.you.private.length} private detail${CI.you.private.length>1?"s":""} saved`:"Your passport and more")}</small></span>${CHEV}</button>
       ${(CI.people||[]).map((c,i)=>`<button class="row tap" data-ci="${i}">${pplAv({name:c.name},40)}<span class="txt"><b>${esc(c.name)}</b>
         <small>${esc([c.relation,c.private?.length?`${c.private.length} private detail${c.private.length>1?"s":""} saved`:""].filter(Boolean).join(" · "))}</small></span>${CHEV}</button>`).join("")}
       <button class="row tap" id="ciAdd"><span class="g-ic" style="background:var(--tint)">${I('<path d="M12 5v14M5 12h14"/>')}</span><span class="txt"><b style="color:var(--tint)">Add Someone</b></span></button>
@@ -754,6 +775,7 @@ async function loadFriends(){   // your people, right away: everyone you text, n
   el.querySelectorAll("[data-ci]").forEach(b=>b.onclick=()=>circleSheet(CI.people[+b.dataset.ci],CI.relations));
   {const a=$("#ciAdd");if(a)a.onclick=()=>circleSheet(null,CI.relations);}
   {const pb=$("#ciPass");if(pb)pb.onclick=()=>passportScan(CI);}
+  {const yb=$("#ciYou");if(yb)yb.onclick=()=>youSheet(CI.you,CI);}
   {const gb=$("#pplGroup"),box=$("#gpInline");if(gb&&box)gb.onclick=()=>{const open=box.hidden;box.hidden=!open;gb.classList.toggle("on",open);
     if(open){const done=j=>{box.hidden=true;gb.classList.remove("on");if(j){toast(`✓ ${j.name} is ready`,true);nav("#/group/"+j.id);}};done.inline=true;
       groupForm(box,[...L,...B],null,done);setTimeout(()=>box.querySelector("#gpName")?.focus(),60);}};}   // the form opens right below the row

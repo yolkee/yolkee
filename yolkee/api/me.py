@@ -186,7 +186,9 @@ class MeRoutes:
     async def circle_view(self, request: web.Request) -> web.Response:
         """Your people (partner, children, parents…): what helps Yolkee book and plan for them."""
         from .. import circle
-        return web.json_response({"people": await asyncio.to_thread(circle.view), "relations": list(circle.RELATIONS)})
+        return web.json_response({"people": await asyncio.to_thread(circle.view), "relations": list(circle.RELATIONS),
+                                  "you": {"name": " ".join(x for x in self.core.identity.name_parts().values() if x),
+                                          "private": await asyncio.to_thread(circle.you)}})
 
     async def circle_add(self, request: web.Request) -> web.Response:
         from .. import circle

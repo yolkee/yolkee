@@ -125,9 +125,20 @@ def _rename_private(old: str, new: str) -> None:
             pass
 
 
+def _details(rows: list[dict], cut: int) -> list[dict]:
+    return [{"what": v["label"][cut:], "key": v["key"], "hint": v.get("hint", "••••")} for v in rows]
+
+
 def view() -> list[dict]:
-    """Each person with which private details are saved for them (names only, never values)."""
-    return [dict(r, private=[v["label"].split(" · ", 1)[1] for v in private_of(r["name"])]) for r in items()]
+    """Each person, with which private details are saved for them: their names and last two characters, never values."""
+    return [dict(r, private=_details(private_of(r["name"]), len(r["name"]) + 3)) for r in items()]
+
+
+def you() -> list[dict]:
+    """Your own private details (the vault items that aren't someone else's)."""
+    from . import vault
+    theirs = {f"{r['name']} · " for r in items()}
+    return _details([v for v in vault.items() if not any(v["label"].startswith(t) for t in theirs)], 0)
 
 
 def prompt_block() -> str:
