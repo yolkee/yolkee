@@ -639,7 +639,9 @@ def request_send_email(ctx: Ctx, to: list[str], subject: str, body: str, cc: lis
                     "only goes to people who were on that email.")
     aid, _ = ctx.db.create_approval(ctx.task_id, "send_email", payload)
     return (f"Approval #{aid} created. NOT sent yet: the email is sent only after the user approves it.{note} "
-            "In your final reply, tell the user it's waiting for their OK. Do not submit it again.")
+            "In your final reply, tell the user it's waiting for their OK. Don't submit the same email again; if the "
+            "user changes it, call this again with the new version: it replaces the card still waiting (one card, "
+            "not one per change), so never ask them to reject the old one.")
 
 
 def _mine() -> set:

@@ -158,7 +158,8 @@ def request_send_message(db, task_id: int, to: str, text: str) -> str:
         return "Error: the message is empty."
     aid, _ = db.create_approval(task_id, "send_message", {**dest, "text": text[:2000]})
     return (f"Approval #{aid} created. The text to {dest['name']} has NOT been sent; it's sent only when the user "
-            "taps Send. Tell them it's waiting; don't call this again for the same text.")
+            "taps Send. Tell them it's waiting; don't call this again for the same text. A changed text sent again to "
+            "the same person replaces this card, so never ask them to reject the old one.")
 
 
 def request_call(db, task_id: int, to: str) -> str:

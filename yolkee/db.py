@@ -91,6 +91,16 @@ def payload_hash(payload: dict) -> str:
     return _sha(json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
 
 
+
+def _replace_key(kind: str, p: dict) -> str:
+    """Who a draft is for: a newer one for the same people replaces it (see DB.replace_older)."""
+    if kind == "send_email":
+        return "reply:" + str(p["reply_to"]) if p.get("reply_to") else \
+            "to:" + ",".join(sorted(str(x).strip().lower() for x in p.get("to") or []))
+    if kind in ("send_message", "call"):
+        return "to:" + str(p.get("to") or p.get("number") or "").strip().lower()
+    return ""
+
 class DB:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -268,7 +278,37 @@ class DB:
         h = payload_hash(payload)
         cur = self._x("INSERT INTO approvals(task_id,kind,payload,hash,status,created_at) VALUES(?,?,?,?,?,?)",
                       (task_id, kind, json.dumps(payload, ensure_ascii=False), h, "pending", time.time()))
-        return int(cur.lastrowid), h
+        aid = int(cur.lastrowid)
+        self.replace_older(aid, task_id, kind, payload)
+        return aid, h
+
+    def replace_older(self, aid: int, task_id: int, kind: str, payload: dict) -> list[int]:
+        """A new draft to the same people in the same chat ("make it 10:30 instead") replaces the one still
+        waiting, so there's one card to approve, not one per change. Returns the ids it replaced."""
+        key = _replace_key(kind, payload)
+        t = self._x("SELECT thread_id FROM tasks WHERE id=?", (task_id,)).fetchone() if key else None
+        if not key or not t:
+            return []
+        rows = self._x("SELECT a.id, a.payload FROM approvals a JOIN tasks t ON a.task_id=t.id WHERE a.kind=? AND "
+                       "a.status='pending' AND a.id<? AND (a.task_id=? OR (t.thread_id IS NOT NULL AND t.thread_id=?))",
+                       (kind, aid, task_id, t["thread_id"])).fetchall()
+        old = []
+        for r in rows:
+            try:
+                same = _replace_key(kind, json.loads(r["payload"])) == key
+            except ValueError:
+                same = False
+            if same:
+                old.append(r["id"])
+        tasks = set()
+        for i in old:
+            self._x("UPDATE approvals SET status='superseded', decided_at=?, result=? WHERE id=? AND status='pending'",
+                    (time.time(), f"Replaced by #{aid}", i))
+            tasks.add(self._x("SELECT task_id FROM approvals WHERE id=?", (i,)).fetchone()["task_id"])
+        for tid in tasks - {task_id}:                          # an older request with nothing left to approve is done
+            if not self._x("SELECT 1 FROM approvals WHERE task_id=? AND status='pending'", (tid,)).fetchone():
+                self._x("UPDATE tasks SET status='done' WHERE id=? AND status='awaiting_approval'", (tid,))
+        return old
 
     def get_approval(self, aid: int) -> sqlite3.Row | None:
         return self._x("SELECT * FROM approvals WHERE id=?", (aid,)).fetchone()
