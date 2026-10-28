@@ -1,5 +1,6 @@
-"""The Drive tab: your Google Drive from the Drive app's folder on the Mac. Folders first, nothing hidden, nothing
-outside it, Google Docs open on Google's site, and it's read-only."""
+"""The Drive tab: the cloud drives syncing to this Mac, found by themselves (Google Drive, iCloud Drive, Dropbox,
+OneDrive), lit when found. Folders first, nothing hidden, nothing outside it, Google Docs open on Google's site,
+and it's read-only."""
 import json
 import os
 import time
@@ -23,6 +24,7 @@ def my_drive(tmp_path, monkeypatch):
     os.utime(root / "notes.txt", (old, old))
     monkeypatch.setattr(accounts, "drive_dirs", lambda: [str(root)])
     monkeypatch.setattr(drive, "_mdfind", lambda args, root, limit: [])
+    monkeypatch.setattr(drive, "HOME", lambda: tmp_path / "me")
     return root
 
 
@@ -42,16 +44,33 @@ def test_a_folder_lists_folders_first_and_hides_the_rest(my_drive):
 def test_nothing_outside_your_drive(my_drive):
     for bad in ("..", "../..", "/etc", "Lab/../../.."):
         with pytest.raises(LookupError):
-            drive.listing("0", bad)
+            drive.listing("google-0", bad)
     with pytest.raises(LookupError):
-        drive.listing("7", "")
+        drive.listing("nope-7", "")
 
 
 def test_without_the_app_or_switched_off(my_drive, monkeypatch):
     switches.put("drive", False)
-    assert drive.view() == {"installed": True, "on": False, "roots": drive.roots()}
+    assert drive.view() == {"installed": True, "on": False, "roots": drive.roots(), "providers": drive.providers()}
     monkeypatch.setattr(accounts, "drive_dirs", lambda: [])
-    assert drive.view()["installed"] is False
+    v = drive.view()
+    assert v["installed"] is False and [p["on"] for p in v["providers"]] == [False] * 4
+
+
+def test_the_four_drives_light_up_when_found(my_drive, tmp_path):
+    me = tmp_path / "me"
+    ic = me / "Library" / "Mobile Documents" / "com~apple~CloudDocs"
+    ic.mkdir(parents=True)
+    (ic / "Trip.pdf").write_bytes(b"%PDF")
+    (ic / ".Taxes 2025.numbers.icloud").write_bytes(b"x")                        # in iCloud, not downloaded yet
+    (me / "Library" / "CloudStorage" / "Dropbox").mkdir(parents=True)
+    pv = {p["id"]: p for p in drive.providers()}
+    assert [p for p in pv] == ["google", "icloud", "dropbox", "onedrive"]
+    assert pv["google"]["on"] and pv["icloud"]["on"] and pv["dropbox"]["on"] and not pv["onedrive"]["on"]
+    assert "Mac App Store" in pv["onedrive"]["get"]
+    v = drive.view(rid=pv["icloud"]["root"])
+    assert v["root"] == "icloud-0" and {i["name"]: i.get("cloud", False) for i in v["items"]} == {"Trip.pdf": False, "Taxes 2025.numbers": True}
+    assert drive.view(rid="gone-3")["root"] == "google-0"                       # a drive that left: the first one
 
 
 def test_a_meeting_link_typed_without_https():

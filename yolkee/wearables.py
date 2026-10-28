@@ -227,18 +227,53 @@ def _whoop(days: int) -> dict:
     except WearableError as e:
         if "Sign in again" in str(e):
             raise
+    nights: dict[str, list] = {}                          # asleep, woke up, asleep again: one night, both parts
     for r in pages("/v2/activity/sleep"):
         if r.get("nap"):
             continue
-        sc, st = r.get("score") or {}, (r.get("score") or {}).get("stage_summary") or {}
+        st = (r.get("score") or {}).get("stage_summary") or {}
         asleep = sum(st.get(k, 0) for k in ("total_light_sleep_time_milli", "total_slow_wave_sleep_time_milli",
                                             "total_rem_sleep_time_milli"))
-        d = out.setdefault(_day(r.get("end"), r.get("timezone_offset", "")), {})
-        if asleep:
-            d["Sleep"] = round(asleep / 3_600_000, 2)
+        nights.setdefault(_wake_day(r.get("end"), r.get("timezone_offset", "")), []).append((asleep, r.get("score") or {}))
+    for day, parts in nights.items():
+        d = out.setdefault(day, {})
+        if sum(a for a, _ in parts):
+            d["Sleep"] = round(sum(a for a, _ in parts) / 3_600_000, 2)
+        sc = max(parts, key=lambda x: x[0])[1]             # the score of the main part
         if sc.get("sleep_performance_percentage") is not None:
             d["Sleep score"] = sc["sleep_performance_percentage"]
     return out
+
+
+def _wake_day(iso: str, offset: str = "") -> str:
+    """The morning a piece of sleep belongs to: its own date, or the next one when it ends in the evening (asleep at
+    9 PM, awake at 11 PM, asleep again at 1 AM is all one night)."""
+    day = _day(iso, offset)
+    try:
+        t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+        m = re.fullmatch(r"([+-])(\d{2}):?(\d{2})", offset or "")
+        if m and t.tzinfo:
+            t = t + (1 if m.group(1) == "+" else -1) * timedelta(hours=int(m.group(2)), minutes=int(m.group(3)))
+        if t.hour >= 18:
+            return (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+    except (TypeError, ValueError):
+        pass
+    return day
+
+
+def _oura_night(r: dict) -> str | None:
+    """Which morning an Oura sleep period counts for, or None when it isn't the night's sleep (a nap, a rest, a
+    deleted one). Oura splits a night you woke up in into parts, the longer one "long_sleep"; a short "sleep" part
+    counts when it started in the evening or the night, not when it's an afternoon nap."""
+    kind = r.get("type")
+    try:
+        start = datetime.fromisoformat(str(r.get("bedtime_start")))
+        end = datetime.fromisoformat(str(r.get("bedtime_end")))
+    except (TypeError, ValueError):
+        return r.get("day") if kind in ("long_sleep", None) else None
+    if kind not in ("long_sleep", "sleep", None) or (kind == "sleep" and 11 <= start.hour < 18):
+        return None
+    return (end.date() + timedelta(days=1 if end.hour >= 18 else 0)).isoformat()
 
 
 def _oura(days: int) -> dict:
@@ -261,12 +296,17 @@ def _oura(days: int) -> dict:
                 out.setdefault(r["day"], {})["Oxygen"] = round(v, 1)
     except WearableError:
         pass
+    nights: dict[str, list] = {}                          # a night you woke up in comes in parts: add them up
     for r in _api("oura", f"{base}/sleep{q}").get("data") or []:
-        if r.get("type") not in ("long_sleep", None):
-            continue
-        d = out.setdefault(r["day"], {})
-        if r.get("total_sleep_duration"):
-            d["Sleep"] = round(r["total_sleep_duration"] / 3600, 2)
+        day = _oura_night(r)
+        if day:
+            nights.setdefault(day, []).append(r)
+    for day, parts in nights.items():
+        d = out.setdefault(day, {})
+        total = sum(p.get("total_sleep_duration") or 0 for p in parts)
+        if total:
+            d["Sleep"] = round(total / 3600, 2)
+        r = max(parts, key=lambda p: p.get("total_sleep_duration") or 0)   # heart and breathing from the main part
         if r.get("average_hrv"):
             d["HRV"] = r["average_hrv"]
         if r.get("lowest_heart_rate"):

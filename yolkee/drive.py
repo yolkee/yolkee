@@ -1,10 +1,8 @@
-"""Drive: your Google Drive as a tab. Read from the Google Drive app's own folder on this Mac (Google Drive for
-desktop keeps it in ~/Library/CloudStorage), so Yolkee never needs your Google password or a token, and nothing
-goes through anyone's server. Browse folders, see what changed lately, search by name or what's inside
-(Spotlight), and open a file; ask about one and your AI reads it from here. Read-only: Yolkee never moves,
-renames or deletes anything in it.
-
-Other drives that sync to the same place (Dropbox, OneDrive, Box) can follow the same way.
+"""Drive: your cloud drives as one tab. Yolkee finds the ones syncing to this Mac by themselves (Google Drive,
+iCloud Drive, Dropbox, OneDrive keep their folders in ~/Library/CloudStorage, or iCloud's own place), so it never
+needs a password or a token, and nothing goes through anyone's server. The ones it finds light up; the others show
+how to get them. Browse folders, see what changed lately, search by name or what's inside (Spotlight), and open a
+file; ask about one and your AI reads it from here. Read-only: Yolkee never moves, renames or deletes anything.
 """
 from __future__ import annotations
 
@@ -24,14 +22,55 @@ KINDS = {"doc": (".doc", ".docx", ".gdoc", ".pages", ".rtf", ".txt", ".md", ".od
          "zip": (".zip", ".tar", ".gz", ".7z")}
 
 
-def roots() -> list[dict]:
-    """Each Google account's Drive on this Mac: [{"id", "name", "path"}] (My Drive, and Shared drives if there)."""
+HOME = Path.home
+PROVIDERS = [("google", "Google Drive"), ("icloud", "iCloud Drive"), ("dropbox", "Dropbox"), ("onedrive", "OneDrive")]
+GET = {"google": "Install Google Drive for desktop and sign in.",
+       "icloud": "Turn on iCloud Drive in System Settings, under your name, then iCloud.",
+       "dropbox": "Install the Dropbox app for Mac and sign in.",
+       "onedrive": "Install OneDrive from the Mac App Store and sign in."}
+
+
+def _found() -> list[tuple[str, str, Path]]:
+    """(provider, account, folder) for every drive syncing to this Mac."""
     from . import accounts
-    out = []
+    home = HOME()
+    cs = home / "Library" / "CloudStorage"
+    out: list[tuple[str, str, Path]] = []
     for p in accounts.drive_dirs():
-        acct = Path(p).parent.name.replace("GoogleDrive-", "") if Path(p).name == "My Drive" else Path(p).name.replace("GoogleDrive-", "")
-        out.append({"id": str(len(out)), "name": acct, "path": str(p)})
+        p = Path(p)
+        out.append(("google", (p.parent.name if p.name == "My Drive" else p.name).replace("GoogleDrive-", ""), p))
+    ic = home / "Library" / "Mobile Documents" / "com~apple~CloudDocs"
+    if ic.is_dir():
+        out.append(("icloud", "iCloud", ic))
+    for prov, pat, old in (("dropbox", "Dropbox*", "Dropbox"), ("onedrive", "OneDrive*", "OneDrive")):
+        try:
+            got = sorted(d for d in cs.glob(pat) if d.is_dir())
+        except OSError:
+            got = []
+        if not got and (home / old).is_dir() and not (home / old).is_symlink():
+            got = [home / old]                         # an older app keeps it in your home folder
+        for d in got:
+            acct = d.name.split("-", 1)[1] if "-" in d.name else ""
+            out.append((prov, acct.strip() or dict(PROVIDERS)[prov], d))
     return out
+
+
+def roots() -> list[dict]:
+    """Each drive on this Mac: [{"id", "provider", "label", "name" (the account), "path"}], Google first."""
+    order = [p for p, _ in PROVIDERS]
+    seen: dict[str, int] = {}
+    out = []
+    for prov, acct, p in sorted(_found(), key=lambda x: order.index(x[0])):
+        n = seen[prov] = seen.get(prov, -1) + 1
+        out.append({"id": f"{prov}-{n}", "provider": prov, "label": dict(PROVIDERS)[prov], "name": acct, "path": str(p)})
+    return out
+
+
+def providers(rs: list[dict] | None = None) -> list[dict]:
+    """The four, lit when found: [{"id", "name", "on", "root", "get"}]."""
+    rs = roots() if rs is None else rs
+    return [{"id": p, "name": n, "on": any(r["provider"] == p for r in rs),
+             "root": next((r["id"] for r in rs if r["provider"] == p), ""), "get": GET[p]} for p, n in PROVIDERS]
 
 
 def kind(name: str, is_dir: bool = False) -> str:
@@ -42,9 +81,10 @@ def kind(name: str, is_dir: bool = False) -> str:
 
 
 def _root(rid: str) -> Path:
-    r = next((x for x in roots() if x["id"] == str(rid or "0")), None)
+    rs = roots()
+    r = next((x for x in rs if x["id"] == str(rid)), None) if rid else (rs[0] if rs else None)
     if not r:
-        raise LookupError("Google Drive isn't on this Mac.")
+        raise LookupError("That drive isn't on this Mac.")
     return Path(r["path"]).resolve()
 
 
@@ -79,7 +119,7 @@ def _gdoc(p: Path) -> str:
         return ""
 
 
-def listing(rid: str = "0", rel: str = "", limit: int = 400) -> dict:
+def listing(rid: str = "", rel: str = "", limit: int = 400) -> dict:
     """One folder: folders first, then files, newest first."""
     root = _root(rid)
     here = _inside(root, rel)
@@ -88,6 +128,13 @@ def listing(rid: str = "0", rel: str = "", limit: int = 400) -> dict:
     rows = []
     try:
         for e in os.scandir(here):
+            if e.name.startswith(".") and e.name.endswith(".icloud") and len(e.name) > 8:   # in iCloud, not on this Mac yet
+                try:
+                    rows.append({"name": e.name[1:-7], "path": str(Path(e.path).relative_to(root)), "kind": kind(e.name[1:-7]),
+                                 "dir": False, "size": 0, "mtime": e.stat().st_mtime, "cloud": True})
+                except OSError:
+                    pass
+                continue
             if e.name.startswith(HIDDEN):
                 continue
             try:
@@ -125,7 +172,7 @@ def _mdfind(args: list[str], root: Path, limit: int) -> list[Path]:
     return ps
 
 
-def recent(rid: str = "0", days: int = 14, limit: int = 12) -> list[dict]:
+def recent(rid: str = "", days: int = 14, limit: int = 12) -> list[dict]:
     """What changed lately, newest first (Spotlight; a short walk if Spotlight hasn't indexed the Drive)."""
     root = _root(rid)
     cut = time.time() - days * 86400
@@ -164,17 +211,20 @@ def search(rid: str, q: str, limit: int = 30) -> list[dict]:
     return rows[:limit]
 
 
-def view(rid: str = "0", rel: str = "", q: str = "") -> dict:
+def view(rid: str = "", rel: str = "", q: str = "") -> dict:
     rs = roots()
+    pv = providers(rs)
     if not rs:
-        return {"installed": False, "on": bool(switches.get("drive")), "roots": []}
+        return {"installed": False, "on": bool(switches.get("drive")), "roots": [], "providers": pv}
     if not switches.get("drive"):
-        return {"installed": True, "on": False, "roots": rs}
-    out = {"installed": True, "on": True, "roots": rs}
+        return {"installed": True, "on": False, "roots": rs, "providers": pv}
+    rid = rid if any(r["id"] == rid for r in rs) else rs[0]["id"]
+    out = {"installed": True, "on": True, "roots": rs, "providers": pv}
     if q:
-        out.update(root=rid, query=q, items=search(rid, q))
+        out.update(query=q, items=search(rid, q))
     else:
         out.update(listing(rid, rel))
         if not rel:
             out["recent"] = recent(rid)
+    out["root"] = rid
     return out

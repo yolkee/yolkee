@@ -55,3 +55,32 @@ def test_not_offered_and_unknown(env):
     assert "Apple Health" in wearables.NOT_OFFERED["garmin"]
     with pytest.raises(wearables.WearableError):
         wearables.set_app("nope", "x" * 8, "y" * 8)
+
+
+def test_a_night_you_woke_up_in_counts_both_parts(monkeypatch):
+    """Asleep at 11, awake from 1:30 to 3, asleep again until 8: Oura gives two periods, WHOOP two sleeps. The night
+    is both added up (6.5 h), the heart numbers come from the longer part, and an afternoon nap isn't the night."""
+    oura = [{"day": "2026-10-28", "type": "sleep", "bedtime_start": "2026-10-27T23:00:00-04:00", "bedtime_end": "2026-10-28T01:30:00-04:00",
+             "total_sleep_duration": 8100, "average_hrv": 30},
+            {"day": "2026-10-28", "type": "long_sleep", "bedtime_start": "2026-10-28T03:00:00-04:00", "bedtime_end": "2026-10-28T08:00:00-04:00",
+             "total_sleep_duration": 15300, "average_hrv": 48, "lowest_heart_rate": 52},
+            {"day": "2026-10-28", "type": "sleep", "bedtime_start": "2026-10-28T14:00:00-04:00", "bedtime_end": "2026-10-28T14:40:00-04:00",
+             "total_sleep_duration": 2100},
+            {"day": "2026-10-28", "type": "late_nap", "bedtime_start": "2026-10-28T19:00:00-04:00", "bedtime_end": "2026-10-28T19:30:00-04:00",
+             "total_sleep_duration": 1500}]
+    monkeypatch.setattr(wearables, "_api", lambda pid, url, *a, **k: {"data": oura} if "/sleep?" in url else {"data": []})
+    d = wearables._oura(3)["2026-10-28"]
+    assert d["Sleep"] == 6.5 and d["HRV"] == 48 and d["Resting heart rate"] == 52
+    early = [{"day": "2026-10-27", "type": "long_sleep", "bedtime_start": "2026-10-27T19:30:00-04:00", "bedtime_end": "2026-10-27T22:30:00-04:00",
+              "total_sleep_duration": 10800},
+             {"day": "2026-10-28", "type": "long_sleep", "bedtime_start": "2026-10-28T01:00:00-04:00", "bedtime_end": "2026-10-28T06:00:00-04:00",
+              "total_sleep_duration": 18000}]
+    monkeypatch.setattr(wearables, "_api", lambda pid, url, *a, **k: {"data": early} if "/sleep?" in url else {"data": []})
+    assert wearables._oura(3)["2026-10-28"]["Sleep"] == 8.0                       # asleep early, up, asleep again
+
+    ms = lambda h: {"total_light_sleep_time_milli": int(h * 3_600_000)}
+    whoop = [{"end": "2026-10-28T05:30:00Z", "timezone_offset": "-04:00", "nap": False, "score": {"sleep_performance_percentage": 60, "stage_summary": ms(2.5)}},
+             {"end": "2026-10-28T12:00:00Z", "timezone_offset": "-04:00", "nap": False, "score": {"sleep_performance_percentage": 85, "stage_summary": ms(4)}}]
+    monkeypatch.setattr(wearables, "_api", lambda pid, url, *a, **k: {"records": whoop} if "/activity/sleep" in url else {"records": []})
+    d = wearables._whoop(3)["2026-10-28"]
+    assert d["Sleep"] == 6.5 and d["Sleep score"] == 85

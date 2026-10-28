@@ -32,6 +32,21 @@ MAX_BOOKINGS = 5
 MAX_PEOPLE = 30                           # a group link: replies kept (one per person, the latest)
 POLL = re.compile(r"YK-POLL v1 k=([A-Za-z0-9_-]{8,32}) d=(\d{2,3}) at=([0-9a-z.]{1,4000})(?: name=([^\r\n]{1,160}))?")
 LINE = re.compile(r"YK-BOOK v1 k=([A-Za-z0-9_-]{8,32}) at=(\d{10}) d=(\d{2,3})(?: name=([^\r\n]{1,160}))?")
+REACH = re.compile(r"YK-REACH v1 (email|tel)=([^\r\n]{3,80})")      # how they'd like to hear the time: the booking page asks
+
+
+def _reach(sender: str, body: str) -> tuple[str, str]:
+    """(email, phone) to tell them the time: the address or number they typed on the page, else the email they sent
+    it from."""
+    m = REACH.search(body or "")
+    v = m.group(2).strip() if m else ""
+    if m and m.group(1) == "email" and re.fullmatch(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", v):
+        return v.lower(), ""
+    sent = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", sender or "")
+    email = sent.group(0).lower() if sent else ""
+    if m and m.group(1) == "tel" and re.fullmatch(r"\+?[\d()\-. ]{7,24}", v) and len(re.sub(r"\D", "", v)) >= 7:
+        return email, re.sub(r"[^\d+]", "", v)
+    return email, ""
 
 
 def _file():
@@ -206,15 +221,14 @@ def handle_poll(sender: str, body: str, busy=None) -> dict:
         return {"ok": False, "why": "No times inside the link"}
     who = m.group(4) or re.sub(r"\s*<.*", "", sender or "").strip('" ')
     who = re.sub(r"[^\w .,'()&@+-]", "", who, flags=re.U).strip()[:60] or "Someone"
-    am = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", sender or "")
-    addr = am.group(0).lower() if am else ""
+    addr, tel = _reach(sender, body)
     replies = ln.setdefault("replies", {})
     key = addr or who.lower()
     if key not in replies and len(replies) >= MAX_PEOPLE:
         return {"ok": False, "why": "This link has enough replies"}
     taken = (busy or _busy)(datetime.fromtimestamp(ats[0]), datetime.fromtimestamp(ats[-1] + d * 60))
     ats = [t for t in ats if not any(a < t + d * 60 and b > t for a, b in taken)]   # you got busy since: not offered
-    replies[key] = {"who": who, "email": addr or "", "at": ats, "when": time.time()}
+    replies[key] = {"who": who, "email": addr or "", "at": ats, "when": time.time(), **({"tel": tel} if tel else {})}
     _save(links)
     best = tally(ln)[:3]
     title = ln.get("title") or "your group"
@@ -255,8 +269,8 @@ def handle(sender: str, body: str, add=None, busy=None) -> dict:
     if any(a < at + d * 60 and b > at for a, b in taken):
         return {"ok": False, "why": f"{who} asked for {s:%a %b %-d, %-I:%M %p}, but you're busy then", "clash": True,
                 "who": who, "start": s.isoformat(timespec="minutes")}
-    addr = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", sender or "")
-    notes = f"Booked through your free-times link by {who}" + (f" ({addr.group(0)})" if addr else "") + "."
+    addr, tel = _reach(sender, body)
+    notes = f"Booked through your free-times link by {who}" + (f" ({tel or addr})" if tel or addr else "") + "."
     where = _where(ln)
     if where:
         notes += f"\n{where}"
@@ -264,7 +278,8 @@ def handle(sender: str, body: str, add=None, busy=None) -> dict:
     (add or _add)(f"Meet with {who}", s.isoformat(timespec="minutes"), e.isoformat(timespec="minutes"), notes,
                   **({"location": loc} if loc else {}))
     ln["booked"].append({"at": at, "who": who, "when": time.time(),
-                         **({"invite": {"to": [addr.group(0).lower()], "state": "waiting"}} if addr else {})})
+                         **({"invite": {"to": [] if tel else [addr], **({"tel": [tel]} if tel else {}), "state": "waiting"}}
+                            if addr or tel else {})})
     _save(links)
     return {"ok": True, "who": who, "start": s.isoformat(timespec="minutes"),
             "why": f"{who} booked {s:%a %b %-d, %-I:%M %p}. It's on your calendar."}
@@ -303,15 +318,17 @@ def book_group(k: str, at: int, add=None) -> dict:
         raise ValueError("Pick one of the times people chose.")
     d = ln["minutes"]
     s, e = datetime.fromtimestamp(at), datetime.fromtimestamp(at + d * 60)
-    to = sorted({r["email"] for r in (ln.get("replies") or {}).values() if r.get("email")})
+    rs = (ln.get("replies") or {}).values()
+    to = sorted({r["email"] for r in rs if r.get("email") and not r.get("tel")})
+    tels = sorted({r["tel"] for r in rs if r.get("tel")})             # they asked for a text
     who = [r["who"] for r in (ln.get("replies") or {}).values()]
     title = ln.get("title") or "Group meeting"
     notes = "\n".join(x for x in (f"With {', '.join(who)}." if who else "", _where(ln)) if x)
     loc = ln.get("url") or ln.get("location") or ""
     (add or _add)(title, s.isoformat(timespec="minutes"), e.isoformat(timespec="minutes"), notes, **({"location": loc} if loc else {}))
-    ln["final"] = {"at": at, "when": time.time(), **({"invite": {"to": to, "state": "waiting"}} if to else {})}
+    ln["final"] = {"at": at, "when": time.time(), **({"invite": {"to": to, **({"tel": tels} if tels else {}), "state": "waiting"}} if to or tels else {})}
     _save(links)
-    return {"ok": True, "start": s.isoformat(timespec="minutes"), "people": len(who), "invite": bool(to)}
+    return {"ok": True, "start": s.isoformat(timespec="minutes"), "people": len(who), "invite": bool(to or tels)}
 
 
 def waiting_invites() -> list[dict]:
@@ -321,8 +338,8 @@ def waiting_invites() -> list[dict]:
         rows = [(b, b.get("who", "")) for b in ln.get("booked", [])] + ([(ln["final"], "")] if ln.get("final") else [])
         for b, who in rows:
             inv = b.get("invite") or {}
-            if inv.get("state") == "waiting" and inv.get("to"):
-                out.append({"k": k, "at": b["at"], "minutes": ln["minutes"], "who": who, "to": inv["to"],
+            if inv.get("state") == "waiting" and (inv.get("to") or inv.get("tel")):
+                out.append({"k": k, "at": b["at"], "minutes": ln["minutes"], "who": who, "to": inv.get("to") or [], "tel": inv.get("tel") or [],
                             "title": ln.get("title") or (f"Meet with {who}" if who else "Meeting"), "group": bool(ln.get("group")),
                             "place": ln.get("place", ""), "location": ln.get("location", ""), "url": ln.get("url", ""),
                             "email": ln.get("email", "")})
@@ -351,6 +368,18 @@ def invite_card(w: dict, you: str, organizer: str) -> dict:
     return {"to": w["to"], "subject": subject, "body": body, "ics": cal, "attach": ["invite.ics"]}
 
 
+def text_card(w: dict, tel: str, you: str) -> dict:
+    """For someone who asked for a text: when and where, in a few words, ready for your OK."""
+    from . import invites
+    s = datetime.fromtimestamp(w["at"])
+    when = f"{s:%a %b %-d, %-I:%M %p}".replace(":00 ", " ")
+    where = invites.where_line(w["place"], w["location"], w["url"]) if w["place"] else ""
+    hi = f"Hi {w['who'].split(' ')[0]}, " if w["who"] else "Hi, "
+    what = f"{w['title']} is" if w["group"] else "we're"
+    text = f"{hi}{what} on for {when} ({w['minutes']} min).{' ' + where + '.' if where else ''} See you then!{' ' + you.split(' ')[0] if you else ''}"
+    return {"to": tel, "name": w["who"] or tel, "text": text}
+
+
 async def invite_loop(core, notify) -> None:
     """A booking came in (or you picked a group's time): one card to send the invite, and a nudge to tap it."""
     import asyncio
@@ -360,11 +389,13 @@ async def invite_loop(core, notify) -> None:
         try:
             for w in await asyncio.to_thread(waiting_invites):
                 you = brief.you_name(core.identity) or ""
-                card = invite_card(w, you, w["email"])
                 when = f"{datetime.fromtimestamp(w['at']):%a %b %-d, %-I:%M %p}".replace(":00 ", " ")
                 what = f"{w['who']} booked {when}" if w["who"] else f"{w['title']}: {when}"
                 tid = core.system_task(f"Send the invite: {w['title']}", "Calendar", f"{what}. The invite is ready for your OK.")
-                core.db.create_approval(tid, "send_email", card)
+                if w["to"]:
+                    core.db.create_approval(tid, "send_email", invite_card(w, you, w["email"]))
+                for tel in w["tel"]:                      # they'd rather get a text
+                    core.db.create_approval(tid, "send_message", text_card(w, tel, you))
                 invite_offered(w["k"], w["at"])
                 await notify(what, "It's on your calendar. Send the invite? One tap.", "/#/chat", f"ask-inv-{w['k']}-{w['at']}")
         except Exception as ex:

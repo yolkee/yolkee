@@ -1,4 +1,4 @@
-// Drive: your Google Drive from the Drive app's folder. Without the app: how to get it. With it: Recent, folders
+// Drive: the cloud drives on this Mac, lit when found; a dim one says how to get it. With it: Recent, folders
 // first, a folder opens in place, search; Ask hands a file to Chat. And with the Mac away, a waiting message can go
 // straight to Claude or ChatGPT with the question already typed.
 process.on("unhandledRejection",e=>{console.log("Error: "+(e?.message||e));process.exit(1);});
@@ -7,10 +7,14 @@ const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];const gets=[];c
 const vc=new VirtualConsole();vc.on("jsdomError",e=>{const m=e.detail?.message||e.message;if(/Not implemented|navigation/.test(m))return;errs.push(m.slice(0,150));});
 let installed=false;
 const row=(name,kind,dir,path,extra)=>({name,kind,dir,path,size:dir?0:2048,mtime:1793000000,...(dir?{}:{link:"/api/file/t-"+name}),...(extra||{})});
-const drv=q=>!installed?{installed:false,on:true,roots:[]}:q.get("q")?{installed:true,on:true,roots:[{id:"0",name:"sam@example.org"}],query:q.get("q"),items:[row("protocol.pdf","pdf",false,"Lab/protocol.pdf")]}
-  :q.get("path")==="Lab"?{installed:true,on:true,roots:[{id:"0",name:"sam@example.org"}],path:"Lab",crumbs:[{name:"Lab",path:"Lab"}],items:[row("protocol.pdf","pdf",false,"Lab/protocol.pdf")]}
-  :{installed:true,on:true,roots:[{id:"0",name:"sam@example.org"}],path:"",crumbs:[],items:[row("Lab","folder",true,"Lab"),row("Budget.gsheet","sheet",false,"Budget.gsheet",{link:"https://docs.google.com/open?id=1AbC"})],
+const PV=on=>[{id:"google",name:"Google Drive",on,root:on?"google-0":"",get:"Install Google Drive for desktop and sign in."},{id:"icloud",name:"iCloud Drive",on:false,root:"",get:"Turn on iCloud Drive."},
+  {id:"dropbox",name:"Dropbox",on:false,root:"",get:"Install the Dropbox app for Mac and sign in."},{id:"onedrive",name:"OneDrive",on:false,root:"",get:"Install OneDrive from the Mac App Store and sign in."}];
+const R=[{id:"google-0",provider:"google",label:"Google Drive",name:"sam@example.org"}];
+const drv0=q=>!installed?{installed:false,on:true,roots:[]}:q.get("q")?{installed:true,on:true,roots:R,root:"google-0",query:q.get("q"),items:[row("protocol.pdf","pdf",false,"Lab/protocol.pdf")]}
+  :q.get("path")==="Lab"?{installed:true,on:true,roots:R,root:"google-0",path:"Lab",crumbs:[{name:"Lab",path:"Lab"}],items:[row("protocol.pdf","pdf",false,"Lab/protocol.pdf")]}
+  :{installed:true,on:true,roots:R,root:"google-0",path:"",crumbs:[],items:[row("Lab","folder",true,"Lab"),row("Budget.gsheet","sheet",false,"Budget.gsheet",{link:"https://docs.google.com/open?id=1AbC"})],
     recent:[row("Budget.gsheet","sheet",false,"Budget.gsheet",{link:"https://docs.google.com/open?id=1AbC"})]};
+const drv=q=>({providers:PV(installed),...drv0(q)});
 const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/drive",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
  beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
   w.open=(u)=>{opened.push(String(u));return null;};
@@ -22,10 +26,13 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/drive",runScripts:"danger
   w.EventSource=class{close(){}addEventListener(){}};}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(2500);const w=dom.window,d=w.document,v=()=>d.querySelector("#v-drive");
-  ok(!v().hidden&&/Your Google Drive, right here/.test(v().textContent)&&v().querySelector('a[href="https://www.google.com/drive/download/"]'),"no Drive app: how to get it");
+  ok(!v().hidden&&/Your cloud drives, right here/.test(v().textContent)&&v().querySelectorAll(".drv-tile.dim").length===4,"nothing found: all four dim");
+  v().querySelector('[data-pv="google"]').click();await W(300);
+  ok(d.querySelector('a[href="https://www.google.com/drive/download/"]')&&/isn't on this Mac yet/.test(d.body.textContent),"a dim one says how to get it");
   ok(d.querySelector('[data-nav="drive"]')&&/Drive/.test(d.querySelector('[data-nav="drive"]').textContent),"Drive is in the sidebar");
   installed=true;w.eval("loadDrive()");await W(400);
   ok(/Recent/.test(v().textContent)&&/sam@example.org/.test(v().textContent),"Recent, and whose Drive");
+  ok(v().querySelector('.drv-tile.lit.on[data-pv="google"]')&&v().querySelectorAll(".drv-tile.dim").length===3,"Google Drive lit, the others dim");
   const rows=[...v().querySelector(".drv-crumbs").nextElementSibling.querySelectorAll("[data-drv]")];ok(rows[0]?.dataset.drv==="Lab"&&rows[0].dataset.dir==="1","folders first");
   v().querySelector('[data-drv="Budget.gsheet"]').click();ok(opened.at(-1)==="https://docs.google.com/open?id=1AbC","a Google Sheet opens on Google's site");
   v().querySelector('[data-drv="Lab"][data-dir="1"]').click();await W(400);

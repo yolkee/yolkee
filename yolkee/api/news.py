@@ -579,11 +579,11 @@ class NewsRoutes:
         return web.json_response(out)
 
     async def drive_view(self, request: web.Request) -> web.Response:
-        """The Drive tab: a folder of your Google Drive (from the Drive app's folder on this Mac), or a search."""
+        """The Drive tab: a folder of one of your cloud drives (from its folder on this Mac), or a search."""
         from .. import drive
         q = request.query
         try:
-            out = await asyncio.to_thread(drive.view, q.get("root", "0"), q.get("path", ""), q.get("q", ""))
+            out = await asyncio.to_thread(drive.view, q.get("root", ""), q.get("path", ""), q.get("q", ""))
         except LookupError as e:
             return web.json_response({"error": str(e)}, status=404)
         return web.json_response(out)

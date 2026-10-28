@@ -126,3 +126,21 @@ def test_invite_loop_offers_one_card(tmp_path, monkeypatch):
     assert made[0][0] == "send_email" and made[0][1]["to"] == ["alex@example.org"] and "Phone call" in made[0][1]["body"]
     assert told[0][0].startswith("Alex booked") and told[0][3].startswith("ask-inv-")
     assert booking.waiting_invites() == []
+
+
+def test_they_can_ask_for_a_text_instead(tmp_path, monkeypatch):
+    """The booking page asks how to reach them: an email they typed wins over the one they sent from, and a phone
+    number gets a text card (still waiting for your OK) instead of the email invite."""
+    _home(tmp_path, monkeypatch)
+    now = datetime.now().replace(minute=0, second=0, microsecond=0)
+    k = booking.make_link("Sam", "sam@example.org", 30, 7, now=now, place="in_person", location="Room 4-231")["code"]
+    at = int((now + timedelta(days=1)).replace(hour=11).timestamp())
+    booking.handle("Alex <alex@example.org>", f"YK-BOOK v1 k={k} at={at} d=30 name=Alex\nYK-REACH v1 email=Alex.Work@Example.org\n", lambda *a, **kw: None, lambda a, b: [])
+    assert booking.waiting_invites()[0]["to"] == ["alex.work@example.org"]
+    at2 = at + 3600
+    booking.handle("Mia <mia@example.org>", f"YK-BOOK v1 k={k} at={at2} d=30 name=Mia Chen\nYK-REACH v1 tel=+1 (555) 010-0123\n", lambda *a, **kw: None, lambda a, b: [])
+    w = next(x for x in booking.waiting_invites() if x["at"] == at2)
+    assert w["to"] == [] and w["tel"] == ["+15550100123"]
+    card = booking.text_card(w, w["tel"][0], "Sam Lee")
+    assert card["to"] == "+15550100123" and card["text"].startswith("Hi Mia, we're on for") and "In person: Room 4-231" in card["text"]
+    assert booking._reach("x <x@example.org>", "YK-REACH v1 tel=call me") == ("x@example.org", "")   # not a number
