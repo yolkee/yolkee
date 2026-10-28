@@ -18,6 +18,8 @@ def check_link(kind: str, url: str) -> str:
     url = (url or "").strip()
     if not url:
         return ""
+    if not url.lower().startswith(("http://", "https://")):
+        url = "https://" + url                             # "zoom.us/j/123" as typed
     m = re.match(r"https://([a-z0-9.-]+\.)?(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com)/\S+$", url, re.I)
     if not m or (kind in VIDEO and not re.search(VIDEO[kind], url, re.I)):
         raise ValueError(f"That isn't a {PLACES.get(kind, 'meeting')} link.")

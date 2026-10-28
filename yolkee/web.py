@@ -280,6 +280,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_get("/api/booking", self.booking_info)
         r.add_post("/api/booking/link", self.booking_link)
         r.add_get("/api/booking/groups", self.booking_groups)
+        r.add_get("/api/drive", self.drive_view)
         r.add_post("/api/booking/groups/{k}/book", self.booking_group_book)
         r.add_post("/api/mail-important/{mid}/done", self.mail_important_done)
         r.add_post("/api/mail-important/{mid}/pin", self.mail_important_pin)

@@ -282,7 +282,7 @@ document.addEventListener("click",e=>{if(e.defaultPrevented||e.metaKey||e.ctrlKe
   const a=e.target.closest?.('a[href^="#/"]');if(!a||a.target)return;e.preventDefault();nav(a.getAttribute("href"));});
 
 /* ---------- status & routing ---------- */
-function tab(){const h=location.hash;if(h.startsWith("#/group/"))return"group";if(h.startsWith("#/t/"))return"ct";if(h.startsWith("#/activity"))return"chats";if(h.startsWith("#/yolkee"))return"yolkee";if(h.startsWith("#/accounts"))return"accounts";if(h.startsWith("#/calendar"))return"calendar";if(h.startsWith("#/inbox")||h.startsWith("#/feed"))return"inbox";if(h.startsWith("#/notes"))return"notes";if(h.startsWith("#/money"))return"money";if(h.startsWith("#/shopping"))return"shopping";if(h.startsWith("#/food"))return"food";if(h.startsWith("#/health"))return"health";if(h.startsWith("#/goals"))return"goals";if(h.startsWith("#/friends"))return"friends";if(h.startsWith("#/travel"))return"travel";if(h.startsWith("#/news"))return"news";if(h.startsWith("#/insurance"))return"health";if(h.startsWith("#/dev"))return"dev";if(h.startsWith("#/tasks"))return"tasks";if(h.startsWith("#/mac"))return"mac";if(h.startsWith("#/settings")||h.startsWith("#/setup"))return"yolkee";if(h.startsWith("#/chats"))return"chats";if(h.startsWith("#/memory"))return"yolkee";return"chat";}
+function tab(){const h=location.hash;if(h.startsWith("#/group/"))return"group";if(h.startsWith("#/t/"))return"ct";if(h.startsWith("#/activity"))return"chats";if(h.startsWith("#/yolkee"))return"yolkee";if(h.startsWith("#/accounts"))return"accounts";if(h.startsWith("#/calendar"))return"calendar";if(h.startsWith("#/inbox")||h.startsWith("#/feed"))return"inbox";if(h.startsWith("#/notes"))return"notes";if(h.startsWith("#/drive"))return"drive";if(h.startsWith("#/money"))return"money";if(h.startsWith("#/shopping"))return"shopping";if(h.startsWith("#/food"))return"food";if(h.startsWith("#/health"))return"health";if(h.startsWith("#/goals"))return"goals";if(h.startsWith("#/friends"))return"friends";if(h.startsWith("#/travel"))return"travel";if(h.startsWith("#/news"))return"news";if(h.startsWith("#/insurance"))return"health";if(h.startsWith("#/dev"))return"dev";if(h.startsWith("#/tasks"))return"tasks";if(h.startsWith("#/mac"))return"mac";if(h.startsWith("#/settings")||h.startsWith("#/setup"))return"yolkee";if(h.startsWith("#/chats"))return"chats";if(h.startsWith("#/memory"))return"yolkee";return"chat";}
 // Chat is one conversation you keep going (the same on every device); Home is the brief at the top of your day
 function inChat(){return tab()==="chat"&&(!!S.chatId||!!S.chatNew);}
 function navKey(){const t=tab();return t==="chat"?(inChat()?"chat":"home"):t==="chats"?"chat":t==="settings"?"yolkee":t;}
@@ -304,7 +304,7 @@ function paint(){{const nd=$("#navDev");if(nd)nd.hidden=!S.devm?.on;}
   const ob=$("#offline");ob.hidden=S.online!==false||!!(offSnap()||S.saved||(S.chatId&&CHATS.get(S.chatId)));   // something saved: just use it, no banner
   const ago=S.saved&&isFinite(S.saved)?OFF.ago(S.saved/1000):"";
   ob.classList.toggle("soft",!!ago);ob.textContent="Connecting to your Mac…";
-  const titles={tasks:"Routines",ct:CT.cur?.title||"",chat:name(),inbox:"Inbox",notes:"Notes",calendar:"Calendar",money:"Finance",shopping:"Shopping",food:"Food",health:"Health",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",dev:"Developer",mac:"Browser",yolkee:"Profile",accounts:"Accounts",settings:"Settings",chats:"History"};
+  const titles={tasks:"Routines",ct:CT.cur?.title||"",chat:name(),inbox:"Inbox",notes:"Notes",drive:"Drive",calendar:"Calendar",money:"Finance",shopping:"Shopping",food:"Food",health:"Health",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",dev:"Developer",mac:"Browser",yolkee:"Profile",accounts:"Accounts",settings:"Settings",chats:"History"};
   if(document.title!=="Yolkee")document.title="Yolkee";   // the window bar shows the app; the page name is already on the page
   const working=!!st?.current;
   const talking=t==="chat"&&(S.msgs||[]).length>0;   // fresh chat: the big hello is the header
@@ -398,7 +398,7 @@ function route(){
   $("#nav").hidden=full; $("#tabs").hidden=full; $("#side").style.visibility=full?"hidden":"";
   if(S.lastTab&&S.lastTab!==t)try{VIEWS.keep(S.lastTab);}catch{}   // the page you're leaving: kept for next time
   S.lastTab=t;if(!full)try{VIEWS.show(t);}catch{}                 // the page you're opening: its last look, at once
-  for(const v of ["chat","tasks","inbox","notes","calendar","money","food","shopping","health","insurance","dev","goals","friends","travel","news","mac","yolkee","accounts","settings","chats","ct","group"]) $("#v-"+v).hidden=full||t!==v;
+  for(const v of ["chat","tasks","inbox","notes","drive","calendar","money","food","shopping","health","insurance","dev","goals","friends","travel","news","mac","yolkee","accounts","settings","chats","ct","group"]) $("#v-"+v).hidden=full||t!==v;
   try{taskPaneSync();}catch{}   // the side browser belongs to Chat only
   if(location.hash.startsWith("#/chat/main")){   // Chat: your one conversation (none yet: an empty one, made with your first message)
     if(S.mainChat){history.replaceState(null,"","#/chat/"+S.mainChat);S.chatNew=false;}
@@ -420,7 +420,7 @@ function route(){
   if(!S.online&&t==="chat"&&S.chatId&&CHATS.get(S.chatId)){S.offView=true;S.chat=CHATS.get(S.chatId);S.msgs=[...(S.chat.messages||[]),...OFF.mine(S.chatId)];renderChat();return;}
   if(!S.online&&OFF.snap()&&t==="chat"&&!DEV.has("/api/home")){S.offView=true;offlineView(t);return;}   // the Mac is off and this phone kept no pages yet
   S.offView=false;
-  ({group:loadGroupChat,tasks:loadTasks,chat:loadChat,inbox:loadInbox,notes:loadNotes,calendar:loadCalendar,money:loadMoney,shopping:loadShopping,food:loadFood,health:loadHealth,dev:loadDev,ct:loadCTab,goals:loadGoals,friends:loadFriends,travel:loadTravel,news:loadNews,mac:loadMac,yolkee:loadYolkee,accounts:loadAccountsTab,settings:loadSettings,chats:showChatsPage})[t]();
+  ({group:loadGroupChat,tasks:loadTasks,chat:loadChat,inbox:loadInbox,notes:loadNotes,drive:loadDrive,calendar:loadCalendar,money:loadMoney,shopping:loadShopping,food:loadFood,health:loadHealth,dev:loadDev,ct:loadCTab,goals:loadGoals,friends:loadFriends,travel:loadTravel,news:loadNews,mac:loadMac,yolkee:loadYolkee,accounts:loadAccountsTab,settings:loadSettings,chats:showChatsPage})[t]();
   loadSideChats();
 }
 addEventListener("hashchange",()=>{if(window.scrollY)scrollTo(0,0);S.compOpen=false;route();});

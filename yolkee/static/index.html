@@ -2551,7 +2551,19 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 /* a page's last look, shown while the fresh one comes: it can't be tapped */
 .view.snap{pointer-events:none}
 .pv-row{gap:8px}.pv-show{flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
-.pv-show small{display:block;font-family:var(--mono,ui-monospace,monospace);color:var(--label2);word-break:break-all;-webkit-user-select:text;user-select:text}.pv-copy{flex:none}.pv-copy[hidden]{display:none}.pv-row[data-shown="1"] .pv-val{color:var(--label);font-size:15px}
+.pv-show small{display:block;font-family:var(--mono,ui-monospace,monospace);color:var(--label2);word-break:break-all;-webkit-user-select:text;user-select:text}.pv-copy{flex:none}.pv-copy[hidden]{display:none}
+/* Drive */
+.drv-ic{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;margin-right:12px}
+.drv-ic svg{width:17px;height:17px;stroke:#fff}
+.drv-row .txt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drv-ask{margin-left:8px}
+.drv-search{padding:0 16px 12px}.drv-search .inp{width:100%}
+.drv-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0 12px 8px;font-size:var(--t-sub,15px)}
+.drv-crumb{border:0;background:none;color:var(--tint);font:inherit;padding:4px;cursor:pointer}.drv-crumb:last-child{color:var(--label);font-weight:600}
+.drv-sep{color:var(--label3,#8e8e93)}
+.drv-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:40px 28px}
+.drv-empty>svg{width:56px;height:56px;stroke:var(--tint)}.drv-empty b{font-size:20px}.drv-empty span{color:var(--label2);max-width:34ch}
+.drv-empty .btn-wide{margin-top:8px;text-decoration:none;display:inline-flex;justify-content:center;align-items:center}.pv-row[data-shown="1"] .pv-val{color:var(--label);font-size:15px}
 .so-wait{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg);text-align:center}
 .so-wait b{display:block;font-size:20px;margin-bottom:6px}.so-wait small{color:var(--label2);font-size:15px}
 </style>
@@ -2600,6 +2612,7 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
   <a class="navrow" href="#/news" data-nav="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="15" height="15" rx="2"/><path d="M18 8h2a1 1 0 0 1 1 1v8.5a2 2 0 0 1-4 0M7 9h7M7 12.5h7M7 16h4"/></svg>News</a>
   <a class="navrow" href="#/calendar" data-nav="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</a>
   <a class="navrow" href="#/notes" data-nav="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h5"/></svg>Notes</a>
+  <a class="navrow" href="#/drive" data-nav="drive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4h9l5 8.5-4.5 7.5h-9L3.5 12.5z"/><path d="M7.5 4 12 12.5M16.5 4 12 12.5M3.5 12.5h17"/></svg>Drive</a>
   <a class="navrow" href="#/tasks" data-nav="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg>Routines</a>
   <a class="navrow" href="#/mac" data-nav="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>Browser</a>
   <a class="navrow" href="#/dev" data-nav="dev" id="navDev" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Developer</span><span class="badge" id="navDevBadge" hidden></span></a>
@@ -2639,6 +2652,7 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
   <main class="view" id="v-chat" hidden><div class="msgs" id="msgs"></div></main>
   <main class="view" id="v-inbox" hidden></main>
   <main class="view" id="v-notes" hidden></main>
+  <main class="view" id="v-drive" hidden></main>
   <main class="view" id="v-calendar" hidden></main>
   <main class="view" id="v-money" hidden></main>
   <main class="view" id="v-health" hidden></main>
@@ -2689,6 +2703,7 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
   <a class="tab" href="#/inbox" data-tab="inbox"><span class="badge" id="inboxBadge" hidden></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg>Inbox</a>
   <a class="tab" href="#/calendar" data-tab="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</a>
   <a class="tab" href="#/notes" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h5"/></svg>Notes</a>
+  <a class="tab" href="#/drive" data-tab="drive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4h9l5 8.5-4.5 7.5h-9L3.5 12.5z"/><path d="M7.5 4 12 12.5M16.5 4 12 12.5M3.5 12.5h17"/></svg>Drive</a>
   <a class="tab" href="#/health" data-tab="health"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>Health</a>
   <a class="tab" href="#/money" data-tab="money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 14.5h4"/></svg>Finance</a>
     <a class="tab" href="#/food" data-tab="food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M5 8h4"/><path d="M17 21V3c-2 1.5-3 4-3 7 0 2 1 3 3 3"/></svg>Food</a>
@@ -2990,7 +3005,7 @@ document.addEventListener("click",e=>{if(e.defaultPrevented||e.metaKey||e.ctrlKe
   const a=e.target.closest?.('a[href^="#/"]');if(!a||a.target)return;e.preventDefault();nav(a.getAttribute("href"));});
 
 /* ---------- status & routing ---------- */
-function tab(){const h=location.hash;if(h.startsWith("#/group/"))return"group";if(h.startsWith("#/t/"))return"ct";if(h.startsWith("#/activity"))return"chats";if(h.startsWith("#/yolkee"))return"yolkee";if(h.startsWith("#/accounts"))return"accounts";if(h.startsWith("#/calendar"))return"calendar";if(h.startsWith("#/inbox")||h.startsWith("#/feed"))return"inbox";if(h.startsWith("#/notes"))return"notes";if(h.startsWith("#/money"))return"money";if(h.startsWith("#/shopping"))return"shopping";if(h.startsWith("#/food"))return"food";if(h.startsWith("#/health"))return"health";if(h.startsWith("#/goals"))return"goals";if(h.startsWith("#/friends"))return"friends";if(h.startsWith("#/travel"))return"travel";if(h.startsWith("#/news"))return"news";if(h.startsWith("#/insurance"))return"health";if(h.startsWith("#/dev"))return"dev";if(h.startsWith("#/tasks"))return"tasks";if(h.startsWith("#/mac"))return"mac";if(h.startsWith("#/settings")||h.startsWith("#/setup"))return"yolkee";if(h.startsWith("#/chats"))return"chats";if(h.startsWith("#/memory"))return"yolkee";return"chat";}
+function tab(){const h=location.hash;if(h.startsWith("#/group/"))return"group";if(h.startsWith("#/t/"))return"ct";if(h.startsWith("#/activity"))return"chats";if(h.startsWith("#/yolkee"))return"yolkee";if(h.startsWith("#/accounts"))return"accounts";if(h.startsWith("#/calendar"))return"calendar";if(h.startsWith("#/inbox")||h.startsWith("#/feed"))return"inbox";if(h.startsWith("#/notes"))return"notes";if(h.startsWith("#/drive"))return"drive";if(h.startsWith("#/money"))return"money";if(h.startsWith("#/shopping"))return"shopping";if(h.startsWith("#/food"))return"food";if(h.startsWith("#/health"))return"health";if(h.startsWith("#/goals"))return"goals";if(h.startsWith("#/friends"))return"friends";if(h.startsWith("#/travel"))return"travel";if(h.startsWith("#/news"))return"news";if(h.startsWith("#/insurance"))return"health";if(h.startsWith("#/dev"))return"dev";if(h.startsWith("#/tasks"))return"tasks";if(h.startsWith("#/mac"))return"mac";if(h.startsWith("#/settings")||h.startsWith("#/setup"))return"yolkee";if(h.startsWith("#/chats"))return"chats";if(h.startsWith("#/memory"))return"yolkee";return"chat";}
 // Chat is one conversation you keep going (the same on every device); Home is the brief at the top of your day
 function inChat(){return tab()==="chat"&&(!!S.chatId||!!S.chatNew);}
 function navKey(){const t=tab();return t==="chat"?(inChat()?"chat":"home"):t==="chats"?"chat":t==="settings"?"yolkee":t;}
@@ -3012,7 +3027,7 @@ function paint(){{const nd=$("#navDev");if(nd)nd.hidden=!S.devm?.on;}
   const ob=$("#offline");ob.hidden=S.online!==false||!!(offSnap()||S.saved||(S.chatId&&CHATS.get(S.chatId)));   // something saved: just use it, no banner
   const ago=S.saved&&isFinite(S.saved)?OFF.ago(S.saved/1000):"";
   ob.classList.toggle("soft",!!ago);ob.textContent="Connecting to your Mac…";
-  const titles={tasks:"Routines",ct:CT.cur?.title||"",chat:name(),inbox:"Inbox",notes:"Notes",calendar:"Calendar",money:"Finance",shopping:"Shopping",food:"Food",health:"Health",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",dev:"Developer",mac:"Browser",yolkee:"Profile",accounts:"Accounts",settings:"Settings",chats:"History"};
+  const titles={tasks:"Routines",ct:CT.cur?.title||"",chat:name(),inbox:"Inbox",notes:"Notes",drive:"Drive",calendar:"Calendar",money:"Finance",shopping:"Shopping",food:"Food",health:"Health",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",dev:"Developer",mac:"Browser",yolkee:"Profile",accounts:"Accounts",settings:"Settings",chats:"History"};
   if(document.title!=="Yolkee")document.title="Yolkee";   // the window bar shows the app; the page name is already on the page
   const working=!!st?.current;
   const talking=t==="chat"&&(S.msgs||[]).length>0;   // fresh chat: the big hello is the header
@@ -3106,7 +3121,7 @@ function route(){
   $("#nav").hidden=full; $("#tabs").hidden=full; $("#side").style.visibility=full?"hidden":"";
   if(S.lastTab&&S.lastTab!==t)try{VIEWS.keep(S.lastTab);}catch{}   // the page you're leaving: kept for next time
   S.lastTab=t;if(!full)try{VIEWS.show(t);}catch{}                 // the page you're opening: its last look, at once
-  for(const v of ["chat","tasks","inbox","notes","calendar","money","food","shopping","health","insurance","dev","goals","friends","travel","news","mac","yolkee","accounts","settings","chats","ct","group"]) $("#v-"+v).hidden=full||t!==v;
+  for(const v of ["chat","tasks","inbox","notes","drive","calendar","money","food","shopping","health","insurance","dev","goals","friends","travel","news","mac","yolkee","accounts","settings","chats","ct","group"]) $("#v-"+v).hidden=full||t!==v;
   try{taskPaneSync();}catch{}   // the side browser belongs to Chat only
   if(location.hash.startsWith("#/chat/main")){   // Chat: your one conversation (none yet: an empty one, made with your first message)
     if(S.mainChat){history.replaceState(null,"","#/chat/"+S.mainChat);S.chatNew=false;}
@@ -3128,7 +3143,7 @@ function route(){
   if(!S.online&&t==="chat"&&S.chatId&&CHATS.get(S.chatId)){S.offView=true;S.chat=CHATS.get(S.chatId);S.msgs=[...(S.chat.messages||[]),...OFF.mine(S.chatId)];renderChat();return;}
   if(!S.online&&OFF.snap()&&t==="chat"&&!DEV.has("/api/home")){S.offView=true;offlineView(t);return;}   // the Mac is off and this phone kept no pages yet
   S.offView=false;
-  ({group:loadGroupChat,tasks:loadTasks,chat:loadChat,inbox:loadInbox,notes:loadNotes,calendar:loadCalendar,money:loadMoney,shopping:loadShopping,food:loadFood,health:loadHealth,dev:loadDev,ct:loadCTab,goals:loadGoals,friends:loadFriends,travel:loadTravel,news:loadNews,mac:loadMac,yolkee:loadYolkee,accounts:loadAccountsTab,settings:loadSettings,chats:showChatsPage})[t]();
+  ({group:loadGroupChat,tasks:loadTasks,chat:loadChat,inbox:loadInbox,notes:loadNotes,drive:loadDrive,calendar:loadCalendar,money:loadMoney,shopping:loadShopping,food:loadFood,health:loadHealth,dev:loadDev,ct:loadCTab,goals:loadGoals,friends:loadFriends,travel:loadTravel,news:loadNews,mac:loadMac,yolkee:loadYolkee,accounts:loadAccountsTab,settings:loadSettings,chats:showChatsPage})[t]();
   loadSideChats();
 }
 addEventListener("hashchange",()=>{if(window.scrollY)scrollTo(0,0);S.compOpen=false;route();});
@@ -3449,7 +3464,7 @@ function noDraft(text,aps){const drafts=(aps||[]).filter(a=>a.kind==="send_messa
 // above Send and Place Order: your OK covers exactly what's on the card, nothing else
 const trustLine=k=>`<div class="trust">${I('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>')}<span>${k==="buy"?"Places exactly this order":"Sends exactly this"}</span></div>`;
 function reply(t, happy){
-  if(t.status==="waiting")return `<div class="live off-q"><span>Sends when your Mac is back</span><button data-askphone="${t.offq}">Ask iPhone</button></div>`;
+  if(t.status==="waiting")return `<div class="live off-q"><span>Sends when your Mac is back</span><button data-askphone="${t.offq}">Ask iPhone</button><button data-askweb="claude" data-q="${t.offq}">Claude</button><button data-askweb="chatgpt" data-q="${t.offq}">ChatGPT</button></div>`;
   if(t.phone)return `<div class="they"><div class="bubble" style="white-space:pre-wrap">${linkify(t.result||"")}</div></div><div class="off-by">Answered on this iPhone</div>`;
   const running=t.status==="running"||t.status==="queued", steps=t.steps.filter(s=>s.kind==="tool"&&s.text);
   const others=(S.st?.ais||[]).filter(a=>a!==t.backend), other=others.find(a=>!/^api:/.test(a))||others[0];   // a free AI first; a paid one says so
@@ -3796,6 +3811,10 @@ async function devLive(el){[...el.querySelectorAll("[data-devlive]")].forEach(pa
     document.querySelectorAll("[data-devlive]").forEach(paintDev);devLock();
     if(ids.some(id=>(S.devLive[id]?.ms||[]).some(m=>["running","queued"].includes(m.status))))devLive.t=setTimeout(tick,3000);};
   devLive.t=setTimeout(tick,50);}
+// the Mac is away: your Claude or ChatGPT, in their app or site, with the question already typed (it goes to them, not to the Mac)
+const ASK_WEB={claude:q=>"https://claude.ai/new?q="+encodeURIComponent(q),chatgpt:q=>"https://chatgpt.com/?q="+encodeURIComponent(q)};
+document.addEventListener("click",e=>{const a=e.target.closest?.("[data-askweb]");if(!a)return;e.preventDefault();
+  const it=OFF.q().find(x=>String(x.id)===a.dataset.q);if(it)window.open(ASK_WEB[a.dataset.askweb](it.prompt.slice(0,4000)),"_blank","noopener");});
 document.addEventListener("click",e=>{const a=e.target.closest?.("[data-askphone]");if(a){e.preventDefault();const it=OFF.q().find(x=>String(x.id)===a.dataset.askphone);if(it)OFF.askPhone(it.prompt,it.id);}});
 document.addEventListener("click",e=>{const r=e.target.closest?.("[data-devreply]");if(r){e.preventDefault();devAim({dev:+r.dataset.devreply});return;}
   if(e.target.closest?.("#devBtn")){e.preventDefault();S.devTo?(S.devTo=null,devLock()):devAim({});}});
@@ -4504,11 +4523,11 @@ function bindLetter(){const b=$("#homeLetter");if(!b)return;const r=homeNow().re
   const s=b.querySelector("#ltShow");if(s)s.onclick=e=>{e.stopPropagation();podToggle({date:r.show.date,url:r.show.url,title:r.show.title});};}
 /* ---------- your tab order: drag in the Mac's sidebar; the first 6 are the iPhone's tab bar, the rest under More ---------- */
 // One fixed order everywhere. iPhone tab bar: Inbox · Calendar · Health · Chat · Goals · Finance · Profile; the rest in the drawer.
-const TAB_DEFAULT=["home","chat","yolkee","tasks","mac","inbox","calendar","notes","health","mac","yolkee","food","shopping","travel","goals","friends","news","money","accounts"];
+const TAB_DEFAULT=["home","chat","yolkee","tasks","mac","inbox","calendar","notes","drive","health","mac","yolkee","food","shopping","travel","goals","friends","news","money","accounts"];
 // Mac sidebar: the five you live in, then everything else under More (folded until you open it)
 const TAB_MAIN=["home","chat","yolkee"];   // the three you live in; every other page is one list below (Mac) or the drawer (iPhone)
-const TAB_GROUPS=[["tasks","mac","inbox","calendar","notes"],["health","money","food","shopping","travel"],["goals","friends","news"],["accounts"]];
-const TAB_LABEL={home:"Home",tasks:"Routines",dev:"Developer",chat:"Chat",inbox:"Inbox",calendar:"Calendar",notes:"Notes",health:"Health",money:"Finance",shopping:"Shopping",food:"Food",yolkee:"Profile",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",mac:"Browser",accounts:"Accounts"};
+const TAB_GROUPS=[["tasks","mac","inbox","calendar","notes","drive"],["health","money","food","shopping","travel"],["goals","friends","news"],["accounts"]];
+const TAB_LABEL={home:"Home",tasks:"Routines",dev:"Developer",chat:"Chat",inbox:"Inbox",calendar:"Calendar",notes:"Notes",drive:"Drive",health:"Health",money:"Finance",shopping:"Shopping",food:"Food",yolkee:"Profile",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",mac:"Browser",accounts:"Accounts"};
 const PHONE_OK=k=>k!=="mac";   // no Browser on the iPhone (your Mac's screen is under Profile → Your Mac)
 let TAB_ORDER=[...TAB_DEFAULT];
 function tabOrder(){return [...TAB_DEFAULT];}   // fixed: the same order for everyone, always
@@ -5653,6 +5672,49 @@ function offlineView(t){
     ${t==="yolkee"&&(sn.meetings||[]).length?`<div class="section"><h3>Recent meeting notes</h3><div class="list">${sn.meetings.map(m=>`<div class="row" style="display:block"><b>${esc(m.title)}</b><ul class="prep-lines">${(m.summary||[]).map(x=>`<li>${esc(x)}</li>`).join("")}${(m.actions||[]).map(a=>`<li>☐ ${esc(a.who)}: ${esc(a.what)}</li>`).join("")}</ul></div>`).join("")}</div></div>`:""}`;
 }
 
+/* ---------- Drive: your Google Drive, from the Google Drive app's folder on the Mac (read-only) ---------- */
+const DRV={root:"0",path:"",q:""};
+const DRV_IC={folder:['#0a84ff','<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
+  doc:['#1a73e8','<path d="M7 3h7l4 4v14H7z"/><path d="M9.5 12h6M9.5 15.5h6M9.5 8.5h3"/>'],sheet:['#188038','<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M5 10h14M5 15h14M10 4v16"/>'],
+  slides:['#f29900','<rect x="4" y="5" width="16" height="12" rx="2"/><path d="M12 17v3M9 20h6"/>'],pdf:['#ea4335','<path d="M7 3h7l4 4v14H7z"/><path d="M9.5 15h5"/>'],
+  image:['#a142f4','<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l5-5 4 4 2-2 3 3"/>'],
+  video:['#ff375f','<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5 21 7.5v9l-5-3"/>'],audio:['#ff9f0a','<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>'],
+  zip:['#8e8e93','<path d="M7 3h10v18H7z"/><path d="M12 5v2M12 9v2M12 13v2"/>'],file:['#8e8e93','<path d="M7 3h7l4 4v14H7z"/>']};
+function drvIcon(k){const [c,p]=DRV_IC[k]||DRV_IC.file;return `<span class="drv-ic" style="background:${c}">${I(p)}</span>`;}
+function drvSize(n){return !n?"":n<1024?`${n} B`:n<1048576?`${Math.round(n/1024)} KB`:n<1073741824?`${(n/1048576).toFixed(1)} MB`:`${(n/1073741824).toFixed(1)} GB`;}
+function drvWhen(t){const d=new Date(t*1000),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})
+  :d.getFullYear()===n.getFullYear()?d.toLocaleDateString("en-US",{month:"short",day:"numeric"}):d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});}
+function drvRow(it,where){const sub=it.dir?"Folder":[drvWhen(it.mtime),drvSize(it.size),where&&it.path.includes("/")?it.path.split("/").slice(0,-1).join(" › "):""].filter(Boolean).join(" · ");
+  return `<div class="row tap drv-row" data-drv="${esc(it.path)}" data-dir="${it.dir?1:""}" data-link="${esc(it.link||"")}" role="button" tabindex="0">${drvIcon(it.kind)}
+    <span class="txt"><b>${esc(it.name)}</b><small>${esc(sub)}</small></span>${it.dir?CHEV:`<button class="pill-btn drv-ask" data-ask="${esc(it.path)}">Ask</button>`}</div>`;}
+async function loadDrive(){
+  const el=$("#v-drive");
+  const qs=`?root=${encodeURIComponent(DRV.root)}&path=${encodeURIComponent(DRV.path)}${DRV.q?`&q=${encodeURIComponent(DRV.q)}`:""}`;
+  let d; try{d=await api("/api/drive"+qs);}catch(e){el.innerHTML=`<div class="large">Drive</div>${failHTML(e)}`;failBind(el,()=>loadDrive());return;}
+  if(!d.installed){el.innerHTML=`<div class="large">Drive</div>
+    <div class="drv-empty">${I('<path d="M7.5 4h9l5 8.5-4.5 7.5h-9L3.5 12.5z"/><path d="M7.5 4 12 12.5M16.5 4 12 12.5M3.5 12.5h17"/>')}
+      <b>Your Google Drive, right here</b><span>Install Google Drive for desktop on your Mac and sign in. Your Drive shows up here by itself, and ${esc(name())} can find and read your files, without your Google password.</span>
+      <a class="btn-wide" href="https://www.google.com/drive/download/" target="_blank" rel="noopener">Get Google Drive for Desktop</a></div>`;return;}
+  if(!d.on){el.innerHTML=`<div class="large">Drive</div><div class="drv-empty"><b>Drive is off</b><span>Let ${esc(name())} read your Google Drive folder.</span>
+    <button class="btn-wide" id="drvOn">Turn On</button></div>`;
+    $("#drvOn").onclick=async()=>{try{await post("/api/switch",{name:"drive",on:true});loadDrive();}catch(e){toast(e.message);}};return;}
+  const acct=d.roots.find(r=>r.id===DRV.root)||d.roots[0];
+  const crumbs=[`<button class="drv-crumb" data-crumb="">My Drive</button>`,...(d.crumbs||[]).map(c=>`<button class="drv-crumb" data-crumb="${esc(c.path)}">${esc(c.name)}</button>`)].join(`<span class="drv-sep">›</span>`);
+  el.innerHTML=`<div class="large">Drive</div>
+    ${d.roots.length>1?`<div class="seg" style="margin:0 16px 10px">${d.roots.map(r=>`<button data-acct="${esc(r.id)}" class="${r.id===acct.id?"on":""}">${esc(r.name)}</button>`).join("")}</div>`:`<p class="foot" style="margin:-4px 16px 10px">${esc(acct.name)}</p>`}
+    <div class="drv-search"><input class="inp" id="drvQ" type="search" placeholder="Search names and what's inside" value="${esc(DRV.q)}" autocomplete="off"></div>
+    ${DRV.q?`<div class="section">${secH(`${d.items.length} found`)}<div class="list">${d.items.length?d.items.map(x=>drvRow(x,true)).join(""):`<div class="row"><span class="txt"><small>Nothing matches “${esc(DRV.q)}”.</small></span></div>`}</div></div>`
+    :`${!DRV.path&&(d.recent||[]).length?`<div class="section">${secH("Recent")}<div class="list">${d.recent.slice(0,6).map(x=>drvRow(x,true)).join("")}</div></div>`:""}
+    <div class="section"><div class="drv-crumbs">${crumbs}</div><div class="list">${d.items.length?d.items.map(x=>drvRow(x,false)).join(""):`<div class="row"><span class="txt"><small>This folder is empty.</small></span></div>`}</div>
+      ${d.more?`<p class="foot">${d.more} more not shown. Search to find them.</p>`:""}</div>`}
+    <p class="foot" style="text-align:center">Read from the Google Drive app on your Mac. ${esc(name())} never changes your files.</p><div style="height:24px"></div>`;
+  let t;const q=$("#drvQ");q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{DRV.q=q.value.trim();loadDrive().then(()=>{const n=$("#drvQ");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});},350);};
+  el.querySelectorAll("[data-acct]").forEach(b=>b.onclick=()=>{DRV.root=b.dataset.acct;DRV.path="";DRV.q="";loadDrive();});
+  el.querySelectorAll("[data-crumb]").forEach(b=>b.onclick=()=>{DRV.path=b.dataset.crumb;loadDrive();});
+  el.querySelectorAll("[data-ask]").forEach(b=>b.onclick=e=>{e.stopPropagation();askChat(`Read “${b.dataset.ask}” in my Google Drive (${acct.name}) and tell me what's in it.`,"Drive");});
+  el.querySelectorAll("[data-drv]").forEach(r=>{const go=()=>{if(r.dataset.dir){DRV.path=r.dataset.drv;DRV.q="";loadDrive();scrollTo(0,0);}else if(r.dataset.link)window.open(r.dataset.link,"_blank","noopener");};
+    r.onclick=go;r.onkeydown=e=>{if(e.key==="Enter")go();};});
+}
 /* ---------- Routines: what Yolkee does again on its own, and what it keeps an eye on ---------- */
 const TASK_IDEAS=[
   {e:"✈️",t:"Flight deals",every:"hours",p:"Watch round-trip flights from my home airport to a city I name, over the next two months. Tell me when one is well under the usual price, with the dates, airline and link."},

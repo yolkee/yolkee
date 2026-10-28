@@ -71,6 +71,7 @@ tuftshealthplan.com
 *.deltadental.com
 *.vsp.com
 www.google.com
+docs.google.com
 feeds.bbci.co.uk
 feeds.npr.org
 news.ycombinator.com

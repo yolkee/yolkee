@@ -421,6 +421,18 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 /* a page's last look, shown while the fresh one comes: it can't be tapped */
 .view.snap{pointer-events:none}
 .pv-row{gap:8px}.pv-show{flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
-.pv-show small{display:block;font-family:var(--mono,ui-monospace,monospace);color:var(--label2);word-break:break-all;-webkit-user-select:text;user-select:text}.pv-copy{flex:none}.pv-copy[hidden]{display:none}.pv-row[data-shown="1"] .pv-val{color:var(--label);font-size:15px}
+.pv-show small{display:block;font-family:var(--mono,ui-monospace,monospace);color:var(--label2);word-break:break-all;-webkit-user-select:text;user-select:text}.pv-copy{flex:none}.pv-copy[hidden]{display:none}
+/* Drive */
+.drv-ic{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;margin-right:12px}
+.drv-ic svg{width:17px;height:17px;stroke:#fff}
+.drv-row .txt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drv-ask{margin-left:8px}
+.drv-search{padding:0 16px 12px}.drv-search .inp{width:100%}
+.drv-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0 12px 8px;font-size:var(--t-sub,15px)}
+.drv-crumb{border:0;background:none;color:var(--tint);font:inherit;padding:4px;cursor:pointer}.drv-crumb:last-child{color:var(--label);font-weight:600}
+.drv-sep{color:var(--label3,#8e8e93)}
+.drv-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:40px 28px}
+.drv-empty>svg{width:56px;height:56px;stroke:var(--tint)}.drv-empty b{font-size:20px}.drv-empty span{color:var(--label2);max-width:34ch}
+.drv-empty .btn-wide{margin-top:8px;text-decoration:none;display:inline-flex;justify-content:center;align-items:center}.pv-row[data-shown="1"] .pv-val{color:var(--label);font-size:15px}
 .so-wait{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg);text-align:center}
 .so-wait b{display:block;font-size:20px;margin-bottom:6px}.so-wait small{color:var(--label2);font-size:15px}

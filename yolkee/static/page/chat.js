@@ -195,7 +195,7 @@ function noDraft(text,aps){const drafts=(aps||[]).filter(a=>a.kind==="send_messa
 // above Send and Place Order: your OK covers exactly what's on the card, nothing else
 const trustLine=k=>`<div class="trust">${I('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>')}<span>${k==="buy"?"Places exactly this order":"Sends exactly this"}</span></div>`;
 function reply(t, happy){
-  if(t.status==="waiting")return `<div class="live off-q"><span>Sends when your Mac is back</span><button data-askphone="${t.offq}">Ask iPhone</button></div>`;
+  if(t.status==="waiting")return `<div class="live off-q"><span>Sends when your Mac is back</span><button data-askphone="${t.offq}">Ask iPhone</button><button data-askweb="claude" data-q="${t.offq}">Claude</button><button data-askweb="chatgpt" data-q="${t.offq}">ChatGPT</button></div>`;
   if(t.phone)return `<div class="they"><div class="bubble" style="white-space:pre-wrap">${linkify(t.result||"")}</div></div><div class="off-by">Answered on this iPhone</div>`;
   const running=t.status==="running"||t.status==="queued", steps=t.steps.filter(s=>s.kind==="tool"&&s.text);
   const others=(S.st?.ais||[]).filter(a=>a!==t.backend), other=others.find(a=>!/^api:/.test(a))||others[0];   // a free AI first; a paid one says so
@@ -542,6 +542,10 @@ async function devLive(el){[...el.querySelectorAll("[data-devlive]")].forEach(pa
     document.querySelectorAll("[data-devlive]").forEach(paintDev);devLock();
     if(ids.some(id=>(S.devLive[id]?.ms||[]).some(m=>["running","queued"].includes(m.status))))devLive.t=setTimeout(tick,3000);};
   devLive.t=setTimeout(tick,50);}
+// the Mac is away: your Claude or ChatGPT, in their app or site, with the question already typed (it goes to them, not to the Mac)
+const ASK_WEB={claude:q=>"https://claude.ai/new?q="+encodeURIComponent(q),chatgpt:q=>"https://chatgpt.com/?q="+encodeURIComponent(q)};
+document.addEventListener("click",e=>{const a=e.target.closest?.("[data-askweb]");if(!a)return;e.preventDefault();
+  const it=OFF.q().find(x=>String(x.id)===a.dataset.q);if(it)window.open(ASK_WEB[a.dataset.askweb](it.prompt.slice(0,4000)),"_blank","noopener");});
 document.addEventListener("click",e=>{const a=e.target.closest?.("[data-askphone]");if(a){e.preventDefault();const it=OFF.q().find(x=>String(x.id)===a.dataset.askphone);if(it)OFF.askPhone(it.prompt,it.id);}});
 document.addEventListener("click",e=>{const r=e.target.closest?.("[data-devreply]");if(r){e.preventDefault();devAim({dev:+r.dataset.devreply});return;}
   if(e.target.closest?.("#devBtn")){e.preventDefault();S.devTo?(S.devTo=null,devLock()):devAim({});}});

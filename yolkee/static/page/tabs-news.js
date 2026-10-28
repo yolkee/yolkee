@@ -1,10 +1,10 @@
 /* ---------- your tab order: drag in the Mac's sidebar; the first 6 are the iPhone's tab bar, the rest under More ---------- */
 // One fixed order everywhere. iPhone tab bar: Inbox · Calendar · Health · Chat · Goals · Finance · Profile; the rest in the drawer.
-const TAB_DEFAULT=["home","chat","yolkee","tasks","mac","inbox","calendar","notes","health","mac","yolkee","food","shopping","travel","goals","friends","news","money","accounts"];
+const TAB_DEFAULT=["home","chat","yolkee","tasks","mac","inbox","calendar","notes","drive","health","mac","yolkee","food","shopping","travel","goals","friends","news","money","accounts"];
 // Mac sidebar: the five you live in, then everything else under More (folded until you open it)
 const TAB_MAIN=["home","chat","yolkee"];   // the three you live in; every other page is one list below (Mac) or the drawer (iPhone)
-const TAB_GROUPS=[["tasks","mac","inbox","calendar","notes"],["health","money","food","shopping","travel"],["goals","friends","news"],["accounts"]];
-const TAB_LABEL={home:"Home",tasks:"Routines",dev:"Developer",chat:"Chat",inbox:"Inbox",calendar:"Calendar",notes:"Notes",health:"Health",money:"Finance",shopping:"Shopping",food:"Food",yolkee:"Profile",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",mac:"Browser",accounts:"Accounts"};
+const TAB_GROUPS=[["tasks","mac","inbox","calendar","notes","drive"],["health","money","food","shopping","travel"],["goals","friends","news"],["accounts"]];
+const TAB_LABEL={home:"Home",tasks:"Routines",dev:"Developer",chat:"Chat",inbox:"Inbox",calendar:"Calendar",notes:"Notes",drive:"Drive",health:"Health",money:"Finance",shopping:"Shopping",food:"Food",yolkee:"Profile",goals:"Goals",friends:"People",travel:"Travel",news:"News",insurance:"Insurance",mac:"Browser",accounts:"Accounts"};
 const PHONE_OK=k=>k!=="mac";   // no Browser on the iPhone (your Mac's screen is under Profile → Your Mac)
 let TAB_ORDER=[...TAB_DEFAULT];
 function tabOrder(){return [...TAB_DEFAULT];}   // fixed: the same order for everyone, always

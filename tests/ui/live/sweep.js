@@ -37,7 +37,7 @@ let where="boot";
    try{b.click();}catch(e){log("Error["+where+"]:",e.message);}await W(380);
    const moved=w.location.hash!==h0;const did=muts!==m0||w.__f!==f0||moved||(w.__opened||0)!==o0;
    if(!did)log("DEAD ["+where+"]");if(moved&&back){w.location.hash=back;await W(900);}return did;};
- const tabs=ONLY.length?ONLY:["chat","inbox","calendar","health","money","shopping","yolkee","goals","travel","news","insurance","mac","accounts","chats","settings"];
+ const tabs=ONLY.length?ONLY:["chat","inbox","calendar","drive","health","money","shopping","yolkee","goals","travel","news","insurance","mac","accounts","chats","settings"];
  for(const t of tabs){where=t;w.location.hash="#/"+t;await W(2200);const v=d.querySelector("#v-"+t);if(!v){log("Error: no view",t);continue;}
    const btns=[...v.querySelectorAll("button,[data-edit],[role=button],.tap")].filter(vis).filter((e,i,a)=>a.indexOf(e)===i);
    log(`== ${t}: ${btns.length} buttons`);if(!btns.length)log("   view text:",v.textContent.replace(/\s+/g," ").trim().slice(0,200));

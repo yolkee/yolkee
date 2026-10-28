@@ -578,6 +578,16 @@ class NewsRoutes:
         log.info("free-times link made: %s min, %s days", minutes, days)
         return web.json_response(out)
 
+    async def drive_view(self, request: web.Request) -> web.Response:
+        """The Drive tab: a folder of your Google Drive (from the Drive app's folder on this Mac), or a search."""
+        from .. import drive
+        q = request.query
+        try:
+            out = await asyncio.to_thread(drive.view, q.get("root", "0"), q.get("path", ""), q.get("q", ""))
+        except LookupError as e:
+            return web.json_response({"error": str(e)}, status=404)
+        return web.json_response(out)
+
     async def booking_group_book(self, request: web.Request) -> web.Response:
         """You picked the time for a group: on your calendar now; the invite to everyone waits for your OK in Chat."""
         from .. import booking
