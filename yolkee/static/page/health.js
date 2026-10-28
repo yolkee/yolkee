@@ -465,7 +465,7 @@ function healthAddSheet(){   // your Apple Health history, a lab report, or an O
       ${wears.length?`<p class="ha-h">Ring or band</p>${wears.map(wtile).join("")}`:""}
       ${IS_PHONE?"":`<p class="ha-drop">Or drop a file here</p>`}</div>`
     :`<div class="ha"><button class="navbtn ha-back" id="haBack">‹ Back</button>
-      <div class="ah-steps"><div><i>1</i><span>On your iPhone, open <b>Health</b> and tap your picture</span></div>
+      <div class="ah-steps"><div><i>1</i><span style="white-space:nowrap">Open <b>Health</b> and tap your picture</span></div>
         <div><i>2</i><span>Tap <b>Export All Health Data</b></span></div>
         <div><i>3</i><span>${IS_PHONE?"<b>Save to Files</b>, then choose it below":"<b>AirDrop</b> it to this Mac, then choose it below"}</span></div></div>
       ${IS_PHONE?`<a class="ha-link" href="x-apple-health://">Open Health</a>`:""}

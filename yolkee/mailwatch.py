@@ -325,6 +325,18 @@ def _collect_mail(st: dict) -> int:
             body = mailindex.read(r["id"], 4000)["body"]
         except Exception:
             body = ""
+        from . import zoomnotes
+        if zoomnotes.topic(r["from"], r.get("subject", "")):     # Zoom's notes from a meeting: into Notes, whole
+            try:
+                full = mailindex.read(r["id"], 20000)["body"]
+            except Exception:
+                full = body
+            try:
+                if zoomnotes.save(r, full):
+                    _note(st, {**r, "src": "email"}, "filtered", "Zoom's meeting notes: saved in Notes")
+                    continue
+            except OSError:
+                pass
         from . import booking
         if booking.is_request(r.get("subject", ""), body):       # someone picked a time from your free-times link
             try:

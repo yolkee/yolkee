@@ -123,7 +123,8 @@ def facts(core, kind: str, now: datetime | None = None) -> dict:
             links.enrich([e for e in evs if e["start"][:10] == focus.isoformat()][:8])
             line = lambda e: {"time": "All day" if e.get("all_day") else _hm(e["start"]), "title": e["title"][:80],
                               "where": (e.get("location") or "")[:50] if not e.get("join") or "http" not in (e.get("location") or "") else e["join"]["app"],
-                              "join": (e.get("join") or {}).get("url", ""), "register": bool((e.get("join") or {}).get("register"))}
+                              "join": (e.get("join") or {}).get("url", ""), "register": bool((e.get("join") or {}).get("register")),
+                              **({} if e.get("all_day") else {"end": (e.get("end") or e["start"])[:16]})}
             past = [e for e in evs if day_of(e) == today.isoformat() and (e.get("end") or e["start"]) <= now.isoformat()]
             f["done_events"] = [line(e) for e in past if not e.get("all_day")][:8]
             f["next_events"] = [line(e) for e in evs if day_of(e) == focus.isoformat()
@@ -418,14 +419,61 @@ def recent(n: int = 14) -> list[dict]:
     return out
 
 
+def _sleep_caught_up(full: dict) -> bool:
+    """This morning's letter told last night's sleep as it was then; a ring or watch that sends the rest of the night
+    later (asleep, awake, asleep again) changes it. Then the letter says the new numbers, in a plain line, and keeps
+    them: every page tells the same night."""
+    if full.get("kind") != "morning" or full.get("date") != date.today().isoformat() or not full.get("sleep"):
+        return False
+    try:
+        from . import health
+        card = health.today_card().get("wear") or {}
+    except Exception:
+        return False
+    now, was = (card.get("values") or {}).get("sleep"), ((full["sleep"].get("numbers") or {}).get("sleep"))
+    if (card.get("days") or {}).get("sleep") != full["date"] or not now or not was or abs(now - was) < 0.25:
+        return False
+    h, m = int(now), round((now - int(now)) * 60)
+    usual = (card.get("usual") or {}).get("sleep")
+    how = "" if not usual else ", about your usual" if abs(now - usual) < 0.5 else ", more than usual" if now > usual else ", a little under your usual"
+    full["sleep"] = {**full["sleep"], "numbers": card.get("values") or {}, "your_usual": card.get("usual") or {},
+                     "how_to_take_today": [f"{a['title']}: {a['text']}" for a in card.get("advice") or []]}
+    full.setdefault("parts", {})["sleep"] = f"{h}h {m}m of sleep last night{how}, once {card.get('source') or 'your ring'} sent the whole night."
+    full["sleep_updated"] = time.time()
+    return True
+
+
+def _over(e: dict, day: str, now: datetime | None = None) -> bool:
+    """A meeting in a letter that has ended. A hard rule, whichever AI wrote the letter: once it's over it isn't
+    shown as coming up. (Letters from before ends were kept: an hour after it started.)"""
+    now = now or datetime.now()
+    if e.get("end"):
+        try:
+            return datetime.fromisoformat(e["end"]) <= now
+        except ValueError:
+            return False
+    try:
+        t = datetime.strptime(f"{day} {e.get('time', '')}".replace(" PM", "PM").replace(" AM", "AM"),
+                              "%Y-%m-%d %I:%M%p" if ":" in e.get("time", "") else "%Y-%m-%d %I%p")
+    except ValueError:
+        return False                                       # "All day", or no time: not a meeting that ends
+    return t + timedelta(hours=1) <= now
+
+
 def latest(max_age: float = 12 * 3600) -> dict | None:
     """The newest report if it's from the last few hours: the home screen shows a row for it."""
     for r in recent(1):
         full = get(r["id"])
+        if full and _sleep_caught_up(full):
+            try:
+                (_dir() / f"{full['id']}.json").write_text(json.dumps(full))
+            except OSError:
+                pass
         if full and time.time() - full.get("made", 0) < max_age:
             out = {"id": full["id"], "kind": full["kind"], "summary": full.get("summary", ""), "letter": full.get("letter", ""),
                    "made": full.get("made", 0), "date": full.get("date", ""), "parts": full.get("parts") or {},
-                   "weather": full.get("weather", ""), "sleep": full.get("sleep"), "events": full.get("next_events") or [],
+                   "weather": full.get("weather", ""), "sleep": full.get("sleep"),
+                   "events": [e for e in full.get("next_events") or [] if full.get("kind") == "evening" or not _over(e, full.get("date", ""))],
                    "plans": full.get("plans_today") or [], "news": full.get("news") or [],
                    "bills": ((full.get("money") or {}).get("bills") or [])[:3], "spent": (full.get("money") or {}).get("total"),
                    "done": full.get("done_events") or [], "did": _in_english(full.get("did") or [])[:5], "body": full.get("body"),

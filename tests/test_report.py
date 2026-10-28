@@ -138,3 +138,30 @@ def test_an_old_reminder_for_a_past_day_isnt_today(tmp_path, monkeypatch):
     f = report.facts(SimpleNamespace(identity=None, db=None), "morning")
     titles = {t["title"]: t["late"] for t in f["todo"]}
     assert "Book club today at 12 PM, Room 2-110" not in titles and titles["Renew passport"] is True
+
+
+def test_the_morning_letter_catches_up_on_sleep(tmp_path, monkeypatch):
+    """The ring sent half the night before the letter was written: when the rest comes, the letter says the new
+    numbers, and keeps them."""
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    from yolkee import health
+    today = date.today().isoformat()
+    rid = f"{today}-morning"
+    (report._dir() / f"{rid}.json").write_text(json.dumps({"id": rid, "kind": "morning", "date": today, "made": time.time(),
+        "sleep": {"from": "Oura", "numbers": {"sleep": 3.98}}, "parts": {"sleep": "A short night, just under four hours."}}))
+    card = {"wear": {"source": "Oura", "values": {"sleep": 7.13, "hrv": 57}, "days": {"sleep": today}, "usual": {"sleep": 6.2}, "advice": []}}
+    monkeypatch.setattr(health, "today_card", lambda: card)
+    got = report.latest()
+    assert got["sleep"]["numbers"]["sleep"] == 7.13 and got["parts"]["sleep"].startswith("7h 8m of sleep last night, more than usual")
+    assert report.get(rid)["sleep"]["numbers"]["sleep"] == 7.13                   # kept
+    card["wear"]["values"]["sleep"] = 7.2                                         # a few minutes more: left as it is
+    assert report.latest()["parts"]["sleep"].startswith("7h 8m")
+
+
+def test_a_meeting_that_ended_leaves_the_letter():
+    """Whichever AI wrote the letter: a meeting that's over is never shown as coming up."""
+    now = datetime(2026, 10, 28, 12, 15)
+    assert report._over({"time": "10:30 AM", "end": "2026-10-28T11:30"}, "2026-10-28", now)
+    assert not report._over({"time": "12 PM", "end": "2026-10-28T13:00"}, "2026-10-28", now)
+    assert report._over({"time": "10:30 AM"}, "2026-10-28", now)                  # an older letter: an hour after it began
+    assert not report._over({"time": "12 PM"}, "2026-10-28", now) and not report._over({"time": "All day"}, "2026-10-28", now)

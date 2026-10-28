@@ -4460,7 +4460,7 @@ function srcIcon(k,sz){const m=(SRC_META[k]||SRC_META.mail)[1], f=SRC_FALL[k]||S
 
 /* ---------- the letter on Home: this morning's (until 2 PM) or tonight's, there to read when you open the app,
    with the morning show one tap away. Read it here; it's also in Chat ---------- */
-function meetingHTML(){const m=S.home?.meeting;if(!m||!m.join)return "";const st=new Date(m.start),mins=Math.round((st-Date.now())/6e4);
+function meetingHTML(){const m=S.home?.meeting;if(!m||!m.join||(m.end&&new Date(m.end)<=Date.now()))return "";   // over: gone, a hard ruleconst st=new Date(m.start),mins=Math.round((st-Date.now())/6e4);
   const when=mins>1?`in ${mins} min`:mins>=-1?"starting now":"on now";
   return `<a class="lt join-now" href="${esc(m.join.url)}" target="_blank" rel="noopener"><span class="lt-row"><span class="lt-i join-ic">${I(VIDEO_I)}</span><span class="lt-t"><b>${esc(m.title)}</b><small>${esc(when)} · ${esc(m.join.app)}</small></span></span><span class="join-pill big"${m.join.register?" data-reg":""}>${m.join.register?"Register":"Join"}</span></a>`;}
 function letterHTML(){const r=homeNow().report;if(!r||!r.letter)return "";
@@ -6679,7 +6679,7 @@ function healthAddSheet(){   // your Apple Health history, a lab report, or an O
       ${wears.length?`<p class="ha-h">Ring or band</p>${wears.map(wtile).join("")}`:""}
       ${IS_PHONE?"":`<p class="ha-drop">Or drop a file here</p>`}</div>`
     :`<div class="ha"><button class="navbtn ha-back" id="haBack">‹ Back</button>
-      <div class="ah-steps"><div><i>1</i><span>On your iPhone, open <b>Health</b> and tap your picture</span></div>
+      <div class="ah-steps"><div><i>1</i><span style="white-space:nowrap">Open <b>Health</b> and tap your picture</span></div>
         <div><i>2</i><span>Tap <b>Export All Health Data</b></span></div>
         <div><i>3</i><span>${IS_PHONE?"<b>Save to Files</b>, then choose it below":"<b>AirDrop</b> it to this Mac, then choose it below"}</span></div></div>
       ${IS_PHONE?`<a class="ha-link" href="x-apple-health://">Open Health</a>`:""}
