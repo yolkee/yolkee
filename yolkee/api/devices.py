@@ -18,6 +18,34 @@ class DeviceRoutes:
             self._mac_name = self._mac_name or "Your Mac"
         return self._mac_name
 
+    async def macs_view(self, request: web.Request) -> web.Response:
+        """This Mac's part (main, window, new), the main Mac if it's a window, and your other Macs with Yolkee."""
+        from .. import macs
+        return web.json_response({**await asyncio.to_thread(macs.view, self.core.db), "here": self.on_mac(request)})
+
+    async def macs_window(self, request: web.Request) -> web.Response:
+        """On this Mac only, before it's set up: open the main Mac's Yolkee from now on."""
+        from .. import macs
+        if not self.on_mac(request):
+            return web.json_response({"error": "Choose this on the Mac itself."}, status=403)
+        if macs.role(self.core.db) == "main":
+            return web.json_response({"error": "This Mac is already set up as your main Mac."}, status=409)
+        body = await request.json()
+        found = await asyncio.to_thread(macs.find, True)
+        m = next((x for x in found if x["url"] == body.get("url") and x["role"] == "main"), None)
+        if not m:
+            return web.json_response({"error": "That Mac isn't reachable right now. Is it on, with Tailscale?"}, status=404)
+        d = macs.become_window(m["url"], m["mac"] if m["mac"] != "Mac" else m["name"])
+        return web.json_response({"ok": True, "main": {"url": d["main_url"], "name": d["main_name"], "online": True}})
+
+    async def macs_own(self, request: web.Request) -> web.Response:
+        """On this Mac only: stop being a window, to set this Mac up as its own."""
+        from .. import macs
+        if not self.on_mac(request):
+            return web.json_response({"error": "Choose this on the Mac itself."}, status=403)
+        macs.stop_window()
+        return web.json_response({"ok": True})
+
     async def devices(self, request: web.Request) -> web.Response:
         from hashlib import sha256
         mine = sha256(request.cookies.get(COOKIE, "").encode()).hexdigest()

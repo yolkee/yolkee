@@ -450,10 +450,15 @@ new MutationObserver(()=>{clearTimeout(heroTop._t);heroTop._t=setTimeout(heroTop
 addEventListener("scroll",()=>{$("#nav").classList.toggle("line",scrollY>2);heroTop();},{passive:true});
 
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+// Opened from another Mac of yours (a window onto this one): the sign-in screen says where the code is
+addEventListener("DOMContentLoaded",()=>{const wm=new URLSearchParams(location.search).get("mac");const p=document.querySelector("#v-login p");
+  if(wm&&p)p.textContent="Type the code from your iPhone: Profile → Devices → Add a Mac.";});
 function deviceLabel(){
   const ua=navigator.userAgent, home=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
   const kind=/iPhone/.test(ua)?"iPhone":/iPad/.test(ua)||IS_IOS&&!/iPhone/.test(ua)&&navigator.maxTouchPoints>1?"iPad":/Android/.test(ua)?"Android phone":/Macintosh/.test(ua)?"Mac":"Computer";
   if(["127.0.0.1","localhost"].includes(location.hostname)) return "This Mac · Yolkee window";
+  const wm=(new URLSearchParams(location.search).get("mac")||"").replace(/[^\w ,.'-]/g,"").slice(0,30);
+  if(wm&&/Macintosh/.test(ua)) return `${wm} · window`;   // another Mac of yours, opening this one
   return kind+(home?" · Home Screen":/CriOS|Chrome\//.test(ua)?" · Chrome":" · Safari");
 }
 async function doLogin(code,opts={}){

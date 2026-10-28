@@ -272,12 +272,13 @@ class TaskRoutes:
 
     # ------------------------------------------------------------------ chats
     async def state(self, request: web.Request) -> web.Response:
-        from .. import brief as _brief
+        from .. import brief as _brief, macs as _macs
         f = self.core.identity.fields()
         return web.json_response({
             "agent": f, "onboarded": self.core.db.get_setting("onboarded") == "1",
             "you": _brief.you_name(self.core.identity) or "",
             "start_done": self.core.db.get_setting("start_done") == "1",
+            "mac_role": _macs.role(self.core.db),             # main, window (it opens your main Mac) or new
             "ais": runners.available(self.cfg), "default_ai": self.cfg.default_backend,
             "ai_labels": {a: runners.label(a) for a in runners.available(self.cfg)},
             "local_hint": self._local_hint(),

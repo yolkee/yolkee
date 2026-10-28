@@ -1,12 +1,24 @@
 /* ---------- Settings ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none"/></svg>';
+// From the iPhone: a code another Mac of yours types in, to open Yolkee here (it keeps nothing; this Mac stays the main one)
+async function addMacSheet(){
+  try{const j=await api("/api/setup/qr"),code=new URL(j.url).searchParams.get("code")||"";
+    sheet({title:"Add a Mac",left:"Done",body:`<div class="section" style="margin-top:14px"><div class="list" style="padding:22px 16px;text-align:center">
+        <small style="color:var(--label2)">Sign-in code · 10 minutes</small><div style="font:700 34px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;margin-top:6px;user-select:all">${esc(code)}</div></div>
+      <div class="list" style="margin-top:12px">
+        <div class="row"><span class="txt"><b>1. On the other Mac, install Yolkee and open it</b><small>It finds ${esc(S.dev?.mac||"your main Mac")} by itself (same Tailscale)</small></span></div>
+        <div class="row"><span class="txt"><b>2. Choose Use ${esc(S.dev?.mac||"your main Mac")}, then Open Yolkee</b></span></div>
+        <div class="row"><span class="txt"><b>3. Type this code</b><small>That Mac keeps nothing; its files aren't read</small></span></div></div></div>`});
+  }catch(e){toast(e.message);}
+}
 async function loadSettings(){
   const el=$("#setBox"); if(!el)return;
   if(!S.setup){try{const c=JSON.parse(store.get("yolkee.settings")||"null");if(c){[S.setup,S.ai,S.dev,S.perms]=c;S.here=S.dev?.here;}}catch{}}
   if(S.setup&&S.ai&&S.dev){try{renderSettings();}catch{}}
   else el.innerHTML=`<div class="empty" style="padding:30px 0">Checking your Mac…</div>`;
   try{ [S.setup,S.ai,S.dev,S.perms]=await Promise.all([api("/api/setup"),api("/api/ai"),api("/api/devices"),api("/api/perms").catch(()=>null),PUSH.refresh()]); S.here=S.dev.here;
-    store.set("yolkee.settings",JSON.stringify([S.setup,S.ai,S.dev,S.perms])); if($("#setBox"))renderSettings(); loadState(); }
+    store.set("yolkee.settings",JSON.stringify([S.setup,S.ai,S.dev,S.perms])); if($("#setBox"))renderSettings(); loadState();
+    api("/api/macs").then(m=>{const had=(S.macs?.mains||[]).length;S.macs=m;if((m.mains||[]).length!==had&&$("#setBox"))renderSettings();}).catch(()=>{}); }   // another main Mac? say so
   catch(e){el.innerHTML=`${failHTML(e)}`;failBind(el,()=>loadSettings());}
 }
 const SW=(id,on,dis)=>`<label class="switch" onclick="event.stopPropagation()"><input type="checkbox" data-sw="${id}" ${on?"checked":""} ${dis?"disabled":""}><span></span></label>`;
@@ -147,10 +159,13 @@ function renderSettings(){
       <div class="list">
         <div class="row">${ico("link")}<span class="txt"><b>Private link</b><small>${esc(linkDone?"On":link.detail)}</small><div class="out" id="out-tailscale"></div></span>
           ${linkDone?`<span class="status ok">✓</span>`:p?`<button class="pill-btn fill" data-action="${p.action}" data-arg="${esc(p.arg||"")}" data-item="tailscale">${esc(p.label)}</button>`:""}</div>
-        <button class="row tap devrow" id="macRow">${ico("mac")}<span class="txt"><b>${esc(D.mac||"Mac")}</b><small>${[D.here?"This device":"Yolkee runs here",permsLine()].filter(Boolean).join(" · ")}</small></span>${CHEV}</button>
-        ${devGroups(D).map((g,i)=>`<button class="row tap devrow" data-devg="${i}">${ico(/Mac|Browser/.test(g.kind)?"mac":"phone")}<span class="txt"><b>${esc(g.kind)}</b><small>${g.current?"This device":"Last used "+when(g.last_seen)}</small></span>${CHEV}</button>`).join("")}
+        <button class="row tap devrow" id="macRow">${ico("mac")}<span class="txt"><b>${esc(D.mac||"Mac")}</b><small>${[D.here?"Main Mac · this device":"Main Mac · reads your mail, calendar and files",permsLine()].filter(Boolean).join(" · ")}</small></span>${CHEV}</button>
+        ${(S.macs?.mains||[]).map(m=>`<div class="row">${ico("mac")}<span class="txt"><b style="color:var(--orange,#ff9500)">${esc(m.mac!=="Mac"?m.mac:m.name)} has its own Yolkee too</b><small>Keep one main Mac, so nothing is done twice: on ${esc(m.name)}, choose Start Over, then Use ${esc(D.mac||"this Mac")}.</small></span></div>`).join("")}
+        ${devGroups(D).map((g,i)=>{const win=g.sessions.some(x=>/ · window$/.test(x.name||""));
+          return `<button class="row tap devrow" data-devg="${i}">${ico(/Mac|Browser/.test(g.kind)?"mac":"phone")}<span class="txt"><b>${esc(g.kind)}</b><small>${[win?"Opens Yolkee here · its files aren't read":"",g.current?"This device":"Last used "+when(g.last_seen)].filter(Boolean).join(" · ")}</small></span>${CHEV}</button>`;}).join("")}
         ${linkDone?`<button class="row tap devrow" id="nodeRow">${ico("mac")}<span class="txt"><b>Computers</b><small>Your other computers</small></span>${CHEV}</button>`:""}
-        ${linkDone?(D.here?`<button class="row tap add-row" id="showQr"><span class="txt"><b style="color:var(--tint)">Add a Device…</b></span>${CHEV}</button>`:""):""}
+        ${linkDone?(D.here?`<button class="row tap add-row" id="showQr"><span class="txt"><b style="color:var(--tint)">Add a Device…</b></span>${CHEV}</button>`
+          :`<button class="row tap add-row" id="addMac"><span class="txt"><b style="color:var(--tint)">Add a Mac…</b><small>Another Mac of yours opens Yolkee here</small></span>${CHEV}</button>`):""}
       </div></div>
 
     <div class="section" data-pf="macset">${stepHead(3,"Mac",mail.status==="ok",null)}
@@ -193,6 +208,7 @@ function renderSettings(){
   $("#addAi").onclick=()=>addAiSheet(subs.filter(i=>!listed.includes(i)),provs.filter(p=>!p.configured));
   const da=$("#defAi"); if(da) da.onclick=()=>actionSheet({title:"Default AI",actions:[{label:(S.st.default_ai==="auto"?"✓ ":"")+"Automatic",fn:()=>setDef("auto")}].concat(live.map(a=>({label:(S.st.default_ai===a?"✓ ":"")+aiLabel(a),fn:()=>setDef(a)}))).concat([{label:"Cancel",style:"cancel"}])});
   const q=$("#showQr"); if(q) q.onclick=showQr;
+  const am=$("#addMac"); if(am) am.onclick=addMacSheet;
   const pa=$("#allowAll"); if(pa) pa.onclick=allowAllSheet;
   {const a=$("#actRow");if(a)a.onclick=()=>activitySheet();const pl=$("#plugRow");if(pl)pl.onclick=()=>pluginsSheet();const sk=$("#skillRow");if(sk)sk.onclick=()=>skillsSheet();
    const nc=$("#nodeRow");if(nc)nc.onclick=()=>computersSheet();}

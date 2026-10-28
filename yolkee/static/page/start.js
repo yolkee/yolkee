@@ -36,9 +36,33 @@ function startShell(inner,{mascot="idle",title="",sub="",primary="Continue",skip
 }
 function startGo(i){clearInterval(ST.timer);ST.dir=i<ST.i?-1:1;ST.i=Math.max(0,Math.min(ST.steps.length-1,i));startDraw();}
 const startSkip=()=>startGo(ST.i+(ST.dir<0&&ST.i>0?-1:1));   // a step with nothing to do steps aside the way you were going (Back keeps going back)
+// Another Mac of yours already has Yolkee: this one can just open it (one main Mac; this one keeps nothing)
+async function macsCheck(){if(ST.macs!==undefined)return ST.macs;try{ST.macs=await api("/api/macs");}catch{ST.macs=null;}return ST.macs;}
+function windowDraw(M){const el=$("#v-start");el.hidden=false;const m=M.main||{},nm=m.name||"your main Mac";
+  el.innerHTML=`<div class="st-body">${yolkee(96,m.online?"happy":"sleep")}<h1>This Mac opens Yolkee on ${esc(nm)}</h1>
+    <p class="sub">${esc(nm)} is your main Mac: your mail, calendar, memory and files are there, and only it does things for you. This ${esc(M.mac||"Mac")} keeps nothing, and its files aren't read.</p>
+    <div class="section"><div class="list">
+      <div class="row">${I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')}<span class="txt"><b>${esc(nm)}</b><small>Main Mac · ${m.online?"online":"not reachable right now"}</small></span></div>
+      <div class="row">${I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')}<span class="txt"><b>This ${esc(M.mac||"Mac")}</b><small>Opens it · nothing is kept here</small></span></div></div>
+    <p class="st-note">The first time, it asks for a code: on your iPhone, open Yolkee, then Profile → Devices → Add a Mac.</p></div></div>
+    <div class="st-foot"><a class="btn-wide" id="wnGo" href="${esc(m.url+"/?mac="+encodeURIComponent(M.mac||"Mac"))}" target="_blank" rel="noopener" style="text-decoration:none;display:flex;justify-content:center;align-items:center">Open Yolkee</a>
+      <button class="linkbtn" id="wnOwn">Set up this Mac as its own instead</button></div>`;
+  $("#wnOwn").onclick=async()=>{if(!confirm(`Set up this Mac as its own Yolkee? Then two Macs would each read your mail. Usually one main Mac is best.`))return;
+    try{await post("/api/macs/own",{});S.st.mac_role="new";ST.macs=undefined;ST.own=true;startGo(0);}catch(e){toast(e.message);}};}
 async function startDraw(){
   const step=ST.steps[ST.i], el=$("#v-start"); el.hidden=false;
   const P=S.start||{};
+  if(S.st?.mac_role==="window"){const M=await macsCheck();if(M?.role==="window")return windowDraw(M);}
+  if(step==="hello"&&!ST.own){const M=await macsCheck(), m=(M?.mains||[])[0];
+    if(m&&M.here&&M.role==="new"){const nm=m.mac&&m.mac!=="Mac"?m.mac:m.name;
+      startShell(`<div class="section"><div class="list"><div class="row">${I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')}<span class="txt"><b>${esc(nm)}</b><small>Your main Mac · ${esc(m.dns.split(".")[0])}</small></span></div></div>
+        <p class="st-note">This Mac then just opens it: it keeps nothing, and never reads this Mac's mail or files. One main Mac means nothing is done twice.</p></div>`,
+        {mascot:"happy",title:`Yolkee is already on your ${nm}`,sub:"Use it as your main Mac?",primary:`Use ${nm}`,skip:false});
+      $(".st-foot").insertAdjacentHTML("beforeend",'<button class="linkbtn" id="stOwn">Set up this Mac as its own</button>');
+      $("#stOwn").onclick=()=>{ST.own=true;startDraw();};
+      $("#stGo").onclick=async()=>{$("#stGo").disabled=true;try{const j=await post("/api/macs/window",{url:m.url});S.st.mac_role="window";ST.macs={...M,role:"window",main:j.main};windowDraw(ST.macs);}
+        catch(e){$("#stGo").disabled=false;$("#stMsg").textContent=e.message;}};
+      return;}}
   if(step==="hello"){
     startShell(`<input class="st-name" id="stYou" placeholder="Your name" autocomplete="given-name" value="${esc(P.name||S.youName||"")}">`,
       {mascot:"happy",title:`Hi, I'm ${P.agent||name()}`,sub:"What should I call you?",skip:false});

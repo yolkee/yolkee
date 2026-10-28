@@ -124,6 +124,9 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/setup/action", self.setup_action)
         r.add_post("/api/switch", self.flip)
         r.add_get("/api/devices", self.devices)
+        r.add_get("/api/macs", self.macs_view)
+        r.add_post("/api/macs/window", self.macs_window)
+        r.add_post("/api/macs/own", self.macs_own)
         r.add_get("/api/perms", self.perms_status)
         r.add_get("/api/accounts", self.accounts_view)
         r.add_post("/api/sites/signin", self.sites_signin)
@@ -878,7 +881,9 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         job = self.__dict__.get("_dev_job") or {}
         upd = ({"kind": job.get("kind"), "step": job.get("step", ""), "pct": job.get("pct", 0), "at": job.get("at", 0)}
                if authed and job and not job.get("done") else None)            # an update going on: everyone sees how far
-        return web.json_response({"ok": True, "authed": authed, "locked": authed and self.locked(request, touch=False),
+        from . import macs
+        you = {"role": macs.role(self.core.db), "mac": await asyncio.to_thread(macs.model)}   # your other Macs ask this
+        return web.json_response({"ok": True, "yolkee": you, "authed": authed, "locked": authed and self.locked(request, touch=False),
                                   **({"build": devmode.build_id()} if authed else {}), **({"upd": upd} if upd else {})})
 
     def locked(self, request: web.Request, touch: bool = True) -> bool:
