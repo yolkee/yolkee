@@ -2575,6 +2575,10 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .drv-logo{display:block;width:30px;height:30px}.drv-logo svg{width:100%;height:100%;display:block}.drv-logo.big{width:56px;height:56px}
 .pf-saved{text-align:center;margin:0 16px 10px}
 #v-drive p.foot{font-size:var(--t-footnote);color:var(--label2);line-height:1.35}
+.pf-det>summary{list-style:none;border-radius:var(--r-lg);background:var(--cell);box-shadow:var(--card-shadow)}.pf-det>summary::-webkit-details-marker{display:none}
+.pf-det>summary small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf-det>summary .pf-n{margin-right:6px}
+.pf-chev{display:inline-flex;transition:transform .2s}.pf-det[open] .pf-chev{transform:rotate(90deg)}.pf-det[open]>summary{border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:none}
+.pf-det .pf-list{border-radius:0 0 var(--r-lg) var(--r-lg);margin-top:0}
 </style>
 </head>
 <body>
@@ -4772,9 +4776,9 @@ async function loadTravel(){
   const row=t=>`<button class="row tap" data-trip="${t.id}">${tripIc(((t.items||[]).find(i=>i.kind==="flight")||(t.items||[])[0]||{}).kind||"flight")}<span class="txt"><b>${esc(t.title||t.place)}</b><small>${esc([tripDates(t),sum(t)].filter(Boolean).join(" · "))}</small></span><span class="val">${esc(when(t))}</span>${CHEV}</button>`;
   const nx=up.find(t=>days(t)!=null&&days(t)<=60);
   el.innerHTML=`<div class="large">Travel${titleQuiz("trQuiz",!!L.prefs?.quiz_at,"How do you like to travel?")}</div>
+    ${prefsCard("travel",L.prefs,L.learned,L.suggest)}
     ${nx?`<div class="tr-next"><small>${esc(when(nx))}</small><h2>${esc(nx.place||nx.title)}</h2><p>${esc([tripDates(nx),sum(nx)].filter(Boolean).join(" · "))}</p>
       <div class="tr-chips"><button data-tx="pack">🧳 Pack for me</button><button data-tx="weather">☀️ Weather</button><button data-tx="todo">📍 Things to do</button><button data-tx="eat">🍜 Where to eat</button><button data-tx="open">Details</button></div></div>`:""}
-    ${prefsCard("travel",L.prefs,L.learned,L.suggest)}
     ${up.length?`<div class="section">${secH("Coming Up")}<div class="list">${up.map(t=>edRow(`trip|${t.id}|${esc(t.title||t.place)}`,row(t))).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
   $("#trQuiz").onclick=()=>travelQuiz(L);
@@ -6019,10 +6023,10 @@ async function submit(spoken,isVoice,label){
   if((typeof spoken!=="string"||isVoice)&&prompt&&!label&&!S.atts.length){   // typed or said on a page: Yolkee knows which page
     if(tab()==="shopping"){if(typeof spoken!=="string"){input.value="";grow();}return shopGuide(prompt);}   // Shopping: what you need → guided picks
     const p=pageAsk(tab(),prompt);if(p){label=prompt;prompt=p;}}
-  if(!/^#\/chat\/\d+/.test(location.hash)){   // typed on Home or another page: you land in the conversation it goes to, never Chat's empty home
-    const id=S.chatId||S.mainChat;
-    if(id){setChat(id);S.chatNew=false;history.replaceState(null,"","#/chat/"+id);route();}
-    else if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}}
+  let fresh=false;
+  if(!/^#\/chat\/(\d+|main)/.test(location.hash)){   // asked on Home, Chat's start or another page: a new conversation, never an old one, and you're in it at once
+    fresh=true;setChat(null);S.chat=null;S.chatNew=true;S.msgs=[];
+    if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}}
   if(navigator.geolocation&&!LOC.on()&&NEEDS_LOC.test(prompt)&&Date.now()-(+store.get("yolkee.locask")||0)>864e5) await askLocation();
   if(S.atts.some(a=>!a.id)) return toast("Still uploading…");
   S.sending=true; $("#send").disabled=true;
@@ -6034,8 +6038,8 @@ async function submit(spoken,isVoice,label){
   try{
     const location=await Promise.race([LOC.now(),new Promise(r=>setTimeout(()=>r(null),1200))]).catch(()=>null);
     SND.play("sent");
-    const made=await post("/api/tasks",{prompt,chat_id:S.chatId||undefined,main:!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||undefined,opener:op||undefined});
-    if(!S.chatId&&made.chat_id){setChat(made.chat_id);S.mainChat=S.mainChat||made.chat_id;S.chatNew=false;history.replaceState(null,"","#/chat/"+made.chat_id);paint();}
+    const made=await post("/api/tasks",{prompt,chat_id:fresh?undefined:S.chatId||undefined,new_chat:fresh||undefined,main:!fresh&&!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||undefined,opener:op||undefined});
+    if((fresh||!S.chatId)&&made.chat_id){setChat(made.chat_id);if(!fresh)S.mainChat=S.mainChat||made.chat_id;S.chatNew=false;memDrop?.("/api/chats");history.replaceState(null,"","#/chat/"+made.chat_id);paint();}
     if(isVoice&&made?.id)S.voiceTasks.add(made.id);
     await loadChat();loadSideChats();
   }catch(e){S.msgs=S.msgs.filter(x=>x!==temp);renderChat();toast("Couldn't send: "+e.message);if(typeof spoken!=="string"&&!input.value)input.value=prompt;
@@ -6862,8 +6866,12 @@ const PF={
     ["notes","Notes","multi",["Nonstop only","No red-eyes","Quiet room","High floor","Early check-in","Late checkout"]]]};
 function prefsCard(kind,prefs,learned,sug){const L=PF[kind],has=k=>{const v=prefs[k];return Array.isArray(v)?v.length:!!v;};
   const val=k=>{const v=prefs[k];return Array.isArray(v)?v.join(", "):v||"";}, sg=k=>((sug||{})[k]||[]).slice(0,3).join(", ");
-  return `<div class="section">${secH("Your Preferences")}<div class="list">${L.map(([k,l])=>`<button class="row tap pf-row" data-pf="${kind}|${k}"><span class="txt"><b>${esc(l)}</b></span>
-    <span class="val ${has(k)?"":"pf-empty"}">${has(k)?esc(val(k)):`Add${((sug||{})[k]||[]).length?` <i class="pf-n">✦ ${((sug||{})[k]||[]).length}</i>`:""}`}</span>${CHEV}</button>`).join("")}</div></div>`;}
+  // folded into one line at the top: you set them once and rarely look; tap to see and change them
+  const set=L.filter(([k])=>has(k)), n=L.reduce((a,[k])=>a+((sug||{})[k]||[]).length,0);
+  const sum=set.length?set.slice(0,3).map(([k])=>val(k)).join(" · "):"Not set yet";
+  return `<div class="section pf-fold"><details class="pf-det"><summary class="row tap"><span class="txt"><b>Your Preferences</b><small>${esc(sum)}</small></span>
+    ${n&&set.length<L.length?`<i class="pf-n">✦ ${n}</i>`:""}<span class="pf-chev">${CHEV}</span></summary><div class="list pf-list">${L.map(([k,l])=>`<button class="row tap pf-row" data-pf="${kind}|${k}"><span class="txt"><b>${esc(l)}</b></span>
+    <span class="val ${has(k)?"":"pf-empty"}">${has(k)?esc(val(k)):`Add${((sug||{})[k]||[]).length?` <i class="pf-n">✦ ${((sug||{})[k]||[]).length}</i>`:""}`}</span>${CHEV}</button>`).join("")}</div></details></div>`;}
 function bindPrefs(el,kind,prefs,sug,reload){el.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{const [,k]=b.dataset.pf.split("|");prefSheet(kind,k,prefs,sug,reload);});}
 function prefSheet(kind,k,prefs,sugAll,reload){const [,label,type,opt]=PF[kind].find(x=>x[0]===k);const v=prefs[k], from=kind==="shopping"?"orders":"trips";
   const sug=(sugAll||{})[k]||[];
@@ -6995,11 +7003,11 @@ async function loadFood(){
   let d; try{d=await api("/api/food");}catch(e){el.innerHTML=`<div class="large">Food</div>${failHTML(e)}`;failBind(el,()=>loadFood());return;}
   if(tab()!=="food")return; FOODV=d; const P=d.prefs||{}, done=!!P.quiz_at, al=P.allergies||[];
   el.innerHTML=`<div class="large">Food${titleQuiz("fqGo",done,"What do you love to eat?")}</div>
+    ${prefsCard("food",P,{},{})}
     ${al.length?`<div class="fq-allergy">${I('<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>')}<span><b>Allergic to ${esc(al.join(", "))}</b><small>${esc(name())} will never suggest these.</small></span></div>`:""}
     <div class="nb-acts"><button class="nb-act" id="fdLog"><span class="nb-ai" style="background:#ff9f0a">${I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}</span><span><b>Log a Meal</b></span></button>
       <button class="nb-act" id="fdPlan"><span class="nb-ai" style="background:#5e5ce6">${I(AA_SPARK)}</span><span><b>Plan Meals</b></span></button></div>
     ${foodToday(d.meals)}
-    ${prefsCard("food",P,{},{})}
     <div style="height:28px"></div>`;
   bindPrefs(el,"food",P,{},()=>loadFood());
   $("#fqGo").onclick=()=>foodQuiz();
@@ -7292,12 +7300,12 @@ async function loadShopping(){
       <span class="us-r">${u.total?`<em>${esc(u.total)}</em>`:""}<button class="us-go" data-usgo="${esc(u.id)}">Order Again</button></span>
       <button class="us-x" data-usx="${esc(u.id)}" aria-label="Remove">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`;
   el.innerHTML=`<div class="large">Shopping${titleQuiz("shQuiz",!!d.prefs?.quiz_at,"How do you like to shop?")}</div>
+    ${prefsCard("shopping",d.prefs,d.learned,d.suggest)}
     ${US.length?`<div class="section">${secH("Order Again")}<div class="us-list">${US.slice(0,6).map(usCard).join("")}</div></div>`:""}
     ${srch.length?`<div class="section">${secH("Picks")}<div class="list">${srch.map(srRow).join("")}</div></div>`:""}
     <div class="section" id="shStores">${secH("Stores")}<div class="list">${(SH_STORES||[]).map(s=>`<button class="row tap" data-store="${esc(s.id)}">${siteBadge(s.site,30)}
         <span class="txt"><b>${esc(s.name)}</b><small>${esc([s.site,s.can.includes("cart")?"Search and cart":"Search"].join(" · "))}</small></span>${CHEV}</button>`).join("")}
       <button class="row tap add-row" id="shAddStore"><span class="txt"><b style="color:var(--tint)">Add a Store…</b><small>${SH_STORES.length?"":`Shops that answer AI assistants: ${esc(name())} searches them directly`}</small></span>${CHEV}</button></div></div>
-    ${prefsCard("shopping",d.prefs,d.learned,d.suggest)}
     ${pk.length||live.length?`<div class="section">${secH("Orders")}<div class="sh-cards">${live.map(o=>shSwipe(odCard(o),"o",o.id)).join("")}${pk.map(x=>shSwipe(pkCard(x),"p",x.id,x.status)).join("")}</div>
       <p class="sh-hint">${IS_PHONE?"Swipe right when it's here, left if it isn't":"Right-click an order when it's here, or if it isn't"}</p></div>`:""}
     <div style="height:28px"></div>`;

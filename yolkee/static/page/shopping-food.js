@@ -59,8 +59,12 @@ const PF={
     ["notes","Notes","multi",["Nonstop only","No red-eyes","Quiet room","High floor","Early check-in","Late checkout"]]]};
 function prefsCard(kind,prefs,learned,sug){const L=PF[kind],has=k=>{const v=prefs[k];return Array.isArray(v)?v.length:!!v;};
   const val=k=>{const v=prefs[k];return Array.isArray(v)?v.join(", "):v||"";}, sg=k=>((sug||{})[k]||[]).slice(0,3).join(", ");
-  return `<div class="section">${secH("Your Preferences")}<div class="list">${L.map(([k,l])=>`<button class="row tap pf-row" data-pf="${kind}|${k}"><span class="txt"><b>${esc(l)}</b></span>
-    <span class="val ${has(k)?"":"pf-empty"}">${has(k)?esc(val(k)):`Add${((sug||{})[k]||[]).length?` <i class="pf-n">✦ ${((sug||{})[k]||[]).length}</i>`:""}`}</span>${CHEV}</button>`).join("")}</div></div>`;}
+  // folded into one line at the top: you set them once and rarely look; tap to see and change them
+  const set=L.filter(([k])=>has(k)), n=L.reduce((a,[k])=>a+((sug||{})[k]||[]).length,0);
+  const sum=set.length?set.slice(0,3).map(([k])=>val(k)).join(" · "):"Not set yet";
+  return `<div class="section pf-fold"><details class="pf-det"><summary class="row tap"><span class="txt"><b>Your Preferences</b><small>${esc(sum)}</small></span>
+    ${n&&set.length<L.length?`<i class="pf-n">✦ ${n}</i>`:""}<span class="pf-chev">${CHEV}</span></summary><div class="list pf-list">${L.map(([k,l])=>`<button class="row tap pf-row" data-pf="${kind}|${k}"><span class="txt"><b>${esc(l)}</b></span>
+    <span class="val ${has(k)?"":"pf-empty"}">${has(k)?esc(val(k)):`Add${((sug||{})[k]||[]).length?` <i class="pf-n">✦ ${((sug||{})[k]||[]).length}</i>`:""}`}</span>${CHEV}</button>`).join("")}</div></details></div>`;}
 function bindPrefs(el,kind,prefs,sug,reload){el.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{const [,k]=b.dataset.pf.split("|");prefSheet(kind,k,prefs,sug,reload);});}
 function prefSheet(kind,k,prefs,sugAll,reload){const [,label,type,opt]=PF[kind].find(x=>x[0]===k);const v=prefs[k], from=kind==="shopping"?"orders":"trips";
   const sug=(sugAll||{})[k]||[];
@@ -192,11 +196,11 @@ async function loadFood(){
   let d; try{d=await api("/api/food");}catch(e){el.innerHTML=`<div class="large">Food</div>${failHTML(e)}`;failBind(el,()=>loadFood());return;}
   if(tab()!=="food")return; FOODV=d; const P=d.prefs||{}, done=!!P.quiz_at, al=P.allergies||[];
   el.innerHTML=`<div class="large">Food${titleQuiz("fqGo",done,"What do you love to eat?")}</div>
+    ${prefsCard("food",P,{},{})}
     ${al.length?`<div class="fq-allergy">${I('<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>')}<span><b>Allergic to ${esc(al.join(", "))}</b><small>${esc(name())} will never suggest these.</small></span></div>`:""}
     <div class="nb-acts"><button class="nb-act" id="fdLog"><span class="nb-ai" style="background:#ff9f0a">${I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}</span><span><b>Log a Meal</b></span></button>
       <button class="nb-act" id="fdPlan"><span class="nb-ai" style="background:#5e5ce6">${I(AA_SPARK)}</span><span><b>Plan Meals</b></span></button></div>
     ${foodToday(d.meals)}
-    ${prefsCard("food",P,{},{})}
     <div style="height:28px"></div>`;
   bindPrefs(el,"food",P,{},()=>loadFood());
   $("#fqGo").onclick=()=>foodQuiz();
@@ -489,12 +493,12 @@ async function loadShopping(){
       <span class="us-r">${u.total?`<em>${esc(u.total)}</em>`:""}<button class="us-go" data-usgo="${esc(u.id)}">Order Again</button></span>
       <button class="us-x" data-usx="${esc(u.id)}" aria-label="Remove">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`;
   el.innerHTML=`<div class="large">Shopping${titleQuiz("shQuiz",!!d.prefs?.quiz_at,"How do you like to shop?")}</div>
+    ${prefsCard("shopping",d.prefs,d.learned,d.suggest)}
     ${US.length?`<div class="section">${secH("Order Again")}<div class="us-list">${US.slice(0,6).map(usCard).join("")}</div></div>`:""}
     ${srch.length?`<div class="section">${secH("Picks")}<div class="list">${srch.map(srRow).join("")}</div></div>`:""}
     <div class="section" id="shStores">${secH("Stores")}<div class="list">${(SH_STORES||[]).map(s=>`<button class="row tap" data-store="${esc(s.id)}">${siteBadge(s.site,30)}
         <span class="txt"><b>${esc(s.name)}</b><small>${esc([s.site,s.can.includes("cart")?"Search and cart":"Search"].join(" · "))}</small></span>${CHEV}</button>`).join("")}
       <button class="row tap add-row" id="shAddStore"><span class="txt"><b style="color:var(--tint)">Add a Store…</b><small>${SH_STORES.length?"":`Shops that answer AI assistants: ${esc(name())} searches them directly`}</small></span>${CHEV}</button></div></div>
-    ${prefsCard("shopping",d.prefs,d.learned,d.suggest)}
     ${pk.length||live.length?`<div class="section">${secH("Orders")}<div class="sh-cards">${live.map(o=>shSwipe(odCard(o),"o",o.id)).join("")}${pk.map(x=>shSwipe(pkCard(x),"p",x.id,x.status)).join("")}</div>
       <p class="sh-hint">${IS_PHONE?"Swipe right when it's here, left if it isn't":"Right-click an order when it's here, or if it isn't"}</p></div>`:""}
     <div style="height:28px"></div>`;

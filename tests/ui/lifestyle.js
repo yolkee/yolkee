@@ -24,7 +24,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  const secs=()=>[...v.children].map(x=>x.id||(x.querySelector("h3,.ed-h")||x).textContent.trim().slice(0,30));
  ok(v.querySelector(":scope>.large #shQuiz")&&/How do you like to shop/.test(v.querySelector(".large").textContent)&&!v.querySelector(".fq-hero"),"the quiz rides in the Shopping title card, no second banner");
  ok(!/Recent Orders/.test(v.textContent)&&!/About You/.test(v.textContent),"no order history: this page is about how to shop for you");
- const order=secs().join("|");ok(/^Shopping.*\|Your Preferences.*Orders/.test(order),"title + quiz → your preferences → orders ("+order+")");
+ const order=secs().join("|");ok(/^Shopping[\s\S]*\|Your Preferences[\s\S]*Orders/.test(order),"title + quiz → your preferences → orders ("+order+")");
  ok(/Arriving Tue/.test(v.textContent),"packages show when they arrive");
  v.querySelector("#shQuiz").click();await W(400);
  const card=()=>top().querySelector(".fq-card");
@@ -43,7 +43,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  ok(b&&b.sizes==="Tops M · Pants 30 · Shoes 9"&&b.brands.includes("Uniqlo")&&b.brands.includes("Nike")&&b.interests.join()==="Electronics"&&b.budget==="Balanced"&&/Free returns/.test(b.notes)&&b.quiz,"saved as your shopping preferences");
  w.location.hash="#/travel";await W(900);v=d.querySelector("#v-travel");
  ok(v.querySelector(":scope>.large #trQuiz")&&!v.querySelector(".fq-hero"),"the quiz rides in the Travel title card");
- const o2=secs().join("|");ok(/^Travel.*\|Your Preferences.*Coming Up/.test(o2)&&!/Last 6 Months/.test(v.textContent),"quiz → preferences → coming up; no past trips ("+o2+")");
+ const o2=secs().join("|");ok(/^Travel[\s\S]*\|Your Preferences[\s\S]*Coming Up/.test(o2)&&!/Last 6 Months/.test(v.textContent),"quiz → preferences → coming up; no past trips ("+o2+")");
  v.querySelector("#trQuiz").click();await W(400);
  ok(/home airport/.test(card().textContent)&&top().querySelector('[data-v="SFO"]')&&/✦ SFO/.test(card().textContent),"home airport: tap the suggestion");
  top().querySelector('[data-v="SFO"]').click();top().querySelector("[data-next]").click();await W(350);

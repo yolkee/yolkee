@@ -20,9 +20,9 @@ async function loadTravel(){
   const row=t=>`<button class="row tap" data-trip="${t.id}">${tripIc(((t.items||[]).find(i=>i.kind==="flight")||(t.items||[])[0]||{}).kind||"flight")}<span class="txt"><b>${esc(t.title||t.place)}</b><small>${esc([tripDates(t),sum(t)].filter(Boolean).join(" · "))}</small></span><span class="val">${esc(when(t))}</span>${CHEV}</button>`;
   const nx=up.find(t=>days(t)!=null&&days(t)<=60);
   el.innerHTML=`<div class="large">Travel${titleQuiz("trQuiz",!!L.prefs?.quiz_at,"How do you like to travel?")}</div>
+    ${prefsCard("travel",L.prefs,L.learned,L.suggest)}
     ${nx?`<div class="tr-next"><small>${esc(when(nx))}</small><h2>${esc(nx.place||nx.title)}</h2><p>${esc([tripDates(nx),sum(nx)].filter(Boolean).join(" · "))}</p>
       <div class="tr-chips"><button data-tx="pack">🧳 Pack for me</button><button data-tx="weather">☀️ Weather</button><button data-tx="todo">📍 Things to do</button><button data-tx="eat">🍜 Where to eat</button><button data-tx="open">Details</button></div></div>`:""}
-    ${prefsCard("travel",L.prefs,L.learned,L.suggest)}
     ${up.length?`<div class="section">${secH("Coming Up")}<div class="list">${up.map(t=>edRow(`trip|${t.id}|${esc(t.title||t.place)}`,row(t))).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
   $("#trQuiz").onclick=()=>travelQuiz(L);

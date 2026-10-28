@@ -188,10 +188,10 @@ async function submit(spoken,isVoice,label){
   if((typeof spoken!=="string"||isVoice)&&prompt&&!label&&!S.atts.length){   // typed or said on a page: Yolkee knows which page
     if(tab()==="shopping"){if(typeof spoken!=="string"){input.value="";grow();}return shopGuide(prompt);}   // Shopping: what you need → guided picks
     const p=pageAsk(tab(),prompt);if(p){label=prompt;prompt=p;}}
-  if(!/^#\/chat\/\d+/.test(location.hash)){   // typed on Home or another page: you land in the conversation it goes to, never Chat's empty home
-    const id=S.chatId||S.mainChat;
-    if(id){setChat(id);S.chatNew=false;history.replaceState(null,"","#/chat/"+id);route();}
-    else if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}}
+  let fresh=false;
+  if(!/^#\/chat\/(\d+|main)/.test(location.hash)){   // asked on Home, Chat's start or another page: a new conversation, never an old one, and you're in it at once
+    fresh=true;setChat(null);S.chat=null;S.chatNew=true;S.msgs=[];
+    if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}}
   if(navigator.geolocation&&!LOC.on()&&NEEDS_LOC.test(prompt)&&Date.now()-(+store.get("yolkee.locask")||0)>864e5) await askLocation();
   if(S.atts.some(a=>!a.id)) return toast("Still uploading…");
   S.sending=true; $("#send").disabled=true;
@@ -203,8 +203,8 @@ async function submit(spoken,isVoice,label){
   try{
     const location=await Promise.race([LOC.now(),new Promise(r=>setTimeout(()=>r(null),1200))]).catch(()=>null);
     SND.play("sent");
-    const made=await post("/api/tasks",{prompt,chat_id:S.chatId||undefined,main:!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||undefined,opener:op||undefined});
-    if(!S.chatId&&made.chat_id){setChat(made.chat_id);S.mainChat=S.mainChat||made.chat_id;S.chatNew=false;history.replaceState(null,"","#/chat/"+made.chat_id);paint();}
+    const made=await post("/api/tasks",{prompt,chat_id:fresh?undefined:S.chatId||undefined,new_chat:fresh||undefined,main:!fresh&&!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||undefined,opener:op||undefined});
+    if((fresh||!S.chatId)&&made.chat_id){setChat(made.chat_id);if(!fresh)S.mainChat=S.mainChat||made.chat_id;S.chatNew=false;memDrop?.("/api/chats");history.replaceState(null,"","#/chat/"+made.chat_id);paint();}
     if(isVoice&&made?.id)S.voiceTasks.add(made.id);
     await loadChat();loadSideChats();
   }catch(e){S.msgs=S.msgs.filter(x=>x!==temp);renderChat();toast("Couldn't send: "+e.message);if(typeof spoken!=="string"&&!input.value)input.value=prompt;
