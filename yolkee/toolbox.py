@@ -389,7 +389,7 @@ GROUP_WORDS = {
     "goals": r"goal|habit|plan for|目标",
     "trips": r"trip|travel|flight|hotel|packing|itinerary|旅行",
     "home": r"shortcut|lights|scene|focus|homekit|package|pickup",
-    "apps": r"github|notion|linear|jira|slack|app\b|connected app",
+    "apps": r"github|notion|linear|jira|slack|app\b|connected app|shop|buy|order|store|cart|买|购物",
     "nodes": r"computer|\bpc\b|laptop|desktop|server|machine|linux|windows|ubuntu|raspberry|other mac|电脑|服务器",
     "takeover": r"captcha|2fa|two-factor|code prompt",
 }
@@ -1312,8 +1312,13 @@ def apps_call(ctx: Ctx, app: str, tool: str, arguments: dict | None = None) -> s
     if ctx.tainted() and arguments:                        # after private data, nothing goes to a third-party app
         return ("This task read private data, so Yolkee doesn't send anything to other apps now. Tell the user what "
                 "you'd look up, and they can ask again in a new chat.")
+    from . import stores
+    if stores.is_store(app) and stores.pays(tool):          # paying is never a store's own tool
+        return ("Don't pay through the store's tools. Open the checkout page (get_checkout gives its link) in your "
+                "browser and use browser_request_purchase: the user approves the total there, with their card's limits.")
     out = _ap().apps_call(ctx.task_id, app, tool, arguments or {})
-    ctx.taint()                                            # what came back may be private too
+    if not stores.is_store(app):                           # a store's catalog is public: searching it again is fine
+        ctx.taint()                                        # what came back from any other app may be private too
     return out
 
 

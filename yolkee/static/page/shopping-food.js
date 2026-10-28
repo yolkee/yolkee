@@ -445,7 +445,28 @@ const AA_PAGES={
 // a line Yolkee noticed, under a page's title (with one tap to ask about it)
 function pageNote(line,act){if(!line)return "";AA_REG.pgNote=act;return `<p class="aa-note pg-note">${line}${act?`<button type="button" data-pgn>${esc(act.label)}</button>`:""}</p>`;}
 document.addEventListener("click",e=>{if(e.target.closest?.("[data-pgn]"))AA_REG.pgNote?.fn();});
+/* stores that answer AI assistants (a Shopify store's catalog and cart): added by their website (stores.py) */
+let SH_STORES=[];
+function addStoreSheet(){
+  sheet({title:"Add a Store",left:"Cancel",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
+      <input class="inp" id="stSite" type="url" placeholder="shop.example.com" autocomplete="off" autocapitalize="off"></div>
+      <p class="foot" style="margin:8px 16px">${esc(name())} looks for the store's own connection for AI assistants. Paying still waits for your OK, on the store's page.</p>
+      <p class="foot" id="stErr" style="color:var(--red);margin:4px 16px" hidden></p>
+      <div style="padding:8px 16px 20px"><button class="btn-wide" id="stGo">Add</button></div></div>`,
+    onOpen:(sh,close)=>{const go=sh.querySelector("#stGo"),err=sh.querySelector("#stErr"),inp=sh.querySelector("#stSite");inp.focus();
+      const run=async()=>{err.hidden=true;go.disabled=true;go.textContent="Looking…";
+        try{const r=await post("/api/stores",{site:inp.value.trim()});close();toast(`${r.store.name} added`,true);loadShopping();}
+        catch(e){err.textContent=e.message;err.hidden=false;go.disabled=false;go.textContent="Add";}};
+      go.onclick=run;inp.onkeydown=e=>{if(e.key==="Enter")run();};}});
+}
+function storeSheet(s){if(!s)return;
+  actionSheet({message:`${s.name} · ${s.site}`,actions:[
+    {label:`Shop at ${s.name}`,fn:()=>{S.compOpen=true;compSync();input.value=`At ${s.name}, find `;setTimeout(()=>{input.focus();input.setSelectionRange(input.value.length,input.value.length);},30);}},   // you say what
+    {label:"Remove",style:"destructive",fn:async()=>{try{await del("/api/stores/"+encodeURIComponent(s.id));loadShopping();}catch(e){toast(e.message);}}},
+    {label:"Cancel",style:"cancel"}]});
+}
 async function loadShopping(){
+  try{SH_STORES=(await api("/api/stores")).stores||[];}catch{SH_STORES=SH_STORES||[];}
   const el=$("#v-shopping");
   let d,US=[]; try{[d,SHOP,US]=await Promise.all([api("/api/purchases"),api("/api/shopping").catch(()=>SHOP||{}),api("/api/usuals").then(j=>j.usuals||[]).catch(()=>[])]);}catch(e){el.innerHTML=`<div class="large">Shopping</div>${failHTML(e)}`;failBind(el,()=>loadShopping());return;}
   if(tab()!=="shopping")return; SHOPV=d; SHOP=SHOP||{};
@@ -470,11 +491,16 @@ async function loadShopping(){
   el.innerHTML=`<div class="large">Shopping${titleQuiz("shQuiz",!!d.prefs?.quiz_at,"How do you like to shop?")}</div>
     ${US.length?`<div class="section">${secH("Order Again")}<div class="us-list">${US.slice(0,6).map(usCard).join("")}</div></div>`:""}
     ${srch.length?`<div class="section">${secH("Picks")}<div class="list">${srch.map(srRow).join("")}</div></div>`:""}
+    <div class="section" id="shStores">${secH("Stores")}<div class="list">${(SH_STORES||[]).map(s=>`<button class="row tap" data-store="${esc(s.id)}">${siteBadge(s.site,30)}
+        <span class="txt"><b>${esc(s.name)}</b><small>${esc([s.site,s.can.includes("cart")?"Search and cart":"Search"].join(" · "))}</small></span>${CHEV}</button>`).join("")}
+      <button class="row tap add-row" id="shAddStore"><span class="txt"><b style="color:var(--tint)">Add a Store…</b><small>${SH_STORES.length?"":`Shops that answer AI assistants: ${esc(name())} searches them directly`}</small></span>${CHEV}</button></div></div>
     ${prefsCard("shopping",d.prefs,d.learned,d.suggest)}
     ${pk.length||live.length?`<div class="section">${secH("Orders")}<div class="sh-cards">${live.map(o=>shSwipe(odCard(o),"o",o.id)).join("")}${pk.map(x=>shSwipe(pkCard(x),"p",x.id,x.status)).join("")}</div>
       <p class="sh-hint">${IS_PHONE?"Swipe right when it's here, left if it isn't":"Right-click an order when it's here, or if it isn't"}</p></div>`:""}
     <div style="height:28px"></div>`;
   $("#shQuiz").onclick=()=>shopQuiz(d);
+  $("#shAddStore").onclick=()=>addStoreSheet();
+  el.querySelectorAll("[data-store]").forEach(b=>b.onclick=()=>storeSheet(SH_STORES.find(s=>s.id===b.dataset.store)));
   bindPrefs(el,"shopping",d.prefs,d.suggest,()=>loadShopping());
   el.querySelectorAll("[data-srch]").forEach(r=>r.onclick=e=>{if(e.target.closest("[data-srm]"))return;const x=srch.find(y=>y.id===r.dataset.srch);if(!x)return;
     if(r.dataset.st==="ready")picksSheet(x.id);else if(r.dataset.st==="empty")shopGuide(x.q);});

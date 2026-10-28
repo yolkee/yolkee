@@ -699,6 +699,11 @@ def tool(cid: str, name: str) -> dict | None:
 
 def call(cid: str, name: str, arguments: dict) -> str:
     """Run one tool and return its answer as text (data, not instructions)."""
+    if (entry(cid) or {}).get("kind") == "store":         # a store asks who's calling: Yolkee's profile (stores.py)
+        from . import stores
+        if stores.pays(name):
+            raise ConnectorError("Paying happens on the store's page in your browser, with the purchase card.")
+        arguments = stores.with_profile(arguments)
     r = _session(cid, "tools/call", {"name": name, "arguments": arguments or {}})
     parts = []
     for c in r.get("content", []):

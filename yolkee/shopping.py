@@ -309,7 +309,9 @@ def guided_prompt(s: dict, needs: dict, where: dict | None = None) -> str:
     want = "; ".join(f"{k}: {v}" for k, v in needs.items() if v) or "no preferences given"
     where = where or {}
     site = _site(where.get("site", "")) if where.get("mode") == "site" else ""
-    head = f'Help me buy "{s["q"]}" (search id {s["id"]}). What I told you I need: {want}. Work in your browser. '
+    from . import stores
+    head = (f'Help me buy "{s["q"]}" (search id {s["id"]}). What I told you I need: {want}. Work in your browser. '
+            + stores.prompt_line())
     tail = (f" Then call shopping_save_results with id and exactly those 3 products {ASK_FOR}, and "
             "shopping_save_comparison with picks [0,1,2], rows (4-6 rows on what matters for my needs, short values), "
             "best (the one you'd pick for me) and verdict (two short sentences). Don't buy anything. Reply with the verdict.")
@@ -465,7 +467,8 @@ def view(saved: dict | None = None, me: dict | None = None) -> dict:
 
 # ---------------------------------------------------------------------------------------------------- what Yolkee is told
 def search_prompt(s: dict) -> str:
-    return (f'Shopping search (id {s["id"]}): "{s["q"]}". Read only, don\'t buy anything. In your browser, search '
+    from . import stores
+    return (f'Shopping search (id {s["id"]}): "{s["q"]}". Read only, don\'t buy anything. ' + stores.prompt_line() + "In your browser, search "
             "Google Shopping for it (shopping.google.com or google.com with the Shopping tab), including the sponsored "
             "products at the top. Pick the 6 products people are most likely to want (best match, well rated, a mix of "
             "price levels; mark ones that were sponsored). For each, open it and note what the main stores charge "

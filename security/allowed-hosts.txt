@@ -101,3 +101,5 @@ variety.com
 agentskills.io
 docs.ag-ui.com
 yolkee.dev
+# Yolkee never fetches this itself: it is the address of Yolkee's shopping-agent profile that stores fetch (stores.py)
+cdn.jsdelivr.net

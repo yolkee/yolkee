@@ -6,6 +6,25 @@ from .common import (  # shared with every part of the web app (yolkee/api/commo
 
 
 class ShoppingRoutes:
+    # ------------------------------------------------------------------ stores your AI shops at directly (stores.py)
+    async def stores_list(self, request: web.Request) -> web.Response:
+        from .. import stores
+        return web.json_response({"stores": await asyncio.to_thread(stores.listing)})
+
+    async def stores_add(self, request: web.Request) -> web.Response:
+        from .. import stores
+        b = await request.json()
+        try:
+            s = await asyncio.to_thread(stores.add, str(b.get("site", ""))[:200])
+        except stores.StoreError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        return web.json_response({"ok": True, "store": s})
+
+    async def stores_remove(self, request: web.Request) -> web.Response:
+        from .. import stores
+        ok = await asyncio.to_thread(stores.remove, request.match_info["sid"])
+        return web.json_response({"ok": ok}, status=200 if ok else 404)
+
     # ------------------------------------------------------------------ shopping
     async def shop_view(self, request: web.Request) -> web.Response:
         from .. import shopping
