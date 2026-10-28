@@ -168,6 +168,53 @@ def join_from_mail(title: str, start: str, personal: bool = False) -> dict | Non
     return found
 
 
+_place_mail: dict[str, tuple[float, str]] = {}
+WHERE_LINE = re.compile(r"^[ \t>*•-]*(?:where|location|place|venue|address|meet(?:ing)? (?:at|point))\s*[:：]\s*(.{3,120}?)\s*$",
+                        re.I | re.M)
+
+
+def place_in(text: str) -> str:
+    """Where a meeting is, from an email about it: a "Where: …" line (not a video link), else a street address."""
+    for m in WHERE_LINE.finditer(text or ""):
+        v = " ".join(m.group(1).split()).strip(" ,.;")
+        if v and not re.search(r"https?://|zoom|teams|google meet|webex|tbd|to be decided|online|virtual", v, re.I):
+            return v[:100]
+    a = ADDRESS.search(text or "")
+    return " ".join(a.group(0).split()).strip(" ,")[:100] if a else ""
+
+
+def place_from_mail(title: str, start: str) -> str:
+    """The place for an event that has none, from its email (same title, the newest few). Found once, like the join
+    link; "" when the email doesn't say."""
+    import time as _t
+    key = f"{title}|{start[:10]}"
+    hit = _place_mail.get(key)
+    if hit and (hit[1] or _t.time() - hit[0] < 600):
+        return hit[1]
+    found = ""
+    t = re.sub(r"^(?:updated invitation|invitation|fwd?|re)\s*:\s*", "", clean_title(title or ""), flags=re.I).strip()
+    t = re.sub(r"\s*\([^)]*\)\s*$", "", t)                # "Lunch with Sam Lee (visiting speaker)": the name part
+    if len(t) >= 4:
+        try:
+            from . import mailindex
+            words = [w for w in re.findall(r"[A-Za-z0-9]+", t.lower()) if len(w) >= 3]
+            near = lambda subj: sum(w in (subj or "").lower() for w in words) >= min(2, len(words))
+            seen, cands = set(), []
+            for q in [t[:60], " ".join(t.split()[:3])]:
+                for m in mailindex.search(q, 12):
+                    if m["id"] not in seen and (q == t[:60] or near(m.get("subject", ""))):
+                        seen.add(m["id"])
+                        cands.append(m)
+            for m in sorted(cands, key=lambda m: m.get("ts", 0) or 0, reverse=True)[:6]:
+                found = place_in((mailindex.read(m["id"], 12000) or {}).get("body", ""))
+                if found:
+                    break
+        except Exception:
+            found = ""
+    _place_mail[key] = (_t.time(), found)
+    return found
+
+
 def known(title: str, start: str, personal: bool = False) -> dict | None:
     """What an earlier look in the mail already found for this meeting (no new search)."""
     hit = _from_mail.get(f"{title}|{start[:10]}|{personal}")
@@ -176,15 +223,26 @@ def known(title: str, start: str, personal: bool = False) -> dict | None:
 
 def forget_misses() -> None:
     """New mail arrived: every meeting whose link wasn't found yet is looked for again right away (a registration
-    confirmation turns Register into Join within seconds of landing)."""
+    confirmation turns Register into Join within seconds of landing), and so is every place."""
     for k in [k for k, (_, v) in _from_mail.items() if v is None]:
         _from_mail.pop(k, None)
+    for k in [k for k, (_, v) in _place_mail.items() if not v]:
+        _place_mail.pop(k, None)
 
 
 def enrich(events: list[dict], mail: bool = True, limit: int = 12) -> list[dict]:
-    """Events with their join link: from the event itself, or else its invite email (a few, the soonest first)."""
+    """Events with their join link: from the event itself, or else its invite email (a few, the soonest first).
+    And their place: an event with no place, and no video link, gets the one its email gives ("location_from":
+    "mail"). Every page and every AI reads events through here, so all of them show the same place."""
     n = 0
+    places = 0
     for e in events:
+        if not (e.get("location") or "").strip() and not e.get("all_day") and not join(e.get("title", ""), "", e.get("notes", ""), e.get("url", "")):
+            t0, s0 = e.get("title_full") or e.get("title", ""), e.get("start", "")
+            got = (place_from_mail(t0, s0) if mail and places < limit else (_place_mail.get(f"{t0}|{s0[:10]}") or (0, ""))[1])
+            places += 1 if mail else 0
+            if got:
+                e["location"], e["location_from"] = got, "mail"
         if not e.get("join"):                              # in the event itself first: title, place, notes, link
             e["join"] = join(e.get("title_full") or e.get("title", ""), e.get("location", ""), e.get("notes", ""), e.get("url", ""))
             if e["join"] and not e.get("title_full") and clean_title(e.get("title", "")) != e.get("title", ""):

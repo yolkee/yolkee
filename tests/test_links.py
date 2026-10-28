@@ -75,3 +75,25 @@ def test_a_zoom_invite_has_no_calls_but_the_person_does():
     assert [a["kind"] for a in links.find(meet)] == ["join"]
     two = "Office (617) 555-0142, or my cell 617-555-0177."
     assert [a["label"] for a in links.find(two)] == ["Call (617) 555-0142", "Call (617) 555-0177"]   # two numbers: which is which
+
+
+def test_an_event_without_a_place_gets_it_from_its_email(monkeypatch):
+    """Lunch is on the calendar with no place; the email about it says where. Every page and AI then shows it."""
+    from yolkee import mailindex
+    links._place_mail.clear()
+    bodies = {"7": "Hi! Looking forward to lunch.\nWhere: Catalyst Restaurant, 300 Technology Square\nSee you, Rick",
+              "8": "Lab sync agenda attached.", "9": "Dinner at our place: 12 Elm Street, Springfield, IL 62701."}
+    monkeypatch.setattr(mailindex, "search", lambda q, n=10: [{"id": "7", "subject": "Lunch with Rick Huganir", "ts": 5}] if "Lunch" in q
+                        else [{"id": "9", "subject": "Dinner Friday", "ts": 4}] if "Dinner" in q else [])
+    monkeypatch.setattr(mailindex, "read", lambda rid, n=8000: {"body": bodies[rid]})
+    evs = links.enrich([{"title": "Lunch with Rick Huganir (visiting speaker)", "start": "2026-10-28T12:00", "location": ""},
+                        {"title": "Dinner Friday", "start": "2026-10-30T19:00"},
+                        {"title": "Dentist", "start": "2026-10-29T15:00", "location": "Riverside Dental"},
+                        {"title": "Lab sync", "start": "2026-10-29T10:00", "notes": "https://example.zoom.us/j/93812345678"}])
+    assert evs[0]["location"] == "Catalyst Restaurant, 300 Technology Square" and evs[0]["location_from"] == "mail"
+    assert evs[1]["location"] == "12 Elm Street, Springfield, IL 62701"
+    assert evs[2]["location"] == "Riverside Dental" and "location_from" not in evs[2]     # its own place stays
+    assert not evs[3].get("location")                                                     # a video call needs none
+    quick = links.enrich([{"title": "Lunch with Rick Huganir (visiting speaker)", "start": "2026-10-28T12:00"}], mail=False)
+    assert quick[0]["location"].startswith("Catalyst")                                     # the quick look has it too
+    assert links.place_in("Location: Zoom (link below)") == ""
