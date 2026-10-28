@@ -481,7 +481,7 @@ async function loadShopping(){
       <span class="txt"><b>${esc(x.q)}</b><small>${busy?"Looking…":ready?`${Math.min(3,x.results.length)} pick${Math.min(3,x.results.length)>1?"s":""} ready`:"No match · Try again"}</small></span>
       ${busy?"":`<button class="ny-done" data-srm="${esc(x.id)}" aria-label="Remove">✕</button>`}</div>`;};
   const pkCard=x=>shipCard({title:x.what||(x.from?`Your ${x.from} order`:"A package"),store:x.from,dom:storeDom({store:x.from}),status:x.status,head:x.label,
-      sub:x.status==="ready_for_pickup"?[x.where,x.code?"Code "+x.code:""].filter(Boolean).join(" · "):[x.carrier,x.where].filter(Boolean).join(" · "),
+      sub:x.status==="ready_for_pickup"?x.where||"":[x.carrier,x.where].filter(Boolean).join(" · "),   // the code is already in the line above
       attr:x.status==="ready_for_pickup"?`data-pkpick="${esc(x.id)}"`:`data-pkm="${esc(x.mail||"")}"`});
   const odCard=o=>{const [h,sub]=shopWhen(o);return shipCard({title:o.title,store:o.store,dom:storeDom(o),status:o.status==="buying"?"ordered":o.status,head:h,sub,attr:`data-ord="${esc(o.id)}"`});};
   const pkRow=x=>`<button class="row tap pk-arr" data-pkm="${esc(x.mail||"")}"><span class="g-ic" style="background:${x.status==="ready_for_pickup"?"#ff9f0a":x.status==="delivered"?"#34c759":"#0a84ff"}">${I(PK_I)}</span>

@@ -448,3 +448,7 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .pf-det>summary small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf-det>summary .pf-n{margin-right:6px}
 .pf-chev{display:inline-flex;transition:transform .2s}.pf-det[open] .pf-chev{transform:rotate(90deg)}.pf-det[open]>summary{border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:none}
 .pf-det .pf-list{border-radius:0 0 var(--r-lg) var(--r-lg);margin-top:0}
+/* the order card: an older .sh-card/.sh-top rule (one row, no wrap) let a long status push the card off the screen */
+button.sh-card{display:block}button.sh-card>.sh-top{flex-wrap:wrap;align-items:center}
+button.sh-card .sh-when b{overflow-wrap:anywhere}
+button.sh-card .sh-when small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
