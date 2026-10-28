@@ -2110,7 +2110,6 @@ body.chatdock #chatsClear{bottom:calc(var(--compSpace,140px) + 12px)}
 .side.more-open .side-morebtn .chev-s{transform:rotate(90deg)}
 .side .side-more{display:none;flex-direction:column}.side.more-open .side-more{display:flex}
 .side .side-more .navrow{padding:6px 10px;font-size:var(--t-subhead)}.side .side-more .navrow svg{color:var(--label2)}
-.side .side-more .nav-gap{height:8px}
 .ce{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:14vh 24px 24px;max-width:520px;margin:0 auto;animation:ce-in .35s ease both}
 .ce h1{font-size:var(--t-title1);font-weight:700;margin:6px 0 0}.ce p{color:var(--label2);font-size:var(--t-callout);line-height:1.45;margin:0}
 .ce-ideas{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
@@ -4587,7 +4586,7 @@ function applyTabOrder(){
     const fold=document.createElement("button");fold.id="moreFold";fold.className="side-morebtn";fold.innerHTML='<span class="chev-s">›</span> More';
     const more=document.createElement("div");more.className="side-more";
     par.insertBefore(fold,anchor);par.insertBefore(more,anchor);
-    TAB_GROUPS.forEach((g,gi)=>{if(gi){const d=document.createElement("div");d.className="nav-gap";more.appendChild(d);}
+    TAB_GROUPS.forEach(g=>{                                                  // one list, no lines between groups
       g.forEach(k=>{const r=rows.find(x=>x.dataset.nav===k);if(r){r.draggable=false;r.hidden=homePins().includes(k);more.appendChild(r);}});});   // pinned on Home: not listed here too
     const dv=rows.find(x=>x.dataset.nav==="dev");if(dv)more.appendChild(dv);
     let open=false;try{open=localStorage.getItem("yolkee.more")==="1";}catch{}

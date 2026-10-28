@@ -55,8 +55,12 @@ def _busy(start: datetime, end: datetime) -> list[tuple[int, int]]:
     """When you're busy (unix seconds), from every calendar. All-day events don't block time; free/tentative-looking
     holidays and birthdays are ignored."""
     from . import apple
-    out = []
-    for e in apple.list_events(start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes"), limit=5000):
+    out, evs, a = [], [], start
+    while a < end:                                         # Calendar is read two months at a time; a link can be a year
+        b = min(a + timedelta(days=56), end)
+        evs += apple.list_events(a.isoformat(timespec="minutes"), b.isoformat(timespec="minutes"), limit=5000)
+        a = b
+    for e in evs:
         if e.get("all_day") or re.search(r"holiday|birthday", e.get("calendar", ""), re.I):
             continue
         a = datetime.fromisoformat(e["start"]).timestamp()

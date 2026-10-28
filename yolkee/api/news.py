@@ -559,7 +559,9 @@ class NewsRoutes:
             return web.json_response({"error": str(e)}, status=400)
         except Exception as e:
             log.info("booking link: %s", e)
-            return web.json_response({"error": "Couldn't read your calendar."}, status=400)
+            from ..apple import AppleError
+            return web.json_response({"error": str(e) if isinstance(e, AppleError) and str(e) else
+                                      "Couldn't read your calendar."}, status=400)
         if body.get("email"):
             switches.put("book_email", email)
         log.info("free-times link made: %s min, %s days", minutes, days)

@@ -118,3 +118,22 @@ def test_a_link_can_cover_a_whole_year(tmp_path, monkeypatch):
         raise AssertionError
     except ValueError as e:
         assert "month" in str(e)
+
+
+def test_a_year_link_reads_the_calendar_in_parts(monkeypatch):
+    """Calendar answers two months at a time; a link for a year asks it several times and gets every busy time."""
+    from yolkee import apple
+    asked = []
+
+    def list_events(a, b, query="", limit=300):
+        s, e = datetime.fromisoformat(a), datetime.fromisoformat(b)
+        if (e - s).days > 62:
+            raise apple.AppleError("Ask for two months or less at a time.")
+        asked.append(a)
+        mid = (s + (e - s) / 2).replace(second=0, microsecond=0)
+        return [{"start": mid.isoformat(timespec="minutes"), "end": (mid + timedelta(hours=1)).isoformat(timespec="minutes"),
+                 "all_day": False, "calendar": "Work"}]
+    monkeypatch.setattr(apple, "list_events", list_events)
+    start = datetime(2026, 1, 5, 9, 0)
+    busy = booking._busy(start, start + timedelta(days=365))
+    assert len(asked) == 7 and len(busy) == 7

@@ -392,12 +392,15 @@ async def run(core) -> int:
     return len(found)
 
 
-async def loop(core) -> None:
+async def loop(core, notify=None) -> None:
+    from . import speakup
     await asyncio.sleep(150)
     while True:
         try:
             if switches.get("packages") and len(core.running) < core.parallel:
                 await run(core)
+            if notify:                                     # what it found is said to you, never only filed away
+                await speakup.say_packages(core, notify)
         except Exception as e:
             log.warning("packages: %s", e)
         await asyncio.sleep(1800)

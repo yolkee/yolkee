@@ -82,7 +82,7 @@ function applyTabOrder(){
     const fold=document.createElement("button");fold.id="moreFold";fold.className="side-morebtn";fold.innerHTML='<span class="chev-s">›</span> More';
     const more=document.createElement("div");more.className="side-more";
     par.insertBefore(fold,anchor);par.insertBefore(more,anchor);
-    TAB_GROUPS.forEach((g,gi)=>{if(gi){const d=document.createElement("div");d.className="nav-gap";more.appendChild(d);}
+    TAB_GROUPS.forEach(g=>{                                                  // one list, no lines between groups
       g.forEach(k=>{const r=rows.find(x=>x.dataset.nav===k);if(r){r.draggable=false;r.hidden=homePins().includes(k);more.appendChild(r);}});});   // pinned on Home: not listed here too
     const dv=rows.find(x=>x.dataset.nav==="dev");if(dv)more.appendChild(dv);
     let open=false;try{open=localStorage.getItem("yolkee.more")==="1";}catch{}

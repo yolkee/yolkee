@@ -564,7 +564,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         self._later(23, lambda: (_podcast.loop(self.core, self._notify)))
         from . import jobs as _jobs
         self._later(21, lambda: (_jobs.loop(self.core, self._notify)))
-        self._later(17, lambda: (packages.loop(self.core)))
+        self._later(17, lambda: (packages.loop(self.core, self._notify)))
         from . import lifestyle
         self._later(21, lambda: (lifestyle.loop(self.core)))
         self._later(23, lambda: (self.goals_loop()))

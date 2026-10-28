@@ -7,6 +7,9 @@ Where things go:
                                  never a message.
   Phone notification          → only what's worth interrupting you for, and only a few a day.
 
+What Yolkee finds about you (a delivery on its way, ready to pick up…) is always said, never only filed away on a
+page: speakup.py holds those rules.
+
 The notification rule (every notification goes through `Gate`):
   - Time-bound ones (a meeting in 15 minutes, time to leave, an odd charge, a page you're watching) always go.
   - The rest wait out your night (learned from when you're quiet) and come as one line when you're up.
