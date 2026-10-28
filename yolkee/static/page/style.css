@@ -983,6 +983,7 @@ textarea.me-hint{display:block;color:var(--red);font-size:var(--t-footnote);min-
 .cal-day{padding:14px 16px 4px;font-size:var(--t-subhead);font-weight:600;color:var(--label2)}
 .seg button{flex:1;padding:9px 0;border-radius:var(--r-sm);font-size:var(--t-subhead);font-weight:600;color:var(--label);touch-action:manipulation}
 .seg button.on{background:var(--cell);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button.ft-app{display:flex;align-items:center;justify-content:center}.ft-ic{width:22px;height:22px;display:block}
 @media (prefers-color-scheme:dark){.seg button.on{background:#636366}}
 .mac-sub{color:var(--label2);margin:-14px 0 22px;font-size:var(--t-callout)}
 .br-url{display:flex;gap:8px;margin:10px 12px 0}

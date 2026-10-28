@@ -538,10 +538,13 @@ function bindHello(el){
   const inp=$("#obYou"); if(inp) inp.onkeydown=e=>{if(e.key==="Enter")$("#obGo").click();};
 }
 
+const FT_IC={zoom:`<svg class="ft-ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#0b5cff"/><rect x="4.5" y="8" width="10" height="8" rx="2" fill="#fff"/><path d="M15.5 11 19.5 8.5v7L15.5 13z" fill="#fff"/></svg>`,
+  meet:`<svg class="ft-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5" fill="#00832d"/><path d="M2.5 8.5A2.5 2.5 0 0 1 5 6h5.5v6h-8z" fill="#0066da"/><path d="M2.5 12h8v6H5a2.5 2.5 0 0 1-2.5-2.5z" fill="#2684fc"/><path d="M10.5 6H13a2.5 2.5 0 0 1 2.5 2.5V12h-5z" fill="#ffba00"/><path d="M15.5 10.5 21.5 6.5v11l-6-4z" fill="#00ac47"/></svg>`,
+  teams:`<svg class="ft-ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#5b5fc7"/><path d="M6.5 7.5h11v2.6h-4.1V17h-2.8v-6.9H6.5z" fill="#fff"/></svg>`};
 async function freeTimesSheet(){   // a link others open to pick a time; they see only when you're busy, never what
   let info={email:"",emails:[]}; try{info=await api("/api/booking");}catch{}
-  const st={minutes:30,days:365,from:9,to:18,weekends:false,group:0,place:info.place||""};
-  const LINKS=info.links||{}, PL=[["","Any"],["zoom","Zoom"],["meet","Meet"],["teams","Teams"],["phone","Phone"],["in_person","In Person"]];   // a year: Yolkee checks the time is still free when someone books
+  const st={minutes:30,days:365,from:9,to:18,weekends:false,group:0,place:["zoom","meet","teams","in_person"].includes(info.place)?info.place:""};
+  const LINKS=info.links||{}, PL=[["","Any"],["zoom",FT_IC.zoom,"Zoom"],["meet",FT_IC.meet,"Google Meet"],["teams",FT_IC.teams,"Microsoft Teams"],["in_person","In Person"]];   // a year: Yolkee checks the time is still free when someone books
   const seg=(k,opts)=>`<div class="seg" data-seg="${k}" style="margin:0 16px 4px">${opts.map(([v,l])=>`<button data-v="${v}" class="${st[k]==v?"on":""}">${l}</button>`).join("")}</div>`;
   const hr=h=>new Date(2026,0,1,h).toLocaleTimeString("en-US",{hour:"numeric"});
   const sel=(id,v,r)=>`<select class="ft-sel" id="${id}">${r.map(h=>`<option value="${h}" ${h===v?"selected":""}>${hr(h)}</option>`).join("")}</select>`;
@@ -549,7 +552,7 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
       <div class="section" style="margin-top:12px"><h3>With</h3>${seg("group",[[0,"One Person"],[1,"A Group"]])}
         <div id="ftTW" hidden><div class="list" style="margin-top:8px"><label class="row ft-row"><span class="txt"><b style="font-weight:400">For</b></span>
           <input class="ft-sel" id="ftTitle" placeholder="Book club" maxlength="60" autocomplete="off" style="text-align:right"></label></div></div></div>
-      <div class="section"><h3>Where</h3><div class="seg" data-pl style="margin:0 16px 4px;flex-wrap:wrap">${PL.map(([v,l])=>`<button data-v="${v}" class="${st.place===v?"on":""}">${l}</button>`).join("")}</div>
+      <div class="section"><h3>Where</h3><div class="seg" data-pl style="margin:0 16px 4px;flex-wrap:wrap">${PL.map(([v,l,a])=>`<button data-v="${v}" class="${st.place===v?"on":""}${a?" ft-app":""}"${a?` aria-label="${a}" title="${a}"`:""}>${l}</button>`).join("")}</div>
         <div class="list" id="ftWhere" style="margin-top:8px" hidden><label class="row ft-row"><span class="txt"><b style="font-weight:400" id="ftWhereL">Your link</b></span>
           <input class="ft-sel" id="ftWhereV" autocomplete="off" style="text-align:right;min-width:0;flex:1"></label></div>
         <p class="foot" id="ftWhereF" style="margin:6px 16px 0" hidden></p></div>
@@ -567,9 +570,8 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
     onOpen:sh=>{
       const whereUI=()=>{const w=sh.querySelector("#ftWhere"),v=sh.querySelector("#ftWhereV"),f=sh.querySelector("#ftWhereF"),vid=["zoom","meet","teams"].includes(st.place);
         w.hidden=!(vid||st.place==="in_person");f.hidden=true;
-        if(vid){sh.querySelector("#ftWhereL").textContent="Your link";v.type="url";v.placeholder={zoom:"zoom.us/j/…",meet:"meet.google.com/…",teams:"teams.microsoft.com/…"}[st.place];
-          v.value=LINKS[st.place]||"";if(LINKS[st.place]&&(info.found||[]).includes(st.place)){f.textContent="Found in your calendar. It goes in the invite, never in the link.";f.hidden=false;}
-          else{f.textContent="It goes in the invite, never in the link.";f.hidden=false;}}
+        if(vid){sh.querySelector("#ftWhereL").textContent="Your link";v.type="url";v.placeholder={zoom:"Paste your Zoom link",meet:"Paste your Meet link",teams:"Paste your Teams link"}[st.place];
+          v.value=LINKS[st.place]||"";if(LINKS[st.place]&&(info.found||[]).includes(st.place)){f.textContent="Found in your calendar.";f.hidden=false;}}
         else if(st.place==="in_person"){sh.querySelector("#ftWhereL").textContent="Place";v.type="text";v.placeholder="Room 4-231";v.value="";}};
       sh.querySelectorAll("[data-pl] button").forEach(b=>b.onclick=()=>{st.place=b.dataset.v;sh.querySelectorAll("[data-pl] button").forEach(x=>x.classList.toggle("on",x===b));whereUI();});
       whereUI();

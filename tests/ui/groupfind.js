@@ -1,6 +1,6 @@
 // Finding a time with a group: Share My Free Times → A Group (with what it's for); on Calendar, who replied and
 // the time that suits the most people; Book & Invite puts it on the calendar and the invite to everyone waits for
-// your OK. Where: Zoom with your own link (found in your calendar), which goes in the invite, never in the link.
+// your OK. Where: Zoom with your own link (found in your calendar), which goes in the invite.
 process.on("unhandledRejection",e=>{console.log("Error: "+(e?.message||e));process.exit(1);});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];const posts=[];
@@ -32,6 +32,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   ok(sh.querySelector("#ftWhere").hidden,"Where: Any by default, nothing to fill in");
   sh.querySelector('[data-pl] [data-v="zoom"]').click();
   ok(!sh.querySelector("#ftWhere").hidden&&sh.querySelector("#ftWhereV").value==="https://zoom.us/j/5550001234"&&/Found in your calendar/.test(sh.querySelector("#ftWhereF").textContent),"Zoom: your own link, found in your calendar");
+  ok(!sh.querySelector('[data-pl] [data-v="phone"]')&&sh.querySelector('[data-pl] [data-v="zoom"] svg')&&sh.querySelector('[data-pl] [data-v="zoom"]').getAttribute("aria-label")==="Zoom","Zoom, Meet, Teams as icons; no Phone");
   sh.querySelector("#ftTitle").value="Book club";sh.querySelector("#ftGo").click();await W(500);
   const l=posts.find(x=>x[0]==="/api/booking/link");ok(l&&l[1].group===true&&l[1].title==="Book club"&&l[1].days===14,"the link is a group link, for two weeks");
   ok(l&&l[1].place==="zoom"&&l[1].meet_url==="https://zoom.us/j/5550001234","the link says Zoom; your link is kept for the invite");
