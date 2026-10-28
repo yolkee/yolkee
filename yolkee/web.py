@@ -579,6 +579,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         self._later(21, lambda: (prep.loop(self.core, self._notify)))
         self._later(23, lambda: (style.loop(self.core)))
         self._later(7, lambda: (mailwatch.loop(self.core, self._mail_alert)))
+        from . import moments as _moments                 # what's worth knowing in your mail, said (speakup.py)
+        self._later(35, lambda: (_moments.loop(self.core, self._notify)))
         from . import textme as _textme
         self._later(31, lambda: (_textme.loop(
             self.core, lambda: self.cfg.web_url or setup_check.saved_phone_url(self.cfg))))

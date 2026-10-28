@@ -347,8 +347,13 @@ def _collect_mail(st: dict) -> int:
             _note(st, {**r, "src": "email"}, "kept", "You always want to hear from them")
             _stat(st, kept=1)
             continue
-        if _bulk(r, body):
-            _note(st, {**r, "src": "email"}, "filtered", "Newsletter or promotion")
+        bulk = _bulk(r, body)
+        from . import moments                                # worth knowing even if nothing needs a reply: kept by
+        k = moments.kind(r["from"], r.get("subject", ""), bulk or bool(BULK_FROM.search(r["from"])))   # rules
+        if k:
+            moments.note(r, k, body)
+        if bulk:
+            _note(st, {**r, "src": "email"}, "filtered", f"Worth knowing: {moments.NAMES[k]}" if k else "Newsletter or promotion")
             continue
         st["queue"].append({**r, "src": "email", "body": body[:1200]})
         _note(st, {**r, "src": "email"}, "sorting")

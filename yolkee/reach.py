@@ -26,7 +26,7 @@ from datetime import datetime
 log = logging.getLogger("yolkee.reach")
 
 DAILY = 8
-URGENT = ("prep-", "leave", "travel", "flag-", "watch-", "bill-", "ask-", "task-", "dev-", "hello")
+URGENT = ("now-", "prep-", "leave", "travel", "flag-", "watch-", "bill-", "ask-", "task-", "dev-", "hello")
 SAME = 6 * 3600
 
 

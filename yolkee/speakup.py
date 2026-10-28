@@ -158,3 +158,77 @@ async def say_packages(core, notify) -> int:
         said["pkg:" + pid] = st
     _keep(said)
     return len(news)
+
+
+# ------------------------------------------------------------------------------------------------ moments in mail
+# How often Yolkee speaks up is yours to choose (switch "speak_up"): "fewer" is only what can't wait, "normal" says
+# the rest together a few times a day, "more" says each one as it comes, "off" never (it's still on Home).
+NOW = {"security", "alert", "travel"}                      # can't wait: said at once, day or night
+FRESH = {"nearby": 45 * 60}                                # free food downstairs is news for 45 minutes, then it isn't
+TOGETHER = 3 * 3600                                        # the rest: together, at most every three hours
+ASK = {"security": "If this wasn't you, tell me and I'll help you lock it down.",
+       "sign": "Want me to open it so you can sign?", "bill": "Want a reminder the day before it's due?",
+       "renewal": "Want me to look at cancelling it before it renews?", "results": "Want me to open them?",
+       "booking": "Want me to update your calendar?", "travel": "Want me to open check-in?",
+       "account": "Want me to open it?", "deadline": "Want a reminder before then?"}
+
+
+def level() -> str:
+    v = switches.get("speak_up")
+    return v if v in ("fewer", "normal", "more", "off") else "normal"
+
+
+def moments_due(rows: list[dict], st: dict, how: str, now: float | None = None) -> tuple[list[dict], list[dict], list[dict]]:
+    """(say each now, say together now, let go): which moments to tell you about now."""
+    now = now or time.time()
+    fresh = [r for r in rows if not r.get("told") and r.get("line") and now - r["ts"] < 2 * 86400]
+    if how == "off":
+        return [], [], []
+    stale = [r for r in fresh if r["kind"] in FRESH and now - r["ts"] > FRESH[r["kind"]]]
+    fresh = [r for r in fresh if r not in stale]
+    if how == "fewer":
+        return [r for r in fresh if r["kind"] in NOW], [], stale + [r for r in fresh if r["kind"] not in NOW and now - r["ts"] > 86400]
+    now_ones = [r for r in fresh if r["kind"] in NOW or how == "more" or r["kind"] in FRESH]
+    rest = [r for r in fresh if r not in now_ones]
+    soon = {datetime.fromtimestamp(now).date().isoformat(), datetime.fromtimestamp(now + 86400).date().isoformat()}
+    if rest and (now - st.get("together_at", 0) > TOGETHER or any(r.get("when") in soon for r in rest)):
+        return now_ones, rest, stale
+    return now_ones, [], stale
+
+
+def moment_message(rows: list[dict]) -> tuple[str, str, str]:
+    """(notification title, its body, the Chat message)."""
+    from .moments import NAMES
+    if len(rows) == 1:
+        r = rows[0]
+        ask = ASK.get(r["kind"], "")
+        return NAMES.get(r["kind"], "From your mail"), r["line"], r["line"].rstrip(".") + "." + (f" {ask}" if ask else "")
+    lines = [r["line"].rstrip(".") for r in rows]
+    return ("From your mail", "; ".join(lines)[:170],
+            "A few things from your mail:\n" + "\n".join(f"- {x}" for x in lines) +
+            "\n\nTell me if you want me to open any of these, or set a reminder.")
+
+
+async def say_moments(core, notify) -> int:
+    """What's worth knowing in your mail, said by the rules above. Returns how many it spoke about."""
+    from . import moments
+    rows = moments.items()
+    st = told()
+    each, together, gone = moments_due(rows, st, level())
+    said = []
+    for r in each:
+        title, body, chat = moment_message([r])
+        to_chat(core, title, chat)
+        await notify(title, body, "/#/chat", ("now-" if r["kind"] in NOW else "mo-") + r["id"])
+        said.append(r["id"])
+    if together:
+        title, body, chat = moment_message(together)
+        to_chat(core, title, chat)
+        await notify(title, body, "/#/chat", "mo-" + together[0]["id"])
+        said += [r["id"] for r in together]
+        st.pop("together_at", None)
+        st["together_at"] = time.time()          # kept last, so it outlives the trimming
+        _keep(st)
+    if said or gone:
+        moments.told(said + [r["id"] for r in gone])
+    return len(said)

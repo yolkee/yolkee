@@ -10352,6 +10352,10 @@ function renderSettings(){
   const next=S.adding&&it(S.adding); if(next&&next.status==="signin"&&!S.signinStarted){S.signinStarted=true;const a=next.actions.find(x=>x.primary);if(a)runAction(a.action,"",next.id);}
   if(next&&next.status==="ok"){S.adding=null;S.signinStarted=false;}
 }
+// how often Yolkee tells you what it found in your mail and elsewhere (speakup.py)
+const SPEAK_FOOT={fewer:"Only what can't wait: a new sign-in, an alert you set up, a flight change.",
+  normal:"What can't wait at once; the rest together, a few times a day.",more:"Each thing as soon as it's found.",
+  off:"Never on its own. It's all still on Home."};
 async function dailySheet(){
   let d; try{d=await api("/api/daily");}catch(e){toast(e.message);return;}
   const save=async b=>{try{d=await post("/api/daily",b);}catch(e){toast(e.message);}};
@@ -10369,6 +10373,8 @@ async function dailySheet(){
     <div class="section"><h3>On the go</h3><div class="list">
       <div class="row"><span class="txt"><b>Time to leave alerts</b></span>${sw("leave_alerts",d.leave_alerts)}</div>
       <div class="seg" style="margin:8px 16px 10px">${[["driving","Drive"],["transit","Transit"],["walking","Walk"]].map(([k,l])=>`<button data-mode="${k}" class="${d.travel_mode===k?"on":""}">${l}</button>`).join("")}</div></div></div>
+    <div class="section"><h3>Speak up</h3><div class="seg" style="margin:0 16px 6px">${[["fewer","Fewer"],["normal","Normal"],["more","More"],["off","Off"]].map(([k,l])=>`<button data-speak="${k}" class="${(d.speak_up||"normal")===k?"on":""}">${l}</button>`).join("")}</div>
+      <p class="foot" id="speakFoot" style="margin:0 16px 10px">${esc(SPEAK_FOOT[d.speak_up||"normal"])}</p></div>
     <div class="section"><h3>Keep track</h3><div class="list">
       <div class="row"><span class="txt"><b>No-reply follow-ups</b></span>${sw("followups",d.followups)}</div>
       <div class="row"><span class="txt"><b>Waiting on me</b></span>${sw("on_you",d.on_you)}</div>
@@ -10382,6 +10388,8 @@ async function dailySheet(){
       el.querySelector("#dEve").onchange=e=>save({brief_evening:e.target.value});
       el.querySelector("#dCity").onchange=e=>save({weather_city:e.target.value});
       el.querySelectorAll("[data-dk]").forEach(c=>c.onchange=()=>save({[c.dataset.dk]:c.checked}));
+      el.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{el.querySelectorAll("[data-speak]").forEach(x=>x.classList.toggle("on",x===b));
+        el.querySelector("#speakFoot").textContent=SPEAK_FOOT[b.dataset.speak];save({speak_up:b.dataset.speak});});
       el.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{el.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x===b));save({travel_mode:b.dataset.mode});});
       el.querySelectorAll("[data-unit]").forEach(b=>b.onclick=()=>{el.querySelectorAll("[data-unit]").forEach(x=>x.classList.toggle("on",x===b));save({temp_unit:b.dataset.unit}).then(()=>loadHome());});}});
 }

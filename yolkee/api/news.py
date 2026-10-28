@@ -178,7 +178,7 @@ class NewsRoutes:
     # ------------------------------------------------------------------ daily briefs and alerts: settings
     async def daily_view(self, request: web.Request) -> web.Response:
         from .. import daily
-        keys = ("brief_morning", "brief_evening", "weekly_money", "leave_alerts", "travel_mode", "followups", "on_you", "packages", "weather_city", "temp_unit")
+        keys = ("brief_morning", "brief_evening", "weekly_money", "leave_alerts", "travel_mode", "followups", "on_you", "packages", "weather_city", "temp_unit", "speak_up")
         out = {k: switches.get(k) for k in keys}
         out["city_guess"] = daily.city(self.core.identity)
         return web.json_response(out)
@@ -196,6 +196,8 @@ class NewsRoutes:
                 switches.put(k, bool(b[k]))
         if b.get("temp_unit") in ("auto", "F", "C"):
             switches.put("temp_unit", b["temp_unit"])
+        if b.get("speak_up") in ("fewer", "normal", "more", "off"):           # how often Yolkee speaks up (speakup.py)
+            switches.put("speak_up", b["speak_up"])
         if b.get("travel_mode") in ("driving", "transit", "walking"):
             switches.put("travel_mode", b["travel_mode"])
         if "weather_city" in b:
