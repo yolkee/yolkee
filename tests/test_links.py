@@ -37,3 +37,41 @@ def test_the_link_from_the_invite_email(monkeypatch):
     evs = links.enrich([{"title": "Lab sync", "start": "2026-10-27T10:00", "attendees": ["a@x.org"]},
                         {"title": "Dentist", "start": "2026-10-27T15:00"}])
     assert evs[0]["join"]["app"] == "Zoom" and not evs[1].get("join")
+
+
+ZOOM_FULL = """Abigail Reed is inviting you to a scheduled Zoom meeting.
+
+Join Zoom Meeting
+https://example.zoom.us/j/93812345678?pwd=abc123
+
+Meeting ID: 938 1234 5678
+Passcode: 445566
+
+---
+
+One tap mobile
++13017158592,,93812345678#,,,,*445566# US (Washington DC)
++13126266799,,93812345678#,,,,*445566# US (Chicago)
+
+---
+
+Dial by your location
+\t• +1 301 715 8592 US (Washington DC)
+\t• +1 312 626 6799 US (Chicago)
+\t• +1 646 931 3860 US
+\t• +1 929 205 6099 US (New York)
+
+Find your local number: https://example.zoom.us/u/abcdef
+"""
+
+
+def test_a_zoom_invite_has_no_calls_but_the_person_does():
+    """A Zoom invite lists many dial-in numbers: none is a call. The sender's own number in the signature is."""
+    assert [a["kind"] for a in links.find(ZOOM_FULL)] == ["join"]
+    sig = "Hi! Here's the invite.\n\nAbigail Reed\nCell: (617) 555-0142\n\n" + ZOOM_FULL
+    calls = [a for a in links.find(sig) if a["kind"] == "call"]
+    assert [c["url"] for c in calls] == ["tel:6175550142"] and calls[0]["label"] == "Call"
+    meet = "Join with Google Meet\nhttps://meet.google.com/abc-defg-hij\nJoin by phone\n(US) +1 401-555-0199 PIN: 123 456 789#"
+    assert [a["kind"] for a in links.find(meet)] == ["join"]
+    two = "Office (617) 555-0142, or my cell 617-555-0177."
+    assert [a["label"] for a in links.find(two)] == ["Call (617) 555-0142", "Call (617) 555-0177"]   # two numbers: which is which

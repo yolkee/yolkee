@@ -28,6 +28,10 @@ TRACK_URL = re.compile(r"https?://(?:www\.)?(?:ups\.com/track[^\s<>\"']*|fedex\.
 TRACK_NO = [("UPS", re.compile(r"\b1Z[0-9A-Z]{16}\b"), "https://www.ups.com/track?tracknum={}"),
             ("USPS", re.compile(r"\b(?:94|93|92|95)\d{20}\b"), "https://tools.usps.com/go/TrackConfirmAction?tLabels={}"),
             ("FedEx", re.compile(r"(?i:fedex)[^\n]{0,40}?\b(\d{12}|\d{15})\b"), "https://www.fedex.com/fedextrack/?trknbr={}")]
+DIAL = re.compile(r"dial by your location|one tap mobile|join by phone|dial[- ]in(?: number)?s?\b|or dial|"
+                  r"find your local number|audio only|call in \(audio only\)|join with a video conferencing", re.I)
+DIAL_LINE = re.compile(r"[\s,]*(?:,,|#|pin\b|(?:US|UK|CA|AU|DE|FR|JP|CN|HK|SG|IN)\b(?:\s*\(|\s*$|\s+toll)|\((?:US|UK|Canada|toll|"
+                       r"Toll|New York|Chicago|Washington|San Jose|Houston|Tacoma)[^)]*\)|toll[- ]free)", re.I)
 PHONE = re.compile(r"(?<![\w/=.#-])(\+\d{1,3}[\s.-]?)?\(?\b(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})\b(?![\w/-])")
 ADDRESS = re.compile(r"\b\d{1,5}\s+(?:[A-Z][\w'.-]*\s){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|"
                      r"Way|Court|Ct|Place|Pl|Square|Sq|Parkway|Pkwy|Highway|Hwy)\b\.?(?:,?\s+(?:Suite|Ste|Apt|Unit|#)\s*[\w-]+)?"
@@ -104,18 +108,26 @@ def find(text: str, limit: int = 6) -> list[dict]:
     for m in ADDRESS.finditer(text):
         a = " ".join(m.group(0).split()).strip(" ,")
         add({"kind": "map", "value": a, "url": "https://maps.apple.com/?q=" + urllib.parse.quote(a), "label": "Directions"})
+    dial = DIAL.search(text)                               # a meeting's dial-in list starts here (Zoom, Meet, Teams, Webex)
     for m in PHONE.finditer(text):
         cc, a, b, c = m.groups()
         num = (cc or "").replace(" ", "").replace(".", "").replace("-", "") + a + b + c
         before = text[max(0, m.start() - 80):m.start()]
+        line = text[m.end():(text.find("\n", m.end()) + 1 or len(text) + 1) - 1]
         if MEET.search(before) or re.search(r"\d", text[m.end():m.end() + 1] or "") or (j and re.search(r"dial|tap mobile|meeting id", before, re.I)):
             continue                                       # part of a link, a longer number, or a meeting's dial-in
+        if DIAL_LINE.match(line) or (dial and m.start() > dial.start() and not re.search(r"(?:call|phone|tel|mobile|cell)\W{0,3}$", before[-12:], re.I)):
+            continue                                       # in the dial-in list ("+1 646 558 8656 US (New York)"), not a person's number
         if re.search(r"(?:order|ref|reference|invoice|account|acct|confirmation|tracking|no\.?|number|id)\s*[:#]?\s*$", before[-24:], re.I):
             continue                                       # an order or reference number that happens to have 10 digits
         if not cc and not re.search(r"[\s.()-]", m.group(0).strip()) and not re.search(r"(?:call|phone|tel|mobile|cell)\W{0,3}$", before[-12:], re.I):
             continue                                       # ten bare digits with nothing saying it's a phone
         add({"kind": "call", "value": f"({a}) {b}-{c}" if not cc else f"{cc.strip()} {a} {b} {c}", "url": f"tel:{num}",
              "label": "Call"})
+    calls = [d for d in out if d["kind"] == "call"]
+    if len(calls) > 1:                                     # two numbers: say which is which
+        for d in calls:
+            d["label"] = f"Call {d['value']}"
     return out
 
 
