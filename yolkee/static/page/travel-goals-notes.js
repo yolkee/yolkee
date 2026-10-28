@@ -543,8 +543,8 @@ const FT_IC={zoom:`<svg class="ft-ic" viewBox="0 0 24 24" aria-hidden="true"><re
   teams:`<svg class="ft-ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#5b5fc7"/><path d="M6.5 7.5h11v2.6h-4.1V17h-2.8v-6.9H6.5z" fill="#fff"/></svg>`};
 async function freeTimesSheet(){   // a link others open to pick a time; they see only when you're busy, never what
   let info={email:"",emails:[]}; try{info=await api("/api/booking");}catch{}
-  const st={minutes:30,days:365,from:9,to:18,weekends:false,group:0,place:["zoom","meet","teams","in_person"].includes(info.place)?info.place:""};
-  const LINKS=info.links||{}, PL=[["","Any"],["zoom",FT_IC.zoom,"Zoom"],["meet",FT_IC.meet,"Google Meet"],["teams",FT_IC.teams,"Microsoft Teams"],["in_person","In Person"]];   // a year: Yolkee checks the time is still free when someone books
+  const st={minutes:30,days:365,from:9,to:18,weekends:false,group:0,place:["zoom","meet","teams","in_person"].includes(info.place)?info.place:"in_person"};
+  const LINKS=info.links||{}, PL=[["in_person","In Person"],["zoom",FT_IC.zoom,"Zoom"],["meet",FT_IC.meet,"Google Meet"],["teams",FT_IC.teams,"Microsoft Teams"]];   // a year: Yolkee checks the time is still free when someone books
   const seg=(k,opts)=>`<div class="seg" data-seg="${k}" style="margin:0 16px 4px">${opts.map(([v,l])=>`<button data-v="${v}" class="${st[k]==v?"on":""}">${l}</button>`).join("")}</div>`;
   const hr=h=>new Date(2026,0,1,h).toLocaleTimeString("en-US",{hour:"numeric"});
   const sel=(id,v,r)=>`<select class="ft-sel" id="${id}">${r.map(h=>`<option value="${h}" ${h===v?"selected":""}>${hr(h)}</option>`).join("")}</select>`;
@@ -572,7 +572,7 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
         w.hidden=!(vid||st.place==="in_person");f.hidden=true;
         if(vid){sh.querySelector("#ftWhereL").textContent="Your link";v.type="url";v.placeholder={zoom:"Paste your Zoom link",meet:"Paste your Meet link",teams:"Paste your Teams link"}[st.place];
           v.value=LINKS[st.place]||"";if(LINKS[st.place]&&(info.found||[]).includes(st.place)){f.textContent="Found in your calendar.";f.hidden=false;}}
-        else if(st.place==="in_person"){sh.querySelector("#ftWhereL").textContent="Place";v.type="text";v.placeholder="Room 4-231";v.value="";}};
+        else if(st.place==="in_person"){sh.querySelector("#ftWhereL").textContent="Place";v.type="text";v.placeholder="Room or address";v.value="";}};
       sh.querySelectorAll("[data-pl] button").forEach(b=>b.onclick=()=>{st.place=b.dataset.v;sh.querySelectorAll("[data-pl] button").forEach(x=>x.classList.toggle("on",x===b));whereUI();});
       whereUI();
       sh.querySelectorAll("[data-seg]").forEach(g=>g.querySelectorAll("button").forEach(b=>b.onclick=()=>{st[g.dataset.seg]=+b.dataset.v;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));

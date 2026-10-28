@@ -95,6 +95,20 @@ def _busy(start: datetime, end: datetime) -> list[tuple[int, int]]:
     return [(a, b) for a, b in merged]
 
 
+def _grid(busy, s0: int, end_min: int, hours: tuple[int, int], weekends: bool) -> str:
+    """Your busy times for the link, kept short: one bit per half hour from the link's start, set when you're busy,
+    and only inside the hours and days the link offers (nothing else is ever shown), as hex. Rounded out to the half
+    hour, so a link never offers a time you're busy. A year comes to well under a thousand characters."""
+    n = max(0, (end_min - s0) // 30 + 1)
+    bits = bytearray((n + 7) // 8)
+    for a, b in busy:
+        for i in range(max(0, (a // 60 - s0) // 30), min(n, -(-(b // 60 - s0) // 30))):
+            t = datetime.fromtimestamp((s0 + i * 30) * 60)
+            if (weekends or t.weekday() < 5) and hours[0] * 60 <= t.hour * 60 + t.minute < hours[1] * 60:
+                bits[i // 8] |= 128 >> (i % 8)
+    return bits.hex().rstrip("0")
+
+
 def make_link(name: str, email: str, minutes: int = 30, days: int = 7, hours: tuple[int, int] = (9, 18),
               weekends: bool = False, tz: str = "", now: datetime | None = None, group: bool = False, title: str = "",
               place: str = "", location: str = "", meet_url: str = "") -> dict:
@@ -119,12 +133,9 @@ def make_link(name: str, email: str, minutes: int = 30, days: int = 7, hours: tu
     busy = _busy(start, end)
     k = secrets.token_urlsafe(9)
     s0 = int(start.timestamp()) // 60
-    flat = []
-    for a, b in busy:                                      # minutes from the start, as small numbers
-        flat += [max(0, a // 60 - s0), max(0, b // 60 - s0)]
     data = {"v": 1, "k": k, "n": (name or "").strip()[:40], "e": email, "m": minutes, "s": s0,
             "x": int(end.timestamp()) // 60 - s0, "h": list(hours), "w": 1 if weekends else 0, "tz": tz,
-            "b": ",".join(_b36(x) for x in flat)}
+            "q": _grid(busy, s0, int(end.timestamp()) // 60, hours, weekends)}
     if group:
         data.update(g=1, t=" ".join(str(title or "").split())[:60])
     if place:

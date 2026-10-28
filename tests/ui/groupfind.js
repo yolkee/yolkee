@@ -29,7 +29,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   w.location.hash="#/calendar";await W(600);w.eval("freeTimesSheet()");await W(400);sh=[...d.querySelectorAll(".sheet")].pop();
   ok(sh.querySelector("#ftTW").hidden,"one person: no 'For' field");
   sh.querySelector('[data-seg="group"] [data-v="1"]').click();ok(!sh.querySelector("#ftTW").hidden,"A Group: what it's for");
-  ok(sh.querySelector("#ftWhere").hidden,"Where: Any by default, nothing to fill in");
+  ok(!sh.querySelector('[data-pl] [data-v=""]')&&sh.querySelector('[data-pl] button').dataset.v==="in_person"&&sh.querySelector('[data-pl] [data-v="in_person"]').classList.contains("on")&&!sh.querySelector("#ftWhere").hidden,"In Person first, with its place; no Any");
   sh.querySelector('[data-pl] [data-v="zoom"]').click();
   ok(!sh.querySelector("#ftWhere").hidden&&sh.querySelector("#ftWhereV").value==="https://zoom.us/j/5550001234"&&/Found in your calendar/.test(sh.querySelector("#ftWhereF").textContent),"Zoom: your own link, found in your calendar");
   ok(!sh.querySelector('[data-pl] [data-v="phone"]')&&sh.querySelector('[data-pl] [data-v="zoom"] svg')&&sh.querySelector('[data-pl] [data-v="zoom"]').getAttribute("aria-label")==="Zoom","Zoom, Meet, Teams as icons; no Phone");

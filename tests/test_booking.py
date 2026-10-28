@@ -30,7 +30,7 @@ def test_link_has_only_busy_blocks(tmp_path, monkeypatch):
     out = booking.make_link("Sam", "sam@example.org", 30, 7, (9, 18), False, "America/New_York", now=now)
     d = unpack(out["url"])
     assert d["n"] == "Sam" and d["e"] == "sam@example.org" and d["m"] == 30 and d["h"] == [9, 18]
-    assert [int(x, 36) for x in d["b"].split(",")] == [120, 180]          # 10–11 AM, as minutes from 8 AM
+    assert d["q"] == "0c"                                                   # 10–11 AM: half hours 4 and 5 from 8 AM
     assert "title" not in json.dumps(d) and out["url"].startswith(booking.page_url())
     try:
         booking.make_link("Sam", "not-an-email", now=now)
@@ -137,3 +137,22 @@ def test_a_year_link_reads_the_calendar_in_parts(monkeypatch):
     start = datetime(2026, 1, 5, 9, 0)
     busy = booking._busy(start, start + timedelta(days=365))
     assert len(asked) == 7 and len(busy) == 7
+
+
+def test_a_year_link_stays_short(tmp_path, monkeypatch):
+    """Busy every weekday, evenings too, for a year: the link holds only the hours it offers, as half hours."""
+    now = datetime(2026, 10, 19, 8, 0)
+    busy = []
+    for d in range(365):
+        day = now + timedelta(days=d)
+        for h in (10, 14, 20):                                             # 8 PM is outside 9–6: not in the link
+            a = int(day.replace(hour=h, minute=15).timestamp())
+            busy.append((a, a + 2700))
+    make_booking(tmp_path, monkeypatch, busy)
+    out = booking.make_link("Sam", "sam@example.org", 30, 365, (9, 18), False, "America/New_York", now=now)
+    d = unpack(out["url"])
+    q = d["q"]
+    bit = lambda i: int(q[i // 4], 16) >> (3 - i % 4) & 1 if i // 4 < len(q) else 0
+    assert [bit(i) for i in range(4, 8)] == [1, 1, 0, 0]                   # 10:15–11:00 → 10:00 and 10:30
+    assert bit(24) == 0 and bit(48 * 5 + 4) == 0                           # 8 PM, and Saturday: never in the link
+    assert len(out["url"]) < 1500
