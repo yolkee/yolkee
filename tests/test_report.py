@@ -76,6 +76,36 @@ def test_evening_report(tmp_path, monkeypatch):
     assert report.get("../../etc/passwd") is None
 
 
+def test_what_you_did_is_in_english(tmp_path, monkeypatch):
+    """A chat asked in Chinese isn't copied into the evening note: the AI says it in English, or a plain line does."""
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    from yolkee import daily, mailwatch, runners
+    monkeypatch.setattr(daily, "here_weather", lambda ident: None)
+    monkeypatch.setattr(mailwatch, "important", lambda h=48: [])
+    core = Core(tmp_path)
+    core.db._x("INSERT INTO tasks(prompt,status,source,created_at) VALUES (?,?,?,?)", ("帮我找一下那封邮件", "done", "web", time.time()))
+    core.db._x("INSERT INTO tasks(prompt,status,source,created_at) VALUES (?,?,?,?)", ("Find my passport photo", "done", "web", time.time()))
+
+    monkeypatch.setattr(runners, "pick_background", lambda cfg, **k: None)
+    rep = asyncio.run(report.make(core, "evening"))
+    assert rep["did"] == ["Talked something through with Yolkee", "Asked Yolkee: Find my passport photo"]
+    assert not any("帮" in x for x in report.latest()["did"])
+
+    class R:
+        no_tools = False
+
+        async def run(self, *a):
+            return type("Res", (), {"ok": True, "text": json.dumps({"summary": "A calm day.", "letter": "Good night.",
+                        "parts": {"hello": "Hi", "did": ["Found the email you asked about", "Found your passport photo"]}})})()
+    core.cfg = type("C", (), {"work_root": tmp_path})()
+    monkeypatch.setattr(runners, "pick_background", lambda cfg, **k: "claude")
+    monkeypatch.setattr(runners, "make", lambda *a: R())
+    monkeypatch.setattr(runners, "cleanup_gate", lambda *a: None)
+    rep = asyncio.run(report.make(core, "evening"))
+    assert rep["did"] == ["Found the email you asked about", "Found your passport photo"]
+    assert "did" not in rep["parts"]
+
+
 def test_report_is_a_gentle_letter():
     from yolkee import report
     f = {"kind": "morning", "date": "2026-10-15", "next_events": [{"time": "9 AM", "title": "Team sync", "where": ""},

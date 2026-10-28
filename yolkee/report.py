@@ -96,6 +96,12 @@ def _did_today(core, start: float) -> list[str]:
     return list(dict.fromkeys(out))[:10]
 
 
+def _in_english(did: list[str]) -> list[str]:
+    """Without the AI's own wording: a chat asked in another language is said in English, not copied."""
+    other = re.compile(r"[^\x00-\u024f\u2000-\u206f\u20ac]")
+    return list(dict.fromkeys("Talked something through with Yolkee" if other.search(x) else x for x in did))
+
+
 def facts(core, kind: str, now: datetime | None = None) -> dict:
     """Everything in the report, as plain data. Each part is left out if it isn't allowed or set up."""
     from . import daily
@@ -288,7 +294,9 @@ def prompt(f: dict, you: str, name: str) -> str:
             + (", \"parts\": {\"hello\": one warm personal line after 'Good evening' that notices their day (max 16 "
                "words), \"day\": one kind sentence on how today went (max 24 words), \"rest\": one gentle sentence on "
                "winding down and when to be in bed (max 22 words), \"tomorrow\": one sentence on what's first tomorrow "
-               "and how to make the morning easy (max 24 words), \"wish\": a short, tender good night (max 12 words)}"
+               "and how to make the morning easy (max 24 words), \"wish\": a short, tender good night (max 12 words), "
+               "\"did\": [one line per item in the did facts, same order: what got done, in English, past tense, "
+               "max 10 words, e.g. 'Found the email about the new mouse chow']}"
                if f["kind"] == "evening" else
                ", \"parts\": {\"hello\": one warm personal line after 'Good morning' (max 16 words), \"sleep\": one kind "
                "sentence on last night and how to take today (max 24 words), \"day\": one sentence on what today holds "
@@ -310,6 +318,8 @@ def parts_of(text: str) -> dict:
     out = {"hello": clip(p.get("hello"), 140), "sleep": clip(p.get("sleep"), 200), "day": clip(p.get("day"), 200),
            "news": [clip(x, 180) for x in (p.get("news") or []) if str(x).strip()][:4] if isinstance(p.get("news"), list) else [],
            "wish": clip(p.get("wish"), 100)}
+    if isinstance(p.get("did"), list):                     # the evening's "did", each line in plain English
+        out["did"] = [clip(x, 90) for x in p["did"] if str(x).strip()][:10]
     for k in ("rest", "tomorrow"):                         # the evening letter's own lines
         if p.get(k):
             out[k] = clip(p.get(k), 200)
@@ -357,6 +367,9 @@ async def make(core, kind: str) -> dict:
                 if kind in ("morning", "evening"):         # the designed page's short lines, both letters
                     f["parts"] = {k: (brief.tidy(v) if isinstance(v, str) else [brief.tidy(x) for x in v])
                                   for k, v in parts_of(res.text).items()}
+                said = (f.get("parts") or {}).pop("did", None)
+                if kind == "evening" and said and len(said) == len(f.get("did") or []):
+                    f["did"] = said
                 summary = brief.tidy(" ".join(sm.split())[:260]) or summary
                 if lt:
                     note = "\n\n".join("\n".join(t for t in (brief.tidy(" ".join(ln.split())) for ln in p.split("\n")) if t)
@@ -366,6 +379,8 @@ async def make(core, kind: str) -> dict:
             log.info("report wording: %s", e)
         finally:
             runners.cleanup_gate(core.cfg, 0)
+    if f.get("did"):
+        f["did"] = _in_english(f["did"])
     f["summary"] = summary
     f["id"] = f"{f['date']}-{kind}"
     save(f)
@@ -413,7 +428,7 @@ def latest(max_age: float = 12 * 3600) -> dict | None:
                    "weather": full.get("weather", ""), "sleep": full.get("sleep"), "events": full.get("next_events") or [],
                    "plans": full.get("plans_today") or [], "news": full.get("news") or [],
                    "bills": ((full.get("money") or {}).get("bills") or [])[:3], "spent": (full.get("money") or {}).get("total"),
-                   "done": full.get("done_events") or [], "did": (full.get("did") or [])[:5], "body": full.get("body"),
+                   "done": full.get("done_events") or [], "did": _in_english(full.get("did") or [])[:5], "body": full.get("body"),
                    "spent_on": [x for x in ((full.get("money") or {}).get("items") or []) if not x.get("pending")][:3]}
             try:                                           # a letter saved before: a link in a title is its Join button
                 from . import links
