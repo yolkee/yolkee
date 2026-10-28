@@ -745,7 +745,14 @@ class Core:
             threaded = bool(p.get("reply_to")) and await asyncio.to_thread(
                 mailer.reply_email, p["reply_to"], p["to"], p["subject"], p["body"], p.get("cc"), self.reply_from(p["reply_to"]))
             if not threaded:
-                await asyncio.to_thread(mailer.send_email, p["to"], p["subject"], p["body"], p.get("cc"), self.mail_from())
+                files = []
+                if p.get("ics"):                               # a calendar invite: the file the guest's calendar opens
+                    d = self.cfg.work_root / "tmp"
+                    d.mkdir(parents=True, exist_ok=True)
+                    f = d / "invite.ics"
+                    f.write_text(str(p["ics"]))
+                    files.append(str(f))
+                await asyncio.to_thread(mailer.send_email, p["to"], p["subject"], p["body"], p.get("cc"), self.mail_from(), files)
             self.db.finish_approval(aid, "sent", "ok")
             ok, msg = True, f"Email sent (approval #{aid}). You'll find it in Mail's Sent folder."
             st = "sent"

@@ -541,8 +541,12 @@ class NewsRoutes:
         first = self._my_email()
         if first and first.lower() not in mine:
             mine.insert(0, first.lower())
+        from .. import booking
+        saved = dict(switches.get("meet_links") or {})
+        guess = {} if len(saved) >= 3 else await asyncio.to_thread(booking.my_links)
         return web.json_response({"email": (first or (mine[0] if mine else "")).lower(), "emails": mine[:8],
-                                  "calendar": bool(switches.get("perm_calendar"))})
+                                  "calendar": bool(switches.get("perm_calendar")), "place": switches.get("meet_place") or "",
+                                  "links": {**guess, **saved}, "found": [k for k in guess if k not in saved]})
 
     async def booking_link(self, request: web.Request) -> web.Response:
         from .. import booking, brief
@@ -556,7 +560,8 @@ class NewsRoutes:
             name = (brief.you_name(self.core.identity) or "").split(" ")[0]
             out = await asyncio.to_thread(booking.make_link, name, email, minutes, days, hours,
                                           bool(body.get("weekends")), str(body.get("tz", ""))[:60], None,
-                                          bool(body.get("group")), str(body.get("title", ""))[:60])
+                                          bool(body.get("group")), str(body.get("title", ""))[:60],
+                                          str(body.get("place", "")), str(body.get("location", ""))[:60], str(body.get("meet_url", ""))[:300])
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
         except Exception as e:
@@ -566,7 +571,22 @@ class NewsRoutes:
                                       "Couldn't read your calendar."}, status=400)
         if body.get("email"):
             switches.put("book_email", email)
+        if body.get("place") is not None:                  # next time, the same place and your link are ready
+            switches.put("meet_place", str(body.get("place", "")))
+            if body.get("meet_url") and body.get("place"):
+                switches.put("meet_links", {**dict(switches.get("meet_links") or {}), str(body["place"]): str(body["meet_url"])[:300]})
         log.info("free-times link made: %s min, %s days", minutes, days)
+        return web.json_response(out)
+
+    async def booking_group_book(self, request: web.Request) -> web.Response:
+        """You picked the time for a group: on your calendar now; the invite to everyone waits for your OK in Chat."""
+        from .. import booking
+        b = await request.json()
+        try:
+            at = int(datetime.fromisoformat(str(b.get("start", ""))).timestamp())
+            out = await asyncio.to_thread(booking.book_group, request.match_info["k"], at)
+        except (ValueError, TypeError) as e:
+            return web.json_response({"error": str(e) or "Pick a time."}, status=400)
         return web.json_response(out)
 
     async def booking_groups(self, request: web.Request) -> web.Response:

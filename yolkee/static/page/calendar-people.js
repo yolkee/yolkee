@@ -95,10 +95,11 @@ async function findTimeRows(box){let G=[];try{G=(await api("/api/booking/groups"
 function findTimeSheet(g){const all=g.people.length;
   sheet({title:g.title,left:"Done",body:`<div class="section" style="margin-top:12px">${secH("Best Times")}<div class="list">${g.best.map((b,i)=>`<div class="row">
       <span class="txt"><b>${esc(gWhen(b.start))}</b><small>${b.n} of ${all}: ${esc(b.who.join(", "))}</small></span>
-      <button class="pill-btn ${i?"":"fill"}" data-book="${i}">Book</button></div>`).join("")}</div></div>
+      <button class="pill-btn ${i?"":"fill"}" data-book="${i}">Book &amp; Invite</button></div>`).join("")}</div></div>
     <div class="section">${secH("Replied")}<div class="list">${g.people.map(p=>`<div class="row"><span class="txt"><b>${esc(p.who)}</b>${p.email?`<small>${esc(p.email)}</small>`:""}</span></div>`).join("")}</div></div>`,
-    onOpen:(el,close)=>el.querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>{const t=g.best[+b.dataset.book],to=g.people.map(p=>p.email).filter(Boolean);
-      close();askChat(`Book “${g.title}” on ${gWhen(t.start)} for ${g.minutes} minutes: add it to my calendar, then draft one invite email to ${to.join(", ")||"everyone who replied"} with the time.`,`Book ${g.title}`);})});}
+    onOpen:(el,close)=>el.querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>{const t=g.best[+b.dataset.book];
+      b.disabled=true;post(`/api/booking/groups/${encodeURIComponent(g.k)}/book`,{start:t.start}).then(r=>{close();
+        toast(r.invite?"On your calendar. The invite to everyone is waiting for your OK in Chat.":"On your calendar.",true);}).catch(e=>{b.disabled=false;toast(e.message);});})});}
 const localISO=()=>{const d=new Date(),p=x=>String(x).padStart(2,"0");return `${ymd(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;};   // your clock, like the events
 const VIDEO_I='<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7.5v9l-5.5-3"/>';
 document.addEventListener("click",e=>{const j=e.target.closest?.("[data-join]");if(!j)return;   // Join opens the meeting (Zoom, Meet…), not the event

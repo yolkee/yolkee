@@ -540,7 +540,8 @@ function bindHello(el){
 
 async function freeTimesSheet(){   // a link others open to pick a time; they see only when you're busy, never what
   let info={email:"",emails:[]}; try{info=await api("/api/booking");}catch{}
-  const st={minutes:30,days:365,from:9,to:18,weekends:false,group:0};   // a year: Yolkee checks the time is still free when someone books
+  const st={minutes:30,days:365,from:9,to:18,weekends:false,group:0,place:info.place||""};
+  const LINKS=info.links||{}, PL=[["","Any"],["zoom","Zoom"],["meet","Meet"],["teams","Teams"],["phone","Phone"],["in_person","In Person"]];   // a year: Yolkee checks the time is still free when someone books
   const seg=(k,opts)=>`<div class="seg" data-seg="${k}" style="margin:0 16px 4px">${opts.map(([v,l])=>`<button data-v="${v}" class="${st[k]==v?"on":""}">${l}</button>`).join("")}</div>`;
   const hr=h=>new Date(2026,0,1,h).toLocaleTimeString("en-US",{hour:"numeric"});
   const sel=(id,v,r)=>`<select class="ft-sel" id="${id}">${r.map(h=>`<option value="${h}" ${h===v?"selected":""}>${hr(h)}</option>`).join("")}</select>`;
@@ -548,6 +549,10 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
       <div class="section" style="margin-top:12px"><h3>With</h3>${seg("group",[[0,"One Person"],[1,"A Group"]])}
         <div id="ftTW" hidden><div class="list" style="margin-top:8px"><label class="row ft-row"><span class="txt"><b style="font-weight:400">For</b></span>
           <input class="ft-sel" id="ftTitle" placeholder="Book club" maxlength="60" autocomplete="off" style="text-align:right"></label></div></div></div>
+      <div class="section"><h3>Where</h3><div class="seg" data-pl style="margin:0 16px 4px;flex-wrap:wrap">${PL.map(([v,l])=>`<button data-v="${v}" class="${st.place===v?"on":""}">${l}</button>`).join("")}</div>
+        <div class="list" id="ftWhere" style="margin-top:8px" hidden><label class="row ft-row"><span class="txt"><b style="font-weight:400" id="ftWhereL">Your link</b></span>
+          <input class="ft-sel" id="ftWhereV" autocomplete="off" style="text-align:right;min-width:0;flex:1"></label></div>
+        <p class="foot" id="ftWhereF" style="margin:6px 16px 0" hidden></p></div>
       <div class="section"><h3>Meeting length</h3>${seg("minutes",[[15,"15 min"],[30,"30 min"],[45,"45 min"],[60,"1 hour"]])}</div>
       <div class="section"><h3>Show</h3><div id="ftDays">${seg("days",[[7,"1 Week"],[30,"1 Month"],[90,"3 Months"],[365,"A Year"]])}</div></div>
       <div class="section"><div class="list">
@@ -560,6 +565,14 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
       <p class="foot" id="ftErr" style="color:var(--red);text-align:center" hidden></p>
       <div style="padding:4px 16px 20px"><button class="btn-wide" id="ftGo">Create Link</button></div></div>`,
     onOpen:sh=>{
+      const whereUI=()=>{const w=sh.querySelector("#ftWhere"),v=sh.querySelector("#ftWhereV"),f=sh.querySelector("#ftWhereF"),vid=["zoom","meet","teams"].includes(st.place);
+        w.hidden=!(vid||st.place==="in_person");f.hidden=true;
+        if(vid){sh.querySelector("#ftWhereL").textContent="Your link";v.type="url";v.placeholder={zoom:"zoom.us/j/…",meet:"meet.google.com/…",teams:"teams.microsoft.com/…"}[st.place];
+          v.value=LINKS[st.place]||"";if(LINKS[st.place]&&(info.found||[]).includes(st.place)){f.textContent="Found in your calendar. It goes in the invite, never in the link.";f.hidden=false;}
+          else{f.textContent="It goes in the invite, never in the link.";f.hidden=false;}}
+        else if(st.place==="in_person"){sh.querySelector("#ftWhereL").textContent="Place";v.type="text";v.placeholder="Room 4-231";v.value="";}};
+      sh.querySelectorAll("[data-pl] button").forEach(b=>b.onclick=()=>{st.place=b.dataset.v;sh.querySelectorAll("[data-pl] button").forEach(x=>x.classList.toggle("on",x===b));whereUI();});
+      whereUI();
       sh.querySelectorAll("[data-seg]").forEach(g=>g.querySelectorAll("button").forEach(b=>b.onclick=()=>{st[g.dataset.seg]=+b.dataset.v;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
         if(g.dataset.seg==="group"){sh.querySelector("#ftTW").hidden=!st.group;   // a group: everyone marks what works, up to a month
           st.days=st.group?14:365;sh.querySelector("#ftDays").innerHTML=st.group?seg("days",[[7,"1 Week"],[14,"2 Weeks"],[30,"1 Month"]]):seg("days",[[7,"1 Week"],[30,"1 Month"],[90,"3 Months"],[365,"A Year"]]);
@@ -570,7 +583,8 @@ async function freeTimesSheet(){   // a link others open to pick a time; they se
         b.disabled=true;b.textContent="Making your link…";
         try{const j=await post("/api/booking/link",{minutes:st.minutes,days:st.days,from:+sh.querySelector("#ftFrom").value,to:+sh.querySelector("#ftTo").value,
             weekends:sh.querySelector('[data-sw="ftWk"]')?.checked||false,email:sh.querySelector("#ftEmail").value.trim(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone,
-            group:!!st.group,title:sh.querySelector("#ftTitle").value.trim()});
+            group:!!st.group,title:sh.querySelector("#ftTitle").value.trim(),place:st.place,
+            ...(st.place==="in_person"?{location:sh.querySelector("#ftWhereV").value.trim()}:["zoom","meet","teams"].includes(st.place)?{meet_url:sh.querySelector("#ftWhereV").value.trim()}:{})});
           const what=sh.querySelector("#ftTitle").value.trim();
           const msg=j.url?(st.group?`${what?what+": w":"W"}hich times work for you? Tap them here and I'll find the one that suits everyone: ${j.url}`
             :`Here's when I'm free. Pick a time that works for you: ${j.url}`):`Here's when I'm free:\n\n${j.text}\n\nLet me know what works for you.`;

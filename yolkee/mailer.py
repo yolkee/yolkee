@@ -7,6 +7,7 @@ control Mail: click Allow.
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 SEP = "\x1f"   # field separator
 RSEP = "\x1e"  # record separator
@@ -25,9 +26,16 @@ on run argv
   set toList to item 3 of argv
   set ccList to item 4 of argv
   set fromAddr to item 5 of argv
+  set attachList to ""
+  if (count of argv) > 5 then set attachList to item 6 of argv
   tell application "Mail"
     set m to make new outgoing message with properties {subject:theSubject, content:theBody, visible:false}
     tell m
+      if attachList is not "" then
+        repeat with f in my splitText(attachList, linefeed)
+          if (contents of f) is not "" then make new attachment with properties {file name:(POSIX file (contents of f))} at after the last paragraph
+        end repeat
+      end if
       repeat with a in my splitText(toList, ",")
         if (contents of a) is not "" then make new to recipient at end of to recipients with properties {address:(contents of a)}
       end repeat
@@ -195,10 +203,13 @@ def reply_email(mail_id: str, to: list[str], subject: str, body: str, cc: list[s
     return out.strip() == "ok"
 
 
-def send_email(to: list[str], subject: str, body: str, cc: list[str] | None = None, sender: str = "") -> str:
+def send_email(to: list[str], subject: str, body: str, cc: list[str] | None = None, sender: str = "",
+               attach: list[str] | None = None) -> str:
+    """attach: files to send with it (a calendar invite); each must exist."""
     if not to:
         raise MailError("No recipient")
-    return _osa(_SEND, subject, body, ",".join(to), ",".join(cc or []), sender)
+    files = [str(f) for f in (attach or []) if Path(f).is_file()]
+    return _osa(_SEND, subject, body, ",".join(to), ",".join(cc or []), sender, "\n".join(files))
 
 
 def _require_on() -> None:
