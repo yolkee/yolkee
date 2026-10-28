@@ -427,7 +427,7 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .drv-ic svg{width:17px;height:17px;stroke:#fff}
 .drv-row .txt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drv-ask{margin-left:8px}
-.drv-search{padding:0 16px 12px}.drv-search .inp{width:100%}
+.drv-search{padding:0 16px 12px}.drv-search .inp{width:100%;border:0;border-radius:var(--r-md);background:var(--cell);padding:11px 14px;font:inherit;font-size:var(--t-body);color:var(--label);outline:0;box-shadow:var(--card-shadow)}
 .drv-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0 12px 8px;font-size:var(--t-sub,15px)}
 .drv-crumb{border:0;background:none;color:var(--tint);font:inherit;padding:4px;cursor:pointer}.drv-crumb:last-child{color:var(--label);font-weight:600}
 .drv-sep{color:var(--label3,#8e8e93)}
@@ -436,9 +436,11 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .drv-empty .btn-wide{margin-top:8px;text-decoration:none;display:inline-flex;justify-content:center;align-items:center}.pv-row[data-shown="1"] .pv-val{color:var(--label);font-size:15px}
 .so-wait{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg);text-align:center}
 .so-wait b{display:block;font-size:20px;margin-bottom:6px}.so-wait small{color:var(--label2);font-size:15px}
-.drv-pv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 16px 14px}
+.drv-pv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
 .drv-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:var(--r-md,14px);background:var(--cell);font-size:12px;font-weight:600;color:var(--label);
   box-shadow:inset 0 0 0 1px var(--sep,rgba(0,0,0,.06))}
 .drv-tile.on{box-shadow:inset 0 0 0 2px var(--tint)}
 .drv-tile.dim{color:var(--label3,#aeaeb2)}.drv-tile.dim .drv-logo{filter:grayscale(1);opacity:.35}
 .drv-logo{display:block;width:30px;height:30px}.drv-logo svg{width:100%;height:100%;display:block}.drv-logo.big{width:56px;height:56px}
+.pf-saved{text-align:center;margin:0 16px 10px}
+#v-drive p.foot{font-size:var(--t-footnote);color:var(--label2);line-height:1.35}

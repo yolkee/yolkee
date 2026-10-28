@@ -25,6 +25,7 @@ def my_drive(tmp_path, monkeypatch):
     monkeypatch.setattr(accounts, "drive_dirs", lambda: [str(root)])
     monkeypatch.setattr(drive, "_mdfind", lambda args, root, limit: [])
     monkeypatch.setattr(drive, "HOME", lambda: tmp_path / "me")
+    monkeypatch.setattr(drive, "model", lambda: "MacBook Air")
     return root
 
 

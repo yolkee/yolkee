@@ -300,7 +300,7 @@ function paint(){{const nd=$("#navDev");if(nd)nd.hidden=!S.devm?.on;}
   sub.className=!S.online?"off":(st?.current?"busy":"");
   const agoS=S.saved&&isFinite(S.saved)?OFF.ago(S.saved/1000):"";
   em.textContent=!S.online?(agoS?`Saved ${agoS}`:"Connecting…"):busy?`${name()} is typing…`:"";
-  sub.hidden=S.online;   // the top only speaks up when the Mac is away; "working…" lives in the message field
+  sub.hidden=true;   // nothing under the title: "working…" lives in the message field, and how old the saved copy is, in Profile
   const ob=$("#offline");ob.hidden=S.online!==false||!!(offSnap()||S.saved||(S.chatId&&CHATS.get(S.chatId)));   // something saved: just use it, no banner
   const ago=S.saved&&isFinite(S.saved)?OFF.ago(S.saved/1000):"";
   ob.classList.toggle("soft",!!ago);ob.textContent="Connecting to your Mac…";

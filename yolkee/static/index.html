@@ -2558,7 +2558,7 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .drv-ic svg{width:17px;height:17px;stroke:#fff}
 .drv-row .txt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drv-ask{margin-left:8px}
-.drv-search{padding:0 16px 12px}.drv-search .inp{width:100%}
+.drv-search{padding:0 16px 12px}.drv-search .inp{width:100%;border:0;border-radius:var(--r-md);background:var(--cell);padding:11px 14px;font:inherit;font-size:var(--t-body);color:var(--label);outline:0;box-shadow:var(--card-shadow)}
 .drv-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0 12px 8px;font-size:var(--t-sub,15px)}
 .drv-crumb{border:0;background:none;color:var(--tint);font:inherit;padding:4px;cursor:pointer}.drv-crumb:last-child{color:var(--label);font-weight:600}
 .drv-sep{color:var(--label3,#8e8e93)}
@@ -2567,12 +2567,14 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 .drv-empty .btn-wide{margin-top:8px;text-decoration:none;display:inline-flex;justify-content:center;align-items:center}.pv-row[data-shown="1"] .pv-val{color:var(--label);font-size:15px}
 .so-wait{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg);text-align:center}
 .so-wait b{display:block;font-size:20px;margin-bottom:6px}.so-wait small{color:var(--label2);font-size:15px}
-.drv-pv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 16px 14px}
+.drv-pv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
 .drv-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:var(--r-md,14px);background:var(--cell);font-size:12px;font-weight:600;color:var(--label);
   box-shadow:inset 0 0 0 1px var(--sep,rgba(0,0,0,.06))}
 .drv-tile.on{box-shadow:inset 0 0 0 2px var(--tint)}
 .drv-tile.dim{color:var(--label3,#aeaeb2)}.drv-tile.dim .drv-logo{filter:grayscale(1);opacity:.35}
 .drv-logo{display:block;width:30px;height:30px}.drv-logo svg{width:100%;height:100%;display:block}.drv-logo.big{width:56px;height:56px}
+.pf-saved{text-align:center;margin:0 16px 10px}
+#v-drive p.foot{font-size:var(--t-footnote);color:var(--label2);line-height:1.35}
 </style>
 </head>
 <body>
@@ -3030,7 +3032,7 @@ function paint(){{const nd=$("#navDev");if(nd)nd.hidden=!S.devm?.on;}
   sub.className=!S.online?"off":(st?.current?"busy":"");
   const agoS=S.saved&&isFinite(S.saved)?OFF.ago(S.saved/1000):"";
   em.textContent=!S.online?(agoS?`Saved ${agoS}`:"Connecting…"):busy?`${name()} is typing…`:"";
-  sub.hidden=S.online;   // the top only speaks up when the Mac is away; "working…" lives in the message field
+  sub.hidden=true;   // nothing under the title: "working…" lives in the message field, and how old the saved copy is, in Profile
   const ob=$("#offline");ob.hidden=S.online!==false||!!(offSnap()||S.saved||(S.chatId&&CHATS.get(S.chatId)));   // something saved: just use it, no banner
   const ago=S.saved&&isFinite(S.saved)?OFF.ago(S.saved/1000):"";
   ob.classList.toggle("soft",!!ago);ob.textContent="Connecting to your Mac…";
@@ -5687,8 +5689,8 @@ const DRV_PV={google:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 
   icloud:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A5.6 5.6 0 0 0 7.4 9.1 4.7 4.7 0 0 0 7 18.5z" fill="#3e9bff"/></svg>',
   dropbox:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.8 2 7l5 3.2L12 7zm10 0L12 7l5 3.2L22 7zM2 13.4l5 3.2 5-3.2-5-3.2zm15-3.2-5 3.2 5 3.2 5-3.2zM7 17.7l5 3.2 5-3.2-5-3.2z" fill="#0061fe"/></svg>',
   onedrive:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.6 9.2a5 5 0 0 1 9 1.9 3.6 3.6 0 0 1 .3 7.2H8.3z" fill="#0364b8"/><path d="M9.6 9.2 8.3 18.3H5a3.5 3.5 0 0 1-.5-7 4.6 4.6 0 0 1 5.1-2.1z" fill="#1490df"/></svg>'};
-function drvTiles(d,cur){return `<div class="drv-pv">${(d.providers||[]).map(p=>`<button class="drv-tile ${p.on?"lit":"dim"} ${cur&&cur.provider===p.id?"on":""}" data-pv="${p.id}" aria-label="${esc(p.name)}${p.on?"":", not on this Mac"}">
-  <span class="drv-logo">${DRV_PV[p.id]||""}</span><span>${esc(p.name)}</span></button>`).join("")}</div>`;}
+function drvTiles(d,cur){return `<div class="section"><div class="drv-pv">${(d.providers||[]).map(p=>`<button class="drv-tile ${p.on?"lit":"dim"} ${cur&&cur.provider===p.id?"on":""}" data-pv="${p.id}" aria-label="${esc(p.name)}${p.on?"":", not on this Mac"}">
+  <span class="drv-logo">${DRV_PV[p.id]||""}</span><span>${esc(p.name)}</span></button>`).join("")}</div></div>`;}
 function drvBindTiles(el,d){el.querySelectorAll("[data-pv]").forEach(b=>b.onclick=()=>{const p=(d.providers||[]).find(x=>x.id===b.dataset.pv);if(!p)return;
   if(p.on){DRV.root=p.root;DRV.path="";DRV.q="";loadDrive();return;}
   sheet({title:p.name,left:"Done",body:`<div class="drv-empty"><span class="drv-logo big">${DRV_PV[p.id]||""}</span><b>${esc(p.name)} isn't on this Mac yet</b>
@@ -5727,7 +5729,7 @@ async function loadDrive(){
     :`${!DRV.path&&(d.recent||[]).length?`<div class="section">${secH("Recent")}<div class="list">${d.recent.slice(0,6).map(x=>drvRow(x,true)).join("")}</div></div>`:""}
     <div class="section"><div class="drv-crumbs">${crumbs}</div><div class="list">${d.items.length?d.items.map(x=>drvRow(x,false)).join(""):`<div class="row"><span class="txt"><small>This folder is empty.</small></span></div>`}</div>
       ${d.more?`<p class="foot">${d.more} more not shown. Search to find them.</p>`:""}</div>`}
-    <p class="foot" style="text-align:center">Read from the drive folders on your Mac. ${esc(name())} never changes your files.</p><div style="height:24px"></div>`;
+    <p class="foot" style="text-align:center">Read from the drive folders on your ${esc(d.mac||"Mac")}.</p><div style="height:24px"></div>`;
   let t;const q=$("#drvQ");q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{DRV.q=q.value.trim();loadDrive().then(()=>{const n=$("#drvQ");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});},350);};
   drvBindTiles(el,d);
   el.querySelectorAll("[data-acct]").forEach(b=>b.onclick=()=>{DRV.root=b.dataset.acct;DRV.path="";DRV.q="";loadDrive();});
@@ -9095,6 +9097,7 @@ async function loadYolkee(){
   try{const d=await apiFast("/api/identity",()=>{if(tab()==="yolkee")loadYolkee();}), f=d.fields, P=PERSONAS[f.persona]||PERSONAS.calm;
     el.innerHTML=`<div class="large">Profile</div><div class="big-yolkee"><button class="by-halo know-halo" id="knowOpen" aria-label="What ${esc(f.name)} knows about you"><svg class="know-ring" viewBox="0 0 160 160" style="--kc:${(COLORS[f.color]||look()).c[2]}">${f.color==="rainbow"?rbRing("0 465"):""}<circle cx="80" cy="80" r="74" class="kr-t"${f.color==="rainbow"?" hidden":""}/><circle cx="80" cy="80" r="74" class="kr-p" id="knowRing" stroke-dasharray="0 465" transform="rotate(-90 80 80)"${f.color==="rainbow"?" hidden":""}/></svg>${yolkee(120,"happy")}</button><h2>${esc(f.name)}</h2><p class="pf-status" id="pfStatus"></p>
         </div></div>
+      ${S.online===false?`<p class="foot pf-saved">Your Mac is away${S.saved&&isFinite(S.saved)?` · Saved ${esc(OFF.ago(S.saved/1000))}`:""}</p>`:""}
       <div class="section"><div class="pf-row"><button class="by-act" id="soulTop"><i>${I(HEART_I)}</i><span>Soul</span></button><button class="by-act" id="memTop"><i>${I(BRAIN_I)}</i><span>Memory</span></button>${S.here?"":`<button class="by-act" id="pfMac" aria-label="Where ${esc(f.name)} lives"><i>${I('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/>')}</i><span>Your Mac</span></button>`}${PF_BTNS.map(([k,l,ic])=>`<button class="by-act" data-pf-open="${k}"><i>${I(ic)}</i><span>${l}</span></button>`).join("")}<button class="by-act" id="shareMe"><i>${I('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>')}</i><span>Share</span></button></div></div>
       <div id="pf-ai"><div class="empty" style="padding:24px 0">Checking your Mac…</div></div>
       <div id="pfStore" hidden>

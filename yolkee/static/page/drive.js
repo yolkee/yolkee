@@ -4,8 +4,8 @@ const DRV_PV={google:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 
   icloud:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A5.6 5.6 0 0 0 7.4 9.1 4.7 4.7 0 0 0 7 18.5z" fill="#3e9bff"/></svg>',
   dropbox:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.8 2 7l5 3.2L12 7zm10 0L12 7l5 3.2L22 7zM2 13.4l5 3.2 5-3.2-5-3.2zm15-3.2-5 3.2 5 3.2 5-3.2zM7 17.7l5 3.2 5-3.2-5-3.2z" fill="#0061fe"/></svg>',
   onedrive:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.6 9.2a5 5 0 0 1 9 1.9 3.6 3.6 0 0 1 .3 7.2H8.3z" fill="#0364b8"/><path d="M9.6 9.2 8.3 18.3H5a3.5 3.5 0 0 1-.5-7 4.6 4.6 0 0 1 5.1-2.1z" fill="#1490df"/></svg>'};
-function drvTiles(d,cur){return `<div class="drv-pv">${(d.providers||[]).map(p=>`<button class="drv-tile ${p.on?"lit":"dim"} ${cur&&cur.provider===p.id?"on":""}" data-pv="${p.id}" aria-label="${esc(p.name)}${p.on?"":", not on this Mac"}">
-  <span class="drv-logo">${DRV_PV[p.id]||""}</span><span>${esc(p.name)}</span></button>`).join("")}</div>`;}
+function drvTiles(d,cur){return `<div class="section"><div class="drv-pv">${(d.providers||[]).map(p=>`<button class="drv-tile ${p.on?"lit":"dim"} ${cur&&cur.provider===p.id?"on":""}" data-pv="${p.id}" aria-label="${esc(p.name)}${p.on?"":", not on this Mac"}">
+  <span class="drv-logo">${DRV_PV[p.id]||""}</span><span>${esc(p.name)}</span></button>`).join("")}</div></div>`;}
 function drvBindTiles(el,d){el.querySelectorAll("[data-pv]").forEach(b=>b.onclick=()=>{const p=(d.providers||[]).find(x=>x.id===b.dataset.pv);if(!p)return;
   if(p.on){DRV.root=p.root;DRV.path="";DRV.q="";loadDrive();return;}
   sheet({title:p.name,left:"Done",body:`<div class="drv-empty"><span class="drv-logo big">${DRV_PV[p.id]||""}</span><b>${esc(p.name)} isn't on this Mac yet</b>
@@ -44,7 +44,7 @@ async function loadDrive(){
     :`${!DRV.path&&(d.recent||[]).length?`<div class="section">${secH("Recent")}<div class="list">${d.recent.slice(0,6).map(x=>drvRow(x,true)).join("")}</div></div>`:""}
     <div class="section"><div class="drv-crumbs">${crumbs}</div><div class="list">${d.items.length?d.items.map(x=>drvRow(x,false)).join(""):`<div class="row"><span class="txt"><small>This folder is empty.</small></span></div>`}</div>
       ${d.more?`<p class="foot">${d.more} more not shown. Search to find them.</p>`:""}</div>`}
-    <p class="foot" style="text-align:center">Read from the drive folders on your Mac. ${esc(name())} never changes your files.</p><div style="height:24px"></div>`;
+    <p class="foot" style="text-align:center">Read from the drive folders on your ${esc(d.mac||"Mac")}.</p><div style="height:24px"></div>`;
   let t;const q=$("#drvQ");q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{DRV.q=q.value.trim();loadDrive().then(()=>{const n=$("#drvQ");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});},350);};
   drvBindTiles(el,d);
   el.querySelectorAll("[data-acct]").forEach(b=>b.onclick=()=>{DRV.root=b.dataset.acct;DRV.path="";DRV.q="";loadDrive();});

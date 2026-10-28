@@ -7,6 +7,7 @@ file; ask about one and your AI reads it from here. Read-only: Yolkee never move
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -64,6 +65,21 @@ def roots() -> list[dict]:
         n = seen[prov] = seen.get(prov, -1) + 1
         out.append({"id": f"{prov}-{n}", "provider": prov, "label": dict(PROVIDERS)[prov], "name": acct, "path": str(p)})
     return out
+
+
+_MODEL: list[str] = []
+
+
+def model() -> str:
+    """'MacBook Air', 'iMac'…: what this Mac is called, for "the drive folders on your MacBook Air"."""
+    if not _MODEL:
+        try:
+            out = subprocess.run(["system_profiler", "SPHardwareDataType"], capture_output=True, text=True, timeout=8).stdout
+            m = re.search(r"Model Name:\s*(.+)", out)
+            _MODEL.append(m.group(1).strip()[:30] if m else "Mac")
+        except (OSError, subprocess.SubprocessError):
+            _MODEL.append("Mac")
+    return _MODEL[0]
 
 
 def providers(rs: list[dict] | None = None) -> list[dict]:
@@ -219,7 +235,7 @@ def view(rid: str = "", rel: str = "", q: str = "") -> dict:
     if not switches.get("drive"):
         return {"installed": True, "on": False, "roots": rs, "providers": pv}
     rid = rid if any(r["id"] == rid for r in rs) else rs[0]["id"]
-    out = {"installed": True, "on": True, "roots": rs, "providers": pv}
+    out = {"installed": True, "on": True, "roots": rs, "providers": pv, "mac": model()}
     if q:
         out.update(query=q, items=search(rid, q))
     else:

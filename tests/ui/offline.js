@@ -26,7 +26,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  w.location.hash="#/inbox";await W(300);w.location.hash="#/goals";await W(1200);
  const v=d.querySelector("#v-goals");
  ok(/Sleep by 11/.test(v.textContent)&&!v.querySelector(".fail"),"Mac off: Goals still opens from the phone's copy");
- const ob=d.querySelector("#offline");ok(ob.hidden&&/^Saved /.test(d.querySelector("#navSub em").textContent),"no Mac-offline banner: the top just says how old the saved copy is");
+ const ob=d.querySelector("#offline");ok(ob.hidden&&d.querySelector("#navSub").hidden,"no Mac-offline banner, and nothing under the title");
  v.querySelector("[data-gchk]").click();await W(600);
  ok(/Syncs when your Mac is back/.test(d.querySelector(".toast")?.textContent||""),"check in offline: saved on this phone");
  ok(JSON.parse(w.localStorage.getItem("yolkee.wq")||"[]").length===1,"the check-in waits in the queue");
