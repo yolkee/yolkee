@@ -3,362 +3,434 @@
   {
    "name": "Adobe",
    "ns": "com.adobe",
-   "what": "Creative Cloud and PDFs"
+   "what": "Creative Cloud and PDFs",
+   "about": "Work with your Creative Cloud files and PDFs."
   },
   {
    "name": "Airbnb",
    "ns": "com.airbnb",
-   "what": "Stays"
+   "what": "Stays",
+   "about": "Find stays and look up your trips."
   },
   {
    "name": "Airtable",
    "ns": "com.airtable",
-   "what": "Bases and records"
+   "what": "Bases and records",
+   "about": "Read and search your bases, and add or update records for you."
   },
   {
    "name": "Amplitude",
    "ns": "com.amplitude",
-   "what": "Product analytics"
+   "what": "Product analytics",
+   "about": "Ask questions about your product data and charts."
   },
   {
    "name": "Asana",
    "ns": "com.asana",
-   "what": "Tasks and projects"
+   "what": "Tasks and projects",
+   "about": "See your tasks and projects, and add tasks, comments or due dates for you."
   },
   {
    "name": "Atlassian",
    "ns": "com.atlassian",
-   "what": "Jira and Confluence"
+   "what": "Jira and Confluence",
+   "about": "Search Jira and Confluence, and create or update tickets and pages for you."
   },
   {
    "name": "Booking.com",
    "ns": "com.booking",
-   "what": "Hotels and stays"
+   "what": "Hotels and stays",
+   "about": "Search hotels and look up your bookings."
   },
   {
    "name": "Box",
    "ns": "com.box",
-   "what": "Files"
+   "what": "Files",
+   "about": "Find, read and organize your files."
   },
   {
    "name": "Calendly",
    "ns": "com.calendly",
-   "what": "Scheduling"
+   "what": "Scheduling",
+   "about": "See your event types and bookings, and share times to meet."
   },
   {
    "name": "Canva",
    "ns": "com.canva",
-   "what": "Designs"
+   "what": "Designs",
+   "about": "Find, create and edit your designs, and export them."
   },
   {
    "name": "CircleCI",
    "ns": "com.circleci",
-   "what": "Builds"
+   "what": "Builds",
+   "about": "Check your builds and tests, and find why one failed."
   },
   {
    "name": "ClickUp",
    "ns": "com.clickup",
-   "what": "Tasks"
+   "what": "Tasks",
+   "about": "See your tasks and lists, and add or update tasks for you."
   },
   {
    "name": "Cloudflare",
    "ns": "com.cloudflare",
-   "what": "Sites and DNS"
+   "what": "Sites and DNS",
+   "about": "Look up your sites, DNS and Cloudflare's own docs."
   },
   {
    "name": "Coinbase",
    "ns": "com.coinbase",
-   "what": "Crypto"
+   "what": "Crypto",
+   "about": "Check your crypto balances and prices."
   },
   {
    "name": "Databricks",
    "ns": "com.databricks",
-   "what": "Data"
+   "what": "Data",
+   "about": "Query your data and notebooks."
   },
   {
    "name": "Datadog",
    "ns": "com.datadoghq",
-   "what": "Monitoring"
+   "what": "Monitoring",
+   "about": "Look up your monitors, logs and incidents."
   },
   {
    "name": "DocuSign",
    "ns": "com.docusign",
-   "what": "Signatures"
+   "what": "Signatures",
+   "about": "See what's waiting for signatures and send documents to sign."
   },
   {
    "name": "Dropbox",
    "ns": "com.dropbox",
-   "what": "Files"
+   "what": "Files",
+   "about": "Find, read and organize your files."
   },
   {
    "name": "Elastic",
    "ns": "co.elastic",
-   "what": "Search"
+   "what": "Search",
+   "about": "Search your Elasticsearch data."
   },
   {
    "name": "Expedia",
    "ns": "com.expedia",
-   "what": "Trips"
+   "what": "Trips",
+   "about": "Search flights, hotels and trips."
   },
   {
    "name": "Figma",
    "ns": "com.figma",
-   "what": "Designs"
+   "what": "Designs",
+   "about": "Read your designs and comments, so your AI can describe, check or build from them."
   },
   {
    "name": "GitHub",
    "ns": "com.github",
-   "what": "Code, issues and pull requests"
+   "what": "Code, issues and pull requests",
+   "about": "Look through your repos, issues and pull requests, and open issues, comment or make changes for you."
   },
   {
    "name": "GitLab",
    "ns": "com.gitlab",
-   "what": "Code and merge requests"
+   "what": "Code and merge requests",
+   "about": "Look through your projects, issues and merge requests, and update them for you."
   },
   {
    "name": "Grafana",
    "ns": "com.grafana",
-   "what": "Dashboards"
+   "what": "Dashboards",
+   "about": "Read your dashboards and alerts."
   },
   {
    "name": "Grammarly",
    "ns": "com.grammarly",
-   "what": "Writing"
+   "what": "Writing",
+   "about": "Check and improve your writing."
   },
   {
    "name": "HubSpot",
    "ns": "com.hubspot",
-   "what": "Contacts and deals"
+   "what": "Contacts and deals",
+   "about": "Look up contacts, companies and deals, and update them for you."
   },
   {
    "name": "Hugging Face",
    "ns": "co.huggingface",
-   "what": "Models and datasets"
+   "what": "Models and datasets",
+   "about": "Search models, datasets and Spaces, and run AI apps hosted there."
   },
   {
    "name": "Instacart",
    "ns": "com.instacart",
-   "what": "Groceries"
+   "what": "Groceries",
+   "about": "Search groceries and build your cart."
   },
   {
    "name": "Intercom",
    "ns": "com.intercom",
-   "what": "Customer messages"
+   "what": "Customer messages",
+   "about": "Read and search your customer conversations and help articles."
   },
   {
    "name": "Klaviyo",
    "ns": "com.klaviyo",
-   "what": "Email marketing"
+   "what": "Email marketing",
+   "about": "See your email lists, campaigns and results."
   },
   {
    "name": "Linear",
    "ns": "app.linear",
-   "what": "Issues"
+   "what": "Issues",
+   "about": "Find your issues and projects, and file, update or comment on issues for you."
   },
   {
    "name": "Mailchimp",
    "ns": "com.mailchimp",
-   "what": "Email lists"
+   "what": "Email lists",
+   "about": "See your audiences, campaigns and results."
   },
   {
    "name": "Mapbox",
    "ns": "com.mapbox",
-   "what": "Maps"
+   "what": "Maps",
+   "about": "Look up places, directions and maps."
   },
   {
    "name": "Miro",
    "ns": "com.miro",
-   "what": "Whiteboards"
+   "what": "Whiteboards",
+   "about": "Read your boards, and add notes and shapes for you."
   },
   {
    "name": "Mixpanel",
    "ns": "com.mixpanel",
-   "what": "Analytics"
+   "what": "Analytics",
+   "about": "Ask questions about your product analytics."
   },
   {
    "name": "monday.com",
    "ns": "com.monday",
-   "what": "Boards and projects"
+   "what": "Boards and projects",
+   "about": "See your boards and items, and add or update items for you."
   },
   {
    "name": "MongoDB",
    "ns": "com.mongodb",
-   "what": "Databases"
+   "what": "Databases",
+   "about": "Query and manage your databases."
   },
   {
    "name": "Neon",
    "ns": "com.neon",
-   "what": "Postgres"
+   "what": "Postgres",
+   "about": "Manage your Postgres projects and run queries."
   },
   {
    "name": "Netlify",
    "ns": "com.netlify",
-   "what": "Sites"
+   "what": "Sites",
+   "about": "Check your sites and deploys."
   },
   {
    "name": "New Relic",
    "ns": "com.newrelic",
-   "what": "Monitoring"
+   "what": "Monitoring",
+   "about": "Query your app's metrics, logs and traces."
   },
   {
    "name": "Notion",
    "ns": "com.notion",
-   "what": "Pages and databases"
+   "what": "Pages and databases",
+   "about": "Search and read your pages and databases, and add or update pages and to-dos for you."
   },
   {
    "name": "Okta",
    "ns": "com.okta",
-   "what": "Sign-in"
+   "what": "Sign-in",
+   "about": "Look up users, groups and sign-in settings."
   },
   {
    "name": "1Password",
    "ns": "com.1password",
-   "what": "Passwords"
+   "what": "Passwords",
+   "about": "Use items from your vaults where you allow it."
   },
   {
    "name": "PayPal",
    "ns": "com.paypal",
-   "what": "Invoices and payments"
+   "what": "Invoices and payments",
+   "about": "Check your transactions, invoices and disputes, and create or send invoices for you."
   },
   {
    "name": "Perplexity",
    "ns": "ai.perplexity",
-   "what": "Web answers"
+   "what": "Web answers",
+   "about": "Get answers from the web, with sources."
   },
   {
    "name": "Pinecone",
    "ns": "io.pinecone",
-   "what": "Vector search"
+   "what": "Vector search",
+   "about": "Search and manage your vector indexes."
   },
   {
    "name": "Plaid",
    "ns": "com.plaid",
-   "what": "Bank data"
+   "what": "Bank data",
+   "about": "Check your linked bank accounts and transactions."
   },
   {
    "name": "PostHog",
    "ns": "com.posthog",
-   "what": "Product analytics"
+   "what": "Product analytics",
+   "about": "Ask questions about your product analytics and feature flags."
   },
   {
    "name": "Postman",
    "ns": "com.postman",
-   "what": "APIs"
+   "what": "APIs",
+   "about": "Work with your API collections and run requests."
   },
   {
    "name": "Salesforce",
    "ns": "com.salesforce",
-   "what": "CRM"
+   "what": "CRM",
+   "about": "Look up and update accounts, contacts and opportunities."
   },
   {
    "name": "Semrush",
    "ns": "com.semrush",
-   "what": "SEO"
+   "what": "SEO",
+   "about": "Look up keywords, traffic and competitors."
   },
   {
    "name": "Sentry",
    "ns": "io.sentry",
-   "what": "Errors"
+   "what": "Errors",
+   "about": "Look up your app's errors and issues, and what caused them."
   },
   {
    "name": "Shopify",
    "ns": "com.shopify",
-   "what": "Stores"
+   "what": "Stores",
+   "about": "Look up your store's products, orders and customers."
   },
   {
    "name": "Slack",
    "ns": "com.slack",
-   "what": "Messages"
+   "what": "Messages",
+   "about": "Search your messages and channels, and send messages for you."
   },
   {
    "name": "Snowflake",
    "ns": "com.snowflake",
-   "what": "Data"
+   "what": "Data",
+   "about": "Query your data warehouse."
   },
   {
    "name": "Spotify",
    "ns": "com.spotify",
-   "what": "Music"
+   "what": "Music",
+   "about": "Find music and control what's playing."
   },
   {
    "name": "Square",
    "ns": "com.squareup",
-   "what": "Payments"
+   "what": "Payments",
+   "about": "Look up your sales, items and customers, and update your catalog for you."
   },
   {
    "name": "Stack Overflow",
    "ns": "com.stackoverflow",
-   "what": "Answers"
+   "what": "Answers",
+   "about": "Search trusted programming questions and answers."
   },
   {
    "name": "Stripe",
    "ns": "com.stripe",
-   "what": "Payments"
+   "what": "Payments",
+   "about": "Look up customers, payments and invoices, and create invoices or payment links for you."
   },
   {
    "name": "Supabase",
    "ns": "com.supabase",
-   "what": "Databases"
+   "what": "Databases",
+   "about": "Manage your projects and databases, and run queries."
   },
   {
    "name": "Todoist",
    "ns": "com.todoist",
-   "what": "Tasks"
+   "what": "Tasks",
+   "about": "See your tasks, and add or finish tasks for you."
   },
   {
    "name": "Tripadvisor",
    "ns": "com.tripadvisor",
-   "what": "Travel reviews"
+   "what": "Travel reviews",
+   "about": "Find places to eat, stay and visit, with reviews."
   },
   {
    "name": "Twilio",
    "ns": "com.twilio",
-   "what": "Texts and calls"
+   "what": "Texts and calls",
+   "about": "Send texts and look up your messaging logs."
   },
   {
    "name": "Uber",
    "ns": "com.uber",
-   "what": "Rides"
+   "what": "Rides",
+   "about": "Check rides and prices."
   },
   {
    "name": "Vercel",
    "ns": "com.vercel",
-   "what": "Deployments"
+   "what": "Deployments",
+   "about": "Check your projects, deployments and logs, and find why a build failed."
   },
   {
    "name": "Webflow",
    "ns": "com.webflow",
-   "what": "Sites"
+   "what": "Sites",
+   "about": "Read your sites and collections, and update pages and content for you."
   },
   {
    "name": "Wise",
    "ns": "com.wise",
-   "what": "Money transfers"
+   "what": "Money transfers",
+   "about": "Check your balances and transfer quotes."
   },
   {
    "name": "Wix",
    "ns": "com.wix",
-   "what": "Sites"
+   "what": "Sites",
+   "about": "Build and update your Wix sites."
   },
   {
    "name": "Wolfram",
    "ns": "com.wolfram",
-   "what": "Math and data"
+   "what": "Math and data",
+   "about": "Compute answers in math, science and data with Wolfram|Alpha."
   },
   {
    "name": "Yelp",
    "ns": "com.yelp",
-   "what": "Local places"
+   "what": "Local places",
+   "about": "Find local places, with reviews."
   },
   {
    "name": "Zapier",
    "ns": "com.zapier",
-   "what": "7,000+ apps"
+   "what": "7,000+ apps",
+   "about": "Reach thousands of other apps through your own Zapier actions."
   },
   {
    "name": "Zoom",
    "ns": "us.zoom",
-   "what": "Meetings"
+   "what": "Meetings",
+   "about": "See your meetings and recordings."
   }
  ],
  "servers": [

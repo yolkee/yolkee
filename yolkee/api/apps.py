@@ -24,7 +24,7 @@ class AppRoutes:
         from .. import connectors
         body = await request.json()
         try:
-            e = await asyncio.to_thread(connectors.add_custom, str(body.get("url", "")), str(body.get("name", "")), str(body.get("what", "")))
+            e = await asyncio.to_thread(connectors.add_custom, str(body.get("url", "")), str(body.get("name", "")), str(body.get("what", "")), str(body.get("about", "")))
         except connectors.ConnectorError as e:
             return web.json_response({"error": str(e)}, status=400)
         return web.json_response({"ok": True, "id": e["id"]})

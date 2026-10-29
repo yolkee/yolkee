@@ -621,7 +621,7 @@ async function appAbout(a,{load,redraw}){
   const li=(xs,n=8)=>xs.length?`${xs.slice(0,n).map(t=>`<div class="row"><span class="txt"><b style="font-weight:400">${esc(t.label)}</b>${t.desc?`<small>${esc(t.desc)}</small>`:""}</span></div>`).join("")}
     ${xs.length>n?`<button class="row tap ab-more"><span class="txt"><small style="color:var(--tint)">${xs.length-n} more</small></span></button>`:""}`:`<div class="row"><span class="txt"><small>None</small></span></div>`;
   const sh=sheet({title:d.name,left:"Done",body:`<div style="display:flex;justify-content:center;padding:16px 0 4px">${appBadge(a.id,a.name,64,a.color)}</div>
-    <p class="foot" style="text-align:center;margin:4px 20px 0">${esc([d.what,d.account].filter(Boolean).join(" · "))}</p>
+    <p style="text-align:center;margin:8px 22px 0;line-height:1.45">${esc(d.about||d.what||"")}</p>${d.account?`<p class="foot" style="text-align:center;margin:4px 20px 0">${esc(d.account)}</p>`:""}
     <div class="section"><h3>How it's connected</h3><div class="list">
       <div class="row"><span class="txt"><b style="font-weight:400">MCP, ${esc(d.name)}'s own server</b><small>${esc([d.host,d.how].filter(Boolean).join(" · "))}</small></span></div>
       <div class="row"><span class="txt"><b style="font-weight:400">The key stays in your Mac's Keychain</b><small>Disconnect any time; it's removed</small></span></div></div></div>
@@ -639,15 +639,12 @@ async function appAbout(a,{load,redraw}){
         try{await post(`/api/connectors/${a.id}/disconnect`,{});await load();redraw();close();toast(`${d.name} disconnected`,true);}catch(e){toast(e.message);}};}});
   return sh;
 }
-// Before connecting: what it will change, in a few words
+// Before connecting: what this app's MCP does for you, in one short paragraph
+const MCP_LINE=n=>"Connected through MCP, the standard Claude and ChatGPT use. Changes always wait for your OK.";
 function connectIntro(a,go){
   sheet({title:a.name,left:"Cancel",body:`<div style="display:flex;justify-content:center;padding:16px 0 4px">${appBadge(a.id,a.name,64,a.color)}</div>
-    ${a.what?`<p class="foot" style="text-align:center;margin:4px 20px 0">${esc(a.what)}</p>`:""}
-    <div class="section"><h3>When you connect it</h3><div class="list">
-      <div class="row"><span class="txt"><b style="font-weight:400">You sign in on ${esc(a.name)}'s own page</b><small>Through MCP, the standard Claude and ChatGPT use. Yolkee never sees your password.</small></span></div>
-      <div class="row"><span class="txt"><b style="font-weight:400">Your AI can use it when you ask</b><small>Looking things up runs on its own; sending, changing or paying always waits for your OK</small></span></div>
-      <div class="row"><span class="txt"><b style="font-weight:400">You can see exactly what it can do</b><small>Tap it here after it's connected. Disconnect any time.</small></span></div></div></div>
-    <div style="padding:8px 16px 20px"><button class="btn-wide" id="ciGo">Connect ${esc(a.name)}</button></div>`,
+    <p style="margin:12px 22px 0;font-size:var(--t-body);line-height:1.45">${esc(a.about||`Lets your AI work with ${a.what||a.name} when you ask.`)} <span style="color:var(--label2)">${esc(MCP_LINE(a.name))}</span></p>
+    <div style="padding:20px 16px 20px"><button class="btn-wide" id="ciGo">Connect ${esc(a.name)}</button></div>`,
     onOpen:(el,close)=>{el.querySelector("#ciGo").onclick=()=>{close();go();};}});
 }
 // Other: the well-known companies whose own MCP server you can connect, text only (kept current from the official
@@ -656,14 +653,14 @@ async function otherApps({load,redraw,connect,apps}){
   let d={items:[]};try{d=await api("/api/connectors/directory");}catch{}
   const rows=(d.items||[]).filter(x=>!x.tile);
   const when=d.at?new Date(d.at*1000).toLocaleDateString("en-US",{month:"short",day:"numeric"}):"";
-  const add=async(url,name,what)=>{try{const j=await post("/api/connectors/add",{url,name,what});await load();redraw();const a=apps().find(x=>x.id===j.id);if(a)connectIntro(a,()=>connect(a));}catch(e){toast(e.message);}};
-  sheet({title:"Other Apps",left:"Done",body:`<p class="foot" style="margin:12px 20px 0">Official MCP servers · updated weekly${when?` · ${esc(when)}`:""}</p>
-    <div class="section"><div class="list">${rows.map((x,i)=>`<button class="row tap" data-oa="${i}"><span class="txt"><b style="font-weight:500">${esc(x.name)}</b><small>${esc(x.what)}</small></span>${x.connected?'<span class="val">Connected</span>':CHEV}</button>`).join("")||`<div class="row"><span class="txt"><small>Looking these up…</small></span></div>`}</div></div>
+  const add=async(url,name,what,about)=>{try{const j=await post("/api/connectors/add",{url,name,what,about});await load();redraw();const a=apps().find(x=>x.id===j.id);if(a)connectIntro(a,()=>connect(a));}catch(e){toast(e.message);}};
+  sheet({title:"Other Apps",left:"Done",body:`<p class="foot" style="margin:12px 20px 0;font-size:var(--t-footnote);color:var(--label2)">Official MCP servers · updated weekly${when?` · ${esc(when)}`:""}</p>
+    <div class="section"><div class="list">${rows.map((x,i)=>`<button class="row tap" data-oa="${i}">${siteBadge(x.site||x.host,30,x.name)}<span class="txt"><b style="font-weight:500">${esc(x.name)}</b><small>${esc(x.what)}</small></span>${x.connected?'<span class="val">Connected</span>':CHEV}</button>`).join("")||`<div class="row"><span class="txt"><small>Looking these up…</small></span></div>`}</div></div>
     <div class="section"><h3>Any other app</h3><div class="list" style="padding:0 16px;display:flex;gap:8px;align-items:center">
       <input class="inp" id="caUrl" type="url" placeholder="Its MCP link: https://example.com/mcp" autocapitalize="off" autocorrect="off" style="flex:1;border:0;padding:12px 0">
       <button class="pill-btn fill" id="caAdd">Add</button></div></div><div style="height:20px"></div>`,
     onOpen:(el,close)=>{
-      el.querySelectorAll("[data-oa]").forEach(b=>b.onclick=()=>{const x=rows[+b.dataset.oa];if(x.connected)return;close();add(x.url,x.name,x.what);});
+      el.querySelectorAll("[data-oa]").forEach(b=>b.onclick=()=>{const x=rows[+b.dataset.oa];if(x.connected)return;close();add(x.url,x.name,x.what,x.about);});
       el.querySelector("#caAdd").onclick=()=>{const u=el.querySelector("#caUrl").value.trim();if(!u)return el.querySelector("#caUrl").focus();close();add(u,"","");};}});
 }
 async function connectionsSheet(){

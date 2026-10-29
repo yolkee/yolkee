@@ -27,7 +27,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
   if(d.querySelector("#aConn"))d.querySelector("#aConn").click();else{console.log("accounts page didn't render here; opening the sheet directly");w.eval("connectionsSheet()");}await W(600);
   console.log("sheet:",[...d.querySelectorAll(".sheet .app-tile")].map(r=>r.textContent.replace(/\s+/g," ").trim()).join(" | "));
   d.querySelector('[data-conn="github"]').click();await W(300);
-  console.log("before connecting:",/When you connect it/.test(d.body.textContent)&&/MCP/.test(d.body.textContent));d.querySelector("#ciGo")?.click();await W(300);
+  console.log("before connecting:",/MCP/.test(d.body.textContent));d.querySelector("#ciGo")?.click();await W(300);
   console.log("token sheet:",d.querySelector("#ctTok")?.placeholder,"|",d.querySelector('.sheet a[href*="github.com"]')?.textContent);
   [...d.querySelectorAll(".sheet .navbtn.l")].pop()?.click();await W(200);d.querySelector('[data-conn="zapier"]').click();await W(300);d.querySelector("#ciGo")?.click();await W(300);
   console.log("link sheet:",[...d.querySelectorAll(".sheet .row b")].map(b=>b.textContent).join(" | "));

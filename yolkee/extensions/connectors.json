@@ -9,7 +9,8 @@
   "urls": [
    "https://mcp.notion.com/mcp",
    "https://mcp.notion.com/sse"
-  ]
+  ],
+  "about": "Search and read your pages and databases, and add or update pages and to-dos for you."
  },
  {
   "id": "github",
@@ -21,7 +22,8 @@
   "urls": [
    "https://api.githubcopilot.com/mcp/"
   ],
-  "token_page": "https://github.com/settings/personal-access-tokens/new"
+  "token_page": "https://github.com/settings/personal-access-tokens/new",
+  "about": "Look through your repos, issues and pull requests, and open issues, comment or make changes for you."
  },
  {
   "id": "linear",
@@ -33,7 +35,8 @@
   "urls": [
    "https://mcp.linear.app/mcp",
    "https://mcp.linear.app/sse"
-  ]
+  ],
+  "about": "Find your issues and projects, and file, update or comment on issues for you."
  },
  {
   "id": "atlassian",
@@ -45,7 +48,8 @@
   "urls": [
    "https://mcp.atlassian.com/v1/mcp",
    "https://mcp.atlassian.com/v1/sse"
-  ]
+  ],
+  "about": "Search Jira and Confluence, and create or update tickets and pages for you."
  },
  {
   "id": "asana",
@@ -57,7 +61,8 @@
   "urls": [
    "https://mcp.asana.com/mcp",
    "https://mcp.asana.com/sse"
-  ]
+  ],
+  "about": "See your tasks and projects, and add tasks, comments or due dates for you."
  },
  {
   "id": "figma",
@@ -68,7 +73,8 @@
   "what": "Designs and comments",
   "urls": [
    "https://mcp.figma.com/mcp"
-  ]
+  ],
+  "about": "Read your designs and comments, so your AI can describe, check or build from them."
  },
  {
   "id": "stripe",
@@ -80,7 +86,8 @@
   "urls": [
    "https://mcp.stripe.com",
    "https://mcp.stripe.com/mcp"
-  ]
+  ],
+  "about": "Look up customers, payments and invoices, and create invoices or payment links for you."
  },
  {
   "id": "paypal",
@@ -92,7 +99,8 @@
   "urls": [
    "https://mcp.paypal.com/mcp",
    "https://mcp.paypal.com/sse"
-  ]
+  ],
+  "about": "Check your transactions, invoices and disputes, and create or send invoices for you."
  },
  {
   "id": "square",
@@ -104,7 +112,8 @@
   "urls": [
    "https://mcp.squareup.com/mcp",
    "https://mcp.squareup.com/sse"
-  ]
+  ],
+  "about": "Look up your sales, items and customers, and update your catalog for you."
  },
  {
   "id": "intercom",
@@ -116,7 +125,8 @@
   "urls": [
    "https://mcp.intercom.com/mcp",
    "https://mcp.intercom.com/sse"
-  ]
+  ],
+  "about": "Read and search your customer conversations and help articles."
  },
  {
   "id": "webflow",
@@ -128,7 +138,8 @@
   "urls": [
    "https://mcp.webflow.com/mcp",
    "https://mcp.webflow.com/sse"
-  ]
+  ],
+  "about": "Read your sites and collections, and update pages and content for you."
  },
  {
   "id": "vercel",
@@ -140,7 +151,8 @@
   "urls": [
    "https://mcp.vercel.com",
    "https://mcp.vercel.com/mcp"
-  ]
+  ],
+  "about": "Check your projects, deployments and logs, and find why a build failed."
  },
  {
   "id": "sentry",
@@ -152,7 +164,8 @@
   "urls": [
    "https://mcp.sentry.dev/mcp",
    "https://mcp.sentry.dev/sse"
-  ]
+  ],
+  "about": "Look up your app's errors and issues, and what caused them."
  },
  {
   "id": "deepwiki",
@@ -164,7 +177,8 @@
   "urls": [
    "https://mcp.deepwiki.com/mcp",
    "https://mcp.deepwiki.com/sse"
-  ]
+  ],
+  "about": "Ask how any public code repository works, with answers from its own docs and code."
  },
  {
   "id": "zapier",
@@ -173,6 +187,7 @@
   "color": "#ff4f00",
   "auth": "link",
   "what": "Gmail, Slack, Sheets and 7,000+ apps",
-  "help_page": "https://mcp.zapier.com/"
+  "help_page": "https://mcp.zapier.com/",
+  "about": "Reach thousands of other apps through your own Zapier actions."
  }
 ]

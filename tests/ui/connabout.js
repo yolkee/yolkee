@@ -5,10 +5,10 @@ const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];const posts=[];
 const vc=new VirtualConsole();vc.on("jsdomError",e=>{const m=e.detail?.message||e.message;if(/Not implemented|navigation/.test(m))return;errs.push(m.slice(0,150));});
 const APPS=[{id:"github",name:"GitHub",color:"#24292f",auth:"token",what:"Repos, issues and pull requests",connected:true,tools:2,reads:1},
-  {id:"notion",name:"Notion",color:"#191919",auth:"oauth",what:"Pages, notes and databases",connected:false,tools:0,reads:0}];
+  {id:"notion",name:"Notion",color:"#191919",auth:"oauth",what:"Pages, notes and databases",about:"Search and read your pages and databases, and add or update pages and to-dos for you.",connected:false,tools:0,reads:0}];
 const ABOUT={id:"github",name:"GitHub",what:"Repos, issues and pull requests",account:"",connected:true,auth:"token",host:"api.githubcopilot.com",how:"With a token you made on its site",
   reads:[{name:"search_repositories",label:"Search repositories",desc:"Find repositories"}],changes:[{name:"create_pull_request",label:"Create pull request",desc:"Open a pull request"}]};
-const DIR={at:1793200000,items:[{name:"Canva",what:"Designs",url:"https://mcp.canva.com/mcp",host:"mcp.canva.com",connected:false,tile:false},
+const DIR={at:1793200000,items:[{name:"Canva",what:"Designs",site:"canva.com",about:"Find, create and edit your designs, and export them.",url:"https://mcp.canva.com/mcp",host:"mcp.canva.com",connected:false,tile:false},
   {name:"Notion",what:"Pages and databases",url:"https://mcp.notion.com/mcp",host:"mcp.notion.com",connected:false,tile:true}]};
 const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
  beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.confirm=()=>true;
@@ -31,12 +31,12 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   ok(top().querySelector("#abOff")&&top().querySelector("#abRef"),"check again, or disconnect");
   top().querySelector(".navbtn.l")?.click();await W(300);
   [...d.querySelectorAll(".sheet")].pop().querySelector('[data-conn="notion"]').click();await W(300);
-  ok(/When you connect it/.test(top().textContent)&&top().querySelector("#ciGo"),"before connecting: what it will change");
+  ok(/Search and read your pages/.test(top().textContent)&&/the standard Claude and ChatGPT use/.test(top().textContent)&&!/When you connect it/.test(top().textContent)&&top().querySelector("#ciGo"),"before connecting: what this app's MCP does, in one paragraph");
   top().querySelector(".navbtn.l")?.click();await W(300);
   [...d.querySelectorAll(".sheet")].pop().querySelector("#connAdd").click();await W(500);
   const o=top();
-  ok(/Official MCP servers · updated weekly/.test(o.textContent)&&o.querySelector('[data-oa="0"]')&&!o.querySelector('[data-oa] .app-badge'),"Other: companies' own servers, text only");
+  ok(/Official MCP servers · updated weekly/.test(o.textContent)&&o.querySelector('[data-oa="0"]')&&o.querySelector('[data-oa] .app-badge'),"Other: companies' own servers, each with its icon");
   ok(/Canva/.test(o.textContent)&&!/Pages and databases/.test(o.textContent),"apps that already have a tile aren't repeated");
   o.querySelector('[data-oa="0"]').click();await W(500);
-  ok(posts.some(([p,b])=>p==="/api/connectors/add"&&b.url==="https://mcp.canva.com/mcp"&&b.name==="Canva"),"tap one: it's added, then connected");
+  ok(posts.some(([p,b])=>p==="/api/connectors/add"&&b.url==="https://mcp.canva.com/mcp"&&b.name==="Canva"&&/Find, create/.test(b.about)),"tap one: it's added, then connected");
   console.log(errs.length?`FAILED: ${errs.join(" | ")}`:"PASS");process.exit(errs.length?1:0);})();

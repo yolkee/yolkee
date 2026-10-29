@@ -38,12 +38,12 @@ def test_other_lists_each_company_once(home, monkeypatch):
     monkeypatch.setattr(connectors, "CATALOG", [{"id": "stripe", "name": "Stripe", "url": "https://mcp.stripe.com/mcp"}])
     d = mcpdir.listing()
     assert [x["name"] for x in d["items"]] == ["Figma", "Stripe"] and [x["tile"] for x in d["items"]] == [False, True]
-    assert d["items"][0]["url"] == "https://mcp.figma.com/mcp"
+    assert d["items"][0]["url"] == "https://mcp.figma.com/mcp" and d["items"][0]["site"] == "figma.com"
 
 
 def test_the_shipped_list_is_well_formed():
     d = json.loads((mcpdir.Path(mcpdir.__file__).parent / "extensions" / "mcp_directory.json").read_text())
-    assert len(d["brands"]) >= 50 and all(s["url"].startswith("https://") for s in d["servers"])
+    assert len(d["brands"]) >= 50 and all(s["url"].startswith("https://") for s in d["servers"]) and all(b["about"] for b in d["brands"])
     assert all(any(mcpdir.official(s["server"], b["ns"]) for b in d["brands"] if b["name"] == s["name"]) for s in d["servers"])
 
 

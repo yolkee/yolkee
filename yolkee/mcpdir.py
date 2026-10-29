@@ -97,13 +97,16 @@ def listing() -> dict:
     at, rows = servers()
     have = {urllib.parse.urlparse(v.get("url", "")).netloc for v in connectors._load().values() if v.get("connected") and v.get("url")}
     tiles = {c["name"].lower() for c in connectors.CATALOG}
+    by = {b["name"]: b for b in brands()}
     seen, out = set(), []
     for r in sorted(rows, key=lambda r: (r["name"].lower(), len(r["server"]))):
         if r["name"] in seen:
             continue
         seen.add(r["name"])
         host = urllib.parse.urlparse(r["url"]).netloc
-        out.append({**r, "host": host, "connected": host in have, "tile": r["name"].lower() in tiles})
+        b = by.get(r["name"], {})
+        site = ".".join(reversed(b["ns"].split("."))) if b.get("ns") else host   # com.stripe → stripe.com, for its icon
+        out.append({**r, "host": host, "site": site, "about": b.get("about", ""), "connected": host in have, "tile": r["name"].lower() in tiles})
     return {"at": at, "items": out, "count": len(out)}
 
 

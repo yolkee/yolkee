@@ -254,7 +254,7 @@ def listing() -> list[dict]:
         if c["id"] in local:
             s = {**s, "connected": True}
         out.append({"id": c["id"], "name": c["name"], "color": c.get("color", "#8e8e93"), "auth": c.get("auth", "oauth"),
-                    "what": c.get("what", ""), "token_page": c.get("token_page", ""), "help_page": c.get("help_page", ""),
+                    "what": c.get("what", ""), "about": s.get("about") or c.get("about", ""), "token_page": c.get("token_page", ""), "help_page": c.get("help_page", ""),
                     "connected": bool(s.get("connected")), "needs_sign_in": bool(s.get("needs_sign_in")),
                     "account": s.get("account", ""), "tools": len(s.get("tools", [])),
                     "reads": sum(1 for t in s.get("tools", []) if t["read"]), "custom": c["id"] not in {x["id"] for x in CATALOG}})
@@ -271,7 +271,7 @@ def _update(cid: str, **kw) -> dict:
         return base
 
 
-def add_custom(url: str, name: str = "", what: str = "") -> dict:
+def add_custom(url: str, name: str = "", what: str = "", about: str = "") -> dict:
     """Any other hosted MCP server, by its link."""
     u = urllib.parse.urlparse(url.strip())
     if u.scheme != "https" or not u.netloc:
@@ -280,7 +280,7 @@ def add_custom(url: str, name: str = "", what: str = "") -> dict:
     if any(c["id"] == cid for c in CATALOG):
         cid += "-2"
     _update(cid, id=cid, name=(name or u.netloc.split(".")[-2].title())[:30], url=url.strip(), auth="oauth",
-            color="#8e8e93", what=" ".join(str(what or "").split())[:60])
+            color="#8e8e93", what=" ".join(str(what or "").split())[:60], about=" ".join(str(about or "").split())[:240])
     return entry(cid)
 
 
@@ -299,7 +299,7 @@ def about(cid: str) -> dict | None:
     tools = e.get("tools") or []
     row = lambda t: {"name": t["name"], "label": humanize(t["name"]), "desc": re.split(r"(?<=[.!?])\s", " ".join(str(t.get("description") or t.get("desc") or "").split()))[0][:140]}
     host = urllib.parse.urlparse(e.get("url", "")).netloc
-    return {"id": cid, "name": e.get("name", cid), "what": e.get("what", ""), "account": e.get("account", ""),
+    return {"id": cid, "name": e.get("name", cid), "what": e.get("what", ""), "about": e.get("about", ""), "account": e.get("account", ""),
             "connected": bool(e.get("connected")), "auth": e.get("auth", "oauth"), "host": host,
             "how": {"oauth": f"You signed in on {e.get('name', 'the app')}'s own page", "token": "With a token you made on its site",
                     "link": "With your own server link", "none": "Nothing to sign in to", "local": "A server on this Mac"}.get(e.get("auth", ""), ""),
