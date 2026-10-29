@@ -591,6 +591,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         self._later(35, lambda: (_moments.loop(self.core, self._notify)))
         from . import booking as _booking                 # a booking came in: the invite waits for your OK
         self._later(37, lambda: (_booking.invite_loop(self.core, self._notify)))
+        from . import intents as _intents                  # what you're in the middle of, each with a life (over is over)
+        self._later(39, lambda: (_intents.loop(self.core, self._notify)))
         from . import textme as _textme
         self._later(31, lambda: (_textme.loop(
             self.core, lambda: self.cfg.web_url or setup_check.saved_phone_url(self.cfg))))
