@@ -103,3 +103,5 @@ docs.ag-ui.com
 yolkee.dev
 # Yolkee never fetches this itself: it is the address of Yolkee's shopping-agent profile that stores fetch (stores.py)
 cdn.jsdelivr.net
+# the official MCP Registry: once a week, which well-known companies run their own MCP server (mcpdir.py); only company names are sent
+registry.modelcontextprotocol.io

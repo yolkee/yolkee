@@ -271,7 +271,7 @@ def _update(cid: str, **kw) -> dict:
         return base
 
 
-def add_custom(url: str, name: str = "") -> dict:
+def add_custom(url: str, name: str = "", what: str = "") -> dict:
     """Any other hosted MCP server, by its link."""
     u = urllib.parse.urlparse(url.strip())
     if u.scheme != "https" or not u.netloc:
@@ -280,8 +280,31 @@ def add_custom(url: str, name: str = "") -> dict:
     if any(c["id"] == cid for c in CATALOG):
         cid += "-2"
     _update(cid, id=cid, name=(name or u.netloc.split(".")[-2].title())[:30], url=url.strip(), auth="oauth",
-            color="#8e8e93", what="")
+            color="#8e8e93", what=" ".join(str(what or "").split())[:60])
     return entry(cid)
+
+
+def humanize(tool: str) -> str:
+    """"search_repositories" → "Search repositories", "listIssues" → "List issues"."""
+    t = re.sub(r"([a-z])([A-Z])", r"\1 \2", re.sub(r"^[a-z]+-", "", tool or "")).replace("_", " ").replace("-", " ").strip()
+    return (t[:1].upper() + t[1:].lower())[:60] if t else ""
+
+
+def about(cid: str) -> dict | None:
+    """What connecting an app means, in plain words: how (MCP, the app's own server), as whom, and exactly what your
+    AI can now do with it: what it reads on its own, and what waits for your OK. No secrets."""
+    e = entry(cid)
+    if not e:
+        return None
+    tools = e.get("tools") or []
+    row = lambda t: {"name": t["name"], "label": humanize(t["name"]), "desc": re.split(r"(?<=[.!?])\s", " ".join(str(t.get("description") or t.get("desc") or "").split()))[0][:140]}
+    host = urllib.parse.urlparse(e.get("url", "")).netloc
+    return {"id": cid, "name": e.get("name", cid), "what": e.get("what", ""), "account": e.get("account", ""),
+            "connected": bool(e.get("connected")), "auth": e.get("auth", "oauth"), "host": host,
+            "how": {"oauth": f"You signed in on {e.get('name', 'the app')}'s own page", "token": "With a token you made on its site",
+                    "link": "With your own server link", "none": "Nothing to sign in to", "local": "A server on this Mac"}.get(e.get("auth", ""), ""),
+            "reads": [row(t) for t in tools if t.get("read")], "changes": [row(t) for t in tools if not t.get("read")],
+            "checked": e.get("tools_at", 0)}
 
 
 def disconnect(cid: str) -> None:

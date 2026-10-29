@@ -322,6 +322,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         from . import nodes
         nodes.add_routes(r, self)                           # your other computers (nodes.py)
         r.add_get("/api/connectors", self.connectors_list)
+        r.add_get("/api/connectors/directory", self.connectors_directory)
+        r.add_get("/api/connectors/{cid}/about", self.connectors_about)
         r.add_post("/api/connectors/add", self.connectors_add)
         r.add_post("/api/connectors/{cid}/{op:start|token|link|open|disconnect|refresh}", self.connectors_op)
         r.add_get("/connect/callback", self.connectors_callback)
@@ -591,6 +593,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         self._later(35, lambda: (_moments.loop(self.core, self._notify)))
         from . import booking as _booking                 # a booking came in: the invite waits for your OK
         self._later(37, lambda: (_booking.invite_loop(self.core, self._notify)))
+        from . import mcpdir as _mcpdir                    # the companies' own MCP servers, freshly from the Registry, weekly
+        self._later(60, lambda: _mcpdir.loop())
         from . import intents as _intents                  # what you're in the middle of, each with a life (over is over)
         self._later(39, lambda: (_intents.loop(self.core, self._notify)))
         from . import textme as _textme

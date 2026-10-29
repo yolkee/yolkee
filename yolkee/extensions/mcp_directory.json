@@ -1,0 +1,534 @@
+{
+ "brands": [
+  {
+   "name": "Adobe",
+   "ns": "com.adobe",
+   "what": "Creative Cloud and PDFs"
+  },
+  {
+   "name": "Airbnb",
+   "ns": "com.airbnb",
+   "what": "Stays"
+  },
+  {
+   "name": "Airtable",
+   "ns": "com.airtable",
+   "what": "Bases and records"
+  },
+  {
+   "name": "Amplitude",
+   "ns": "com.amplitude",
+   "what": "Product analytics"
+  },
+  {
+   "name": "Asana",
+   "ns": "com.asana",
+   "what": "Tasks and projects"
+  },
+  {
+   "name": "Atlassian",
+   "ns": "com.atlassian",
+   "what": "Jira and Confluence"
+  },
+  {
+   "name": "Booking.com",
+   "ns": "com.booking",
+   "what": "Hotels and stays"
+  },
+  {
+   "name": "Box",
+   "ns": "com.box",
+   "what": "Files"
+  },
+  {
+   "name": "Calendly",
+   "ns": "com.calendly",
+   "what": "Scheduling"
+  },
+  {
+   "name": "Canva",
+   "ns": "com.canva",
+   "what": "Designs"
+  },
+  {
+   "name": "CircleCI",
+   "ns": "com.circleci",
+   "what": "Builds"
+  },
+  {
+   "name": "ClickUp",
+   "ns": "com.clickup",
+   "what": "Tasks"
+  },
+  {
+   "name": "Cloudflare",
+   "ns": "com.cloudflare",
+   "what": "Sites and DNS"
+  },
+  {
+   "name": "Coinbase",
+   "ns": "com.coinbase",
+   "what": "Crypto"
+  },
+  {
+   "name": "Databricks",
+   "ns": "com.databricks",
+   "what": "Data"
+  },
+  {
+   "name": "Datadog",
+   "ns": "com.datadoghq",
+   "what": "Monitoring"
+  },
+  {
+   "name": "DocuSign",
+   "ns": "com.docusign",
+   "what": "Signatures"
+  },
+  {
+   "name": "Dropbox",
+   "ns": "com.dropbox",
+   "what": "Files"
+  },
+  {
+   "name": "Elastic",
+   "ns": "co.elastic",
+   "what": "Search"
+  },
+  {
+   "name": "Expedia",
+   "ns": "com.expedia",
+   "what": "Trips"
+  },
+  {
+   "name": "Figma",
+   "ns": "com.figma",
+   "what": "Designs"
+  },
+  {
+   "name": "GitHub",
+   "ns": "com.github",
+   "what": "Code, issues and pull requests"
+  },
+  {
+   "name": "GitLab",
+   "ns": "com.gitlab",
+   "what": "Code and merge requests"
+  },
+  {
+   "name": "Grafana",
+   "ns": "com.grafana",
+   "what": "Dashboards"
+  },
+  {
+   "name": "Grammarly",
+   "ns": "com.grammarly",
+   "what": "Writing"
+  },
+  {
+   "name": "HubSpot",
+   "ns": "com.hubspot",
+   "what": "Contacts and deals"
+  },
+  {
+   "name": "Hugging Face",
+   "ns": "co.huggingface",
+   "what": "Models and datasets"
+  },
+  {
+   "name": "Instacart",
+   "ns": "com.instacart",
+   "what": "Groceries"
+  },
+  {
+   "name": "Intercom",
+   "ns": "com.intercom",
+   "what": "Customer messages"
+  },
+  {
+   "name": "Klaviyo",
+   "ns": "com.klaviyo",
+   "what": "Email marketing"
+  },
+  {
+   "name": "Linear",
+   "ns": "app.linear",
+   "what": "Issues"
+  },
+  {
+   "name": "Mailchimp",
+   "ns": "com.mailchimp",
+   "what": "Email lists"
+  },
+  {
+   "name": "Mapbox",
+   "ns": "com.mapbox",
+   "what": "Maps"
+  },
+  {
+   "name": "Miro",
+   "ns": "com.miro",
+   "what": "Whiteboards"
+  },
+  {
+   "name": "Mixpanel",
+   "ns": "com.mixpanel",
+   "what": "Analytics"
+  },
+  {
+   "name": "monday.com",
+   "ns": "com.monday",
+   "what": "Boards and projects"
+  },
+  {
+   "name": "MongoDB",
+   "ns": "com.mongodb",
+   "what": "Databases"
+  },
+  {
+   "name": "Neon",
+   "ns": "com.neon",
+   "what": "Postgres"
+  },
+  {
+   "name": "Netlify",
+   "ns": "com.netlify",
+   "what": "Sites"
+  },
+  {
+   "name": "New Relic",
+   "ns": "com.newrelic",
+   "what": "Monitoring"
+  },
+  {
+   "name": "Notion",
+   "ns": "com.notion",
+   "what": "Pages and databases"
+  },
+  {
+   "name": "Okta",
+   "ns": "com.okta",
+   "what": "Sign-in"
+  },
+  {
+   "name": "1Password",
+   "ns": "com.1password",
+   "what": "Passwords"
+  },
+  {
+   "name": "PayPal",
+   "ns": "com.paypal",
+   "what": "Invoices and payments"
+  },
+  {
+   "name": "Perplexity",
+   "ns": "ai.perplexity",
+   "what": "Web answers"
+  },
+  {
+   "name": "Pinecone",
+   "ns": "io.pinecone",
+   "what": "Vector search"
+  },
+  {
+   "name": "Plaid",
+   "ns": "com.plaid",
+   "what": "Bank data"
+  },
+  {
+   "name": "PostHog",
+   "ns": "com.posthog",
+   "what": "Product analytics"
+  },
+  {
+   "name": "Postman",
+   "ns": "com.postman",
+   "what": "APIs"
+  },
+  {
+   "name": "Salesforce",
+   "ns": "com.salesforce",
+   "what": "CRM"
+  },
+  {
+   "name": "Semrush",
+   "ns": "com.semrush",
+   "what": "SEO"
+  },
+  {
+   "name": "Sentry",
+   "ns": "io.sentry",
+   "what": "Errors"
+  },
+  {
+   "name": "Shopify",
+   "ns": "com.shopify",
+   "what": "Stores"
+  },
+  {
+   "name": "Slack",
+   "ns": "com.slack",
+   "what": "Messages"
+  },
+  {
+   "name": "Snowflake",
+   "ns": "com.snowflake",
+   "what": "Data"
+  },
+  {
+   "name": "Spotify",
+   "ns": "com.spotify",
+   "what": "Music"
+  },
+  {
+   "name": "Square",
+   "ns": "com.squareup",
+   "what": "Payments"
+  },
+  {
+   "name": "Stack Overflow",
+   "ns": "com.stackoverflow",
+   "what": "Answers"
+  },
+  {
+   "name": "Stripe",
+   "ns": "com.stripe",
+   "what": "Payments"
+  },
+  {
+   "name": "Supabase",
+   "ns": "com.supabase",
+   "what": "Databases"
+  },
+  {
+   "name": "Todoist",
+   "ns": "com.todoist",
+   "what": "Tasks"
+  },
+  {
+   "name": "Tripadvisor",
+   "ns": "com.tripadvisor",
+   "what": "Travel reviews"
+  },
+  {
+   "name": "Twilio",
+   "ns": "com.twilio",
+   "what": "Texts and calls"
+  },
+  {
+   "name": "Uber",
+   "ns": "com.uber",
+   "what": "Rides"
+  },
+  {
+   "name": "Vercel",
+   "ns": "com.vercel",
+   "what": "Deployments"
+  },
+  {
+   "name": "Webflow",
+   "ns": "com.webflow",
+   "what": "Sites"
+  },
+  {
+   "name": "Wise",
+   "ns": "com.wise",
+   "what": "Money transfers"
+  },
+  {
+   "name": "Wix",
+   "ns": "com.wix",
+   "what": "Sites"
+  },
+  {
+   "name": "Wolfram",
+   "ns": "com.wolfram",
+   "what": "Math and data"
+  },
+  {
+   "name": "Yelp",
+   "ns": "com.yelp",
+   "what": "Local places"
+  },
+  {
+   "name": "Zapier",
+   "ns": "com.zapier",
+   "what": "7,000+ apps"
+  },
+  {
+   "name": "Zoom",
+   "ns": "us.zoom",
+   "what": "Meetings"
+  }
+ ],
+ "servers": [
+  {
+   "name": "Airtable",
+   "what": "Bases and records",
+   "server": "com.airtable/mcp",
+   "title": "",
+   "url": "https://mcp.airtable.com/mcp"
+  },
+  {
+   "name": "Amplitude",
+   "what": "Product analytics",
+   "server": "com.amplitude/mcp-server",
+   "title": "Amplitude",
+   "url": "https://mcp.amplitude.com/mcp"
+  },
+  {
+   "name": "Atlassian",
+   "what": "Jira and Confluence",
+   "server": "com.atlassian/atlassian-mcp-server",
+   "title": "Atlassian Rovo MCP Server",
+   "url": "https://mcp.atlassian.com/v2/mcp"
+  },
+  {
+   "name": "Canva",
+   "what": "Designs",
+   "server": "com.canva.mcp/mcp",
+   "title": "Canva MCP",
+   "url": "https://mcp.canva.com/mcp"
+  },
+  {
+   "name": "CircleCI",
+   "what": "Builds",
+   "server": "com.circleci/mcp",
+   "title": "CircleCI",
+   "url": "https://mcp.circleci.com/v1/mcp"
+  },
+  {
+   "name": "Cloudflare",
+   "what": "Sites and DNS",
+   "server": "com.cloudflare.mcp/mcp",
+   "title": "",
+   "url": "https://docs.mcp.cloudflare.com/mcp"
+  },
+  {
+   "name": "Figma",
+   "what": "Designs",
+   "server": "com.figma.mcp/mcp",
+   "title": "Figma MCP Server",
+   "url": "https://mcp.figma.com/mcp"
+  },
+  {
+   "name": "GitLab",
+   "what": "Code and merge requests",
+   "server": "com.gitlab/mcp",
+   "title": "",
+   "url": "https://gitlab.com/api/v4/mcp"
+  },
+  {
+   "name": "Hugging Face",
+   "what": "Models and datasets",
+   "server": "co.huggingface/hf-mcp-server",
+   "title": "Hugging Face",
+   "url": "https://huggingface.co/mcp?login"
+  },
+  {
+   "name": "Linear",
+   "what": "Issues",
+   "server": "app.linear/linear",
+   "title": "Linear",
+   "url": "https://mcp.linear.app/mcp"
+  },
+  {
+   "name": "monday.com",
+   "what": "Boards and projects",
+   "server": "com.monday/monday.com",
+   "title": "",
+   "url": "https://mcp.monday.com/mcp"
+  },
+  {
+   "name": "Neon",
+   "what": "Postgres",
+   "server": "com.neon/mcp",
+   "title": "Neon",
+   "url": "https://mcp.neon.tech/mcp"
+  },
+  {
+   "name": "New Relic",
+   "what": "Monitoring",
+   "server": "com.newrelic/mcp-server",
+   "title": "New Relic MCP Server",
+   "url": "https://mcp.newrelic.com/mcp"
+  },
+  {
+   "name": "Notion",
+   "what": "Pages and databases",
+   "server": "com.notion/mcp",
+   "title": "",
+   "url": "https://mcp.notion.com/mcp"
+  },
+  {
+   "name": "PayPal",
+   "what": "Invoices and payments",
+   "server": "com.paypal.mcp/mcp",
+   "title": "",
+   "url": "https://mcp.paypal.com/mcp"
+  },
+  {
+   "name": "Postman",
+   "what": "APIs",
+   "server": "com.postman/postman-mcp-server",
+   "title": "Postman MCP Server",
+   "url": "https://mcp.postman.com/mcp"
+  },
+  {
+   "name": "Stack Overflow",
+   "what": "Answers",
+   "server": "com.stackoverflow.mcp/mcp",
+   "title": "Stack Overflow MCP Server",
+   "url": "https://mcp.stackoverflow.com"
+  },
+  {
+   "name": "Stripe",
+   "what": "Payments",
+   "server": "com.stripe/mcp",
+   "title": "",
+   "url": "https://mcp.stripe.com"
+  },
+  {
+   "name": "Supabase",
+   "what": "Databases",
+   "server": "com.supabase/mcp",
+   "title": "Supabase",
+   "url": "https://mcp.supabase.com/mcp"
+  },
+  {
+   "name": "Vercel",
+   "what": "Deployments",
+   "server": "com.vercel/vercel-mcp",
+   "title": "",
+   "url": "https://mcp.vercel.com"
+  },
+  {
+   "name": "Webflow",
+   "what": "Sites",
+   "server": "com.webflow/mcp",
+   "title": "",
+   "url": "https://mcp.webflow.com/mcp"
+  },
+  {
+   "name": "Wix",
+   "what": "Sites",
+   "server": "com.wix/mcp",
+   "title": "",
+   "url": "https://mcp.wix.com/mcp"
+  },
+  {
+   "name": "Wolfram",
+   "what": "Math and data",
+   "server": "com.wolfram/mcp",
+   "title": "",
+   "url": "https://agenttools.wolfram.com/mcp"
+  },
+  {
+   "name": "Zapier",
+   "what": "7,000+ apps",
+   "server": "com.zapier/mcp",
+   "title": "Zapier",
+   "url": "https://mcp.zapier.com/api/v1/connect"
+  }
+ ]
+}

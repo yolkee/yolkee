@@ -10,11 +10,21 @@ class AppRoutes:
         from .. import connectors
         return web.json_response({"apps": await asyncio.to_thread(connectors.listing)})
 
+    async def connectors_about(self, request: web.Request) -> web.Response:
+        from .. import connectors
+        a = await asyncio.to_thread(connectors.about, request.match_info["cid"])
+        return web.json_response(a) if a else web.json_response({"error": "That app isn't here."}, status=404)
+
+    async def connectors_directory(self, request: web.Request) -> web.Response:
+        """For Other: well-known companies' own MCP servers (kept current from the official MCP Registry)."""
+        from .. import mcpdir
+        return web.json_response(await asyncio.to_thread(mcpdir.listing))
+
     async def connectors_add(self, request: web.Request) -> web.Response:
         from .. import connectors
         body = await request.json()
         try:
-            e = await asyncio.to_thread(connectors.add_custom, str(body.get("url", "")), str(body.get("name", "")))
+            e = await asyncio.to_thread(connectors.add_custom, str(body.get("url", "")), str(body.get("name", "")), str(body.get("what", "")))
         except connectors.ConnectorError as e:
             return web.json_response({"error": str(e)}, status=400)
         return web.json_response({"ok": True, "id": e["id"]})
