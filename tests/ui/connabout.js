@@ -35,7 +35,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   top().querySelector(".navbtn.l")?.click();await W(300);
   [...d.querySelectorAll(".sheet")].pop().querySelector("#connAdd").click();await W(500);
   const o=top();
-  ok(/official MCP Registry/.test(o.textContent)&&o.querySelector('[data-oa="0"]')&&!o.querySelector('[data-oa] .app-badge'),"Other: companies' own servers, text only");
+  ok(/Official MCP servers · updated weekly/.test(o.textContent)&&o.querySelector('[data-oa="0"]')&&!o.querySelector('[data-oa] .app-badge'),"Other: companies' own servers, text only");
   ok(/Canva/.test(o.textContent)&&!/Pages and databases/.test(o.textContent),"apps that already have a tile aren't repeated");
   o.querySelector('[data-oa="0"]').click();await W(500);
   ok(posts.some(([p,b])=>p==="/api/connectors/add"&&b.url==="https://mcp.canva.com/mcp"&&b.name==="Canva"),"tap one: it's added, then connected");
