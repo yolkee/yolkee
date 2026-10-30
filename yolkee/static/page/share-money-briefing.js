@@ -698,7 +698,7 @@ async function loadPodcast(){
   const playing=a&&!a.paused&&ep&&a.dataset.date===ep.date;
   const made=ep?new Date(ep.made*1000):null, today=ep&&ep.date===ymd(new Date());
   box.innerHTML=`<div class="pod ${ep?"":"empty"}">
-    <button class="pod-play" id="podPlay" ${ep?"":"disabled"} aria-label="${playing?"Pause":"Play"}">${I(playing?PAUSE_I:PLAY_I)}</button>
+    <button class="pod-play${POD.wait?" pod-wait":""}" id="podPlay" ${ep?"":"disabled"} aria-label="${playing?"Pause":"Play"}">${I(playing?PAUSE_I:PLAY_I)}</button>
     <div class="pod-t"><small>Morning Show${ep?` · ${today?"Today":dayWord(new Date(ep.date+"T12:00"))}`:""}</small>
       <b>${esc(ep?ep.title:d.making?"Making today's show…":"Today's news, as a conversation")}</b>
       <em>${ep?`${esc(ep.hosts?.A||name())} & ${esc(ep.hosts?.B||"Pip")} · ${Math.max(1,Math.round(ep.secs/60))} min`:d.making?"A few minutes":`Ready by ${esc(new Date("2000-01-01T"+s.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))} each morning`}</em>
@@ -710,12 +710,16 @@ async function loadPodcast(){
   clearTimeout(POD.t);if(d.making)POD.t=setTimeout(()=>{if(["news","feed"].includes(tab()))loadPodcast();},15000);
   if(ep&&/[?&]play=1/.test(location.hash)&&!POD.auto){POD.auto=1;podToggle(ep);}
 }
+function podWait(on){POD.wait=on;document.querySelectorAll("#podPlay,#ltShow,#lsShow").forEach(b=>b.classList.toggle("pod-wait",on));}   // tapped: loading, so a second tap doesn't look like nothing
+function podFail(why){podWait(false);clientLog("morning show: "+why);toast("Couldn't play the show. Try again in a moment.");}
 function podToggle(ep){let a=POD.audio;
   if(!a){a=POD.audio=new Audio();a.preload="auto";a.addEventListener("timeupdate",()=>{const b=$("#podBar");if(b&&a.duration)b.style.width=100*a.currentTime/a.duration+"%";});
-    for(const ev of ["ended","pause","play"])a.addEventListener(ev,()=>{loadPodcast();try{podIcons();}catch{}});}
+    for(const ev of ["ended","pause","play"])a.addEventListener(ev,()=>{loadPodcast();try{podIcons();}catch{}});
+    a.addEventListener("playing",()=>podWait(false));
+    a.addEventListener("error",()=>{const e=a.error;if(a.dataset.date)podFail(`audio error ${e?.code||"?"} ${e?.message||""} (network ${a.networkState}, ready ${a.readyState})`);});}
   if(a.dataset.date!==ep.date){a.src=ep.url;a.dataset.date=ep.date;
     try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:ep.title,artist:"Morning Show",album:name()});}catch{}}
-  if(a.paused){try{stopVoice();}catch{}a.play().catch(e=>toast(e.message));}else a.pause();}   // the show stops a reply being read
+  if(a.paused){try{stopVoice();}catch{}podWait(true);a.play().catch(e=>podFail(`play ${e.name}: ${e.message}`));}else{podWait(false);a.pause();}}   // the show stops a reply being read
 function podSettings(){const d=POD.d||{settings:{minutes:10,on:true,at:"05:30"},lengths:[5,10,15,20]};let m=d.settings.minutes;
   sheet({title:"Morning Show",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Length</h3><div class="seg" style="margin:0 16px" id="podLen">${d.lengths.map(n=>`<button data-len="${n}" class="${n===m?"on":""}">${n} min</button>`).join("")}</div></div>
     <div class="section"><div class="list"><div class="row"><span class="txt"><b>Every Morning</b><small>Made on your Mac before you wake</small></span><label class="switch"><input type="checkbox" id="podOn" ${d.settings.on?"checked":""}><span></span></label></div>

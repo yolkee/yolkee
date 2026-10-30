@@ -241,7 +241,7 @@ body.taskchat #v-chat{background:linear-gradient(to bottom,color-mix(in srgb,var
 .pod{display:flex;align-items:center;gap:14px;margin:6px 16px 14px;padding:14px 14px 14px 14px;border-radius:var(--r-xl);
   background:linear-gradient(135deg,color-mix(in srgb,var(--tint) 16%,var(--cell)),var(--cell));box-shadow:var(--card-shadow)}
 .pod-play{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--tint);color:#fff;display:grid;place-items:center;cursor:pointer}
-.pod-play svg{width:24px;height:24px}.pod-play:disabled{opacity:.35}
+.pod-play svg{width:24px;height:24px}.pod-wait svg{animation:podwait 1s ease-in-out infinite}@keyframes podwait{50%{opacity:.35}}.pod-play:disabled{opacity:.35}
 .pod-t{flex:1;min-width:0}.pod-t small{display:block;font-size:var(--t-caption);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--tint)}
 .pod-t b{display:block;font-size:var(--t-callout);font-weight:600;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pod-t em{display:block;font-style:normal;font-size:var(--t-footnote);color:var(--label2)}

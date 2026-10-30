@@ -23,6 +23,11 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   ok(pod&&/Morning Show · Today/.test(pod.textContent)&&/Rates hold, AI everywhere/.test(pod.textContent)&&/Maya & Leo · 10 min/.test(pod.textContent),"News: today's Morning Show, two hosts, 10 min");
   let played=0;w.HTMLMediaElement.prototype.play=function(){played++;return Promise.resolve();};
   pod.querySelector("#podPlay").click();await W(100);ok(played===1,"Play plays it");
+  ok(d.querySelector("#podPlay")?.classList.contains("pod-wait"),"tapped: the button shows it's loading");
+  w.eval("POD.audio.pause()");w.HTMLMediaElement.prototype.play=function(){return Promise.reject(Object.assign(new Error("not supported"),{name:"NotSupportedError"}));};
+  w.eval("POD.audio.dispatchEvent(new Event(\"pause\"))");await W(400);
+  d.querySelector("#podPlay").click();await W(200);
+  ok(posts.some(p=>p[0]==="/api/client-log"&&/morning show: play NotSupportedError/.test(p[1]))&&/Couldn't play the show/.test(d.body.textContent),"can't play: it says so, and the Mac's log gets why");
   d.querySelector("#podSet").click();await W(200);const sh=[...d.querySelectorAll(".sheet")].pop();
   ok(sh&&[...sh.querySelectorAll("[data-len]")].map(b=>b.textContent).join(",")==="5 min,10 min,15 min,20 min"&&/Read Along/.test(sh.textContent),"you set the length; read along");
   sh.querySelector('[data-len="15"]').click();await W(100);ok(posts.some(p=>p[0]==="/api/podcast"&&/"minutes":15/.test(p[1])),"15 minutes it is");

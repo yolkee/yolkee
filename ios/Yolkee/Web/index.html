@@ -2373,7 +2373,7 @@ body.taskchat #v-chat{background:linear-gradient(to bottom,color-mix(in srgb,var
 .pod{display:flex;align-items:center;gap:14px;margin:6px 16px 14px;padding:14px 14px 14px 14px;border-radius:var(--r-xl);
   background:linear-gradient(135deg,color-mix(in srgb,var(--tint) 16%,var(--cell)),var(--cell));box-shadow:var(--card-shadow)}
 .pod-play{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--tint);color:#fff;display:grid;place-items:center;cursor:pointer}
-.pod-play svg{width:24px;height:24px}.pod-play:disabled{opacity:.35}
+.pod-play svg{width:24px;height:24px}.pod-wait svg{animation:podwait 1s ease-in-out infinite}@keyframes podwait{50%{opacity:.35}}.pod-play:disabled{opacity:.35}
 .pod-t{flex:1;min-width:0}.pod-t small{display:block;font-size:var(--t-caption);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--tint)}
 .pod-t b{display:block;font-size:var(--t-callout);font-weight:600;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pod-t em{display:block;font-style:normal;font-size:var(--t-footnote);color:var(--label2)}
@@ -2865,9 +2865,10 @@ function fixFor(m){m=String(m||"");
   return null;}
 // Never show a browser's technical error ("The string did not match the expected pattern", "Load failed"…):
 // say it like a person, and quietly note the real one in the Mac's log so it can be fixed
+function clientLog(m){try{fetch("/api/client-log",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({m:String(m).slice(0,300),h:location.hash})});}catch{}}   // into the Mac's log
 function human(m){m=String(m??"");
   if(/did not match the expected pattern|SyntaxError|Unexpected (token|end)|JSON|is not (a function|an object|defined)|undefined|null|Cannot read|TypeError|DOMException|InvalidStateError|NotSupportedError|AbortError/i.test(m)){
-    try{fetch("/api/client-log",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({message:"toast: "+m.slice(0,300),where:location.hash})});}catch{}
+    clientLog("toast: "+m.slice(0,300));
     return "That didn't work. Please try again.";}
   if(/Load failed|Failed to fetch|NetworkError|network connection|timed out/i.test(m))return `Can't reach ${typeof name==="function"?name():"Yolkee"} on your Mac right now. Try again in a moment.`;
   return m;}
@@ -8846,7 +8847,7 @@ async function loadPodcast(){
   const playing=a&&!a.paused&&ep&&a.dataset.date===ep.date;
   const made=ep?new Date(ep.made*1000):null, today=ep&&ep.date===ymd(new Date());
   box.innerHTML=`<div class="pod ${ep?"":"empty"}">
-    <button class="pod-play" id="podPlay" ${ep?"":"disabled"} aria-label="${playing?"Pause":"Play"}">${I(playing?PAUSE_I:PLAY_I)}</button>
+    <button class="pod-play${POD.wait?" pod-wait":""}" id="podPlay" ${ep?"":"disabled"} aria-label="${playing?"Pause":"Play"}">${I(playing?PAUSE_I:PLAY_I)}</button>
     <div class="pod-t"><small>Morning Show${ep?` · ${today?"Today":dayWord(new Date(ep.date+"T12:00"))}`:""}</small>
       <b>${esc(ep?ep.title:d.making?"Making today's show…":"Today's news, as a conversation")}</b>
       <em>${ep?`${esc(ep.hosts?.A||name())} & ${esc(ep.hosts?.B||"Pip")} · ${Math.max(1,Math.round(ep.secs/60))} min`:d.making?"A few minutes":`Ready by ${esc(new Date("2000-01-01T"+s.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))} each morning`}</em>
@@ -8858,12 +8859,16 @@ async function loadPodcast(){
   clearTimeout(POD.t);if(d.making)POD.t=setTimeout(()=>{if(["news","feed"].includes(tab()))loadPodcast();},15000);
   if(ep&&/[?&]play=1/.test(location.hash)&&!POD.auto){POD.auto=1;podToggle(ep);}
 }
+function podWait(on){POD.wait=on;document.querySelectorAll("#podPlay,#ltShow,#lsShow").forEach(b=>b.classList.toggle("pod-wait",on));}   // tapped: loading, so a second tap doesn't look like nothing
+function podFail(why){podWait(false);clientLog("morning show: "+why);toast("Couldn't play the show. Try again in a moment.");}
 function podToggle(ep){let a=POD.audio;
   if(!a){a=POD.audio=new Audio();a.preload="auto";a.addEventListener("timeupdate",()=>{const b=$("#podBar");if(b&&a.duration)b.style.width=100*a.currentTime/a.duration+"%";});
-    for(const ev of ["ended","pause","play"])a.addEventListener(ev,()=>{loadPodcast();try{podIcons();}catch{}});}
+    for(const ev of ["ended","pause","play"])a.addEventListener(ev,()=>{loadPodcast();try{podIcons();}catch{}});
+    a.addEventListener("playing",()=>podWait(false));
+    a.addEventListener("error",()=>{const e=a.error;if(a.dataset.date)podFail(`audio error ${e?.code||"?"} ${e?.message||""} (network ${a.networkState}, ready ${a.readyState})`);});}
   if(a.dataset.date!==ep.date){a.src=ep.url;a.dataset.date=ep.date;
     try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:ep.title,artist:"Morning Show",album:name()});}catch{}}
-  if(a.paused){try{stopVoice();}catch{}a.play().catch(e=>toast(e.message));}else a.pause();}   // the show stops a reply being read
+  if(a.paused){try{stopVoice();}catch{}podWait(true);a.play().catch(e=>podFail(`play ${e.name}: ${e.message}`));}else{podWait(false);a.pause();}}   // the show stops a reply being read
 function podSettings(){const d=POD.d||{settings:{minutes:10,on:true,at:"05:30"},lengths:[5,10,15,20]};let m=d.settings.minutes;
   sheet({title:"Morning Show",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Length</h3><div class="seg" style="margin:0 16px" id="podLen">${d.lengths.map(n=>`<button data-len="${n}" class="${n===m?"on":""}">${n} min</button>`).join("")}</div></div>
     <div class="section"><div class="list"><div class="row"><span class="txt"><b>Every Morning</b><small>Made on your Mac before you wake</small></span><label class="switch"><input type="checkbox" id="podOn" ${d.settings.on?"checked":""}><span></span></label></div>

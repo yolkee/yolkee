@@ -399,6 +399,8 @@ class NewsRoutes:
     async def podcast_audio(self, request: web.Request) -> web.StreamResponse:
         from .. import podcast
         p = podcast.audio(request.query.get("date", ""))
+        log.info("morning show audio %s on %s (%s)", request.query.get("date", "")[:10], "Mac" if self.on_mac(request) else "phone",
+                 request.headers.get("Range", "whole")[:40] if p else "not found")
         if not p:
             raise web.HTTPNotFound()
         return web.FileResponse(p, headers={"Content-Type": "audio/mp4", "Cache-Control": "private, max-age=86400"})

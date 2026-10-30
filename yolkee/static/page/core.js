@@ -119,9 +119,10 @@ function fixFor(m){m=String(m||"");
   return null;}
 // Never show a browser's technical error ("The string did not match the expected pattern", "Load failed"…):
 // say it like a person, and quietly note the real one in the Mac's log so it can be fixed
+function clientLog(m){try{fetch("/api/client-log",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({m:String(m).slice(0,300),h:location.hash})});}catch{}}   // into the Mac's log
 function human(m){m=String(m??"");
   if(/did not match the expected pattern|SyntaxError|Unexpected (token|end)|JSON|is not (a function|an object|defined)|undefined|null|Cannot read|TypeError|DOMException|InvalidStateError|NotSupportedError|AbortError/i.test(m)){
-    try{fetch("/api/client-log",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({message:"toast: "+m.slice(0,300),where:location.hash})});}catch{}
+    clientLog("toast: "+m.slice(0,300));
     return "That didn't work. Please try again.";}
   if(/Load failed|Failed to fetch|NetworkError|network connection|timed out/i.test(m))return `Can't reach ${typeof name==="function"?name():"Yolkee"} on your Mac right now. Try again in a moment.`;
   return m;}
