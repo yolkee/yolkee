@@ -24,7 +24,24 @@ from . import switches
 log = logging.getLogger("yolkee.podcast")
 LENGTHS = (5, 10, 15, 20)
 WPM = 145                                    # spoken words a minute, both hosts together, unhurried
-HOSTS = {"A": "Maya", "B": "Leo"}
+HOSTS = {"A": "Yolkee", "B": "Pip"}             # your own Yolkee hosts, with Pip, a little friend, to talk with
+
+
+def hosts(identity=None) -> tuple[dict, str]:
+    """Your Yolkee hosts under its own name and personality (the one you picked for it)."""
+    try:
+        f = identity.fields() if identity else {}
+    except Exception:
+        f = {}
+    return {"A": f.get("name") or HOSTS["A"], "B": HOSTS["B"]}, f.get("persona") or "calm"
+
+
+def host_voices(persona: str) -> tuple[str, str]:
+    """Natural voices: your Yolkee's own (the one that reads your answers aloud), and a different one for Pip."""
+    from . import natural
+    chosen = str(switches.get("voice_name") or "")
+    a = chosen[4:] if chosen.startswith("nat:") else natural.PERSONA.get(persona, "af_heart")
+    return a, ("am_puck" if a[:2] in ("af", "bf") else "af_bella")
 FEMALE = ["Ava", "Zoe", "Allison", "Susan", "Samantha", "Karen", "Moira", "Tessa"]
 MALE = ["Evan", "Nathan", "Tom", "Aaron", "Daniel", "Alex", "Oliver", "Arthur"]
 ZH_A, ZH_B = ["Lili", "Tingting", "Meijia"], ["Yu-shu", "Li-mu", "Han"]
@@ -82,13 +99,21 @@ def audio(day: str) -> Path | None:
 
 
 # ---------------------------------------------------------------------------------------------- the script
-def build_prompt(items: list[dict], minutes: int, about: str, you: str, lang: str) -> str:
+def build_prompt(items: list[dict], minutes: int, about: str, you: str, lang: str, who: dict | None = None,
+                 persona: str = "calm") -> str:
+    from .identity import PERSONAS
     words = minutes * WPM
+    h = who or HOSTS
+    tone = PERSONAS.get(persona, PERSONAS["calm"])[1]
     stories = [{k: it.get(k, "") for k in ("topic", "title", "summary", "why", "source")} for it in items[:12]]
     return (f"Write a {minutes}-minute morning news show (about {words} words in total) for {you or 'one listener'}, "
-            f"hosted by two friends, {HOSTS['A']} and {HOSTS['B']}. They talk to each other naturally: one brings a "
-            "story, the other reacts, asks the obvious question, adds context or a light joke; short turns, no "
-            "monologues, no reading of headlines. Open with a warm good morning and what's coming; cover the biggest "
+            f"hosted by {h['A']}, the listener's own Yolkee (a small, round, cheerful egg-yolk character who looks after "
+            f"their day), and {h['B']}, {h['A']}'s little friend. {h['A']}'s personality: {tone} It should feel like a "
+            "cozy chat between two warm little friends who know the listener, not a news anchor: simple words, short "
+            f"sentences, gentle humour and real kindness; {h['A']} may use the listener's name once or twice. They talk "
+            "to each other naturally: one brings a story, the other reacts, asks the obvious question, adds context "
+            "or a light joke; short turns, no monologues, no reading of headlines. Open with a warm good morning and "
+            "what's coming; cover the biggest "
             "stories first and give each the time it deserves; say why it matters to the listener when the notes "
             "say so; end with one thing to watch today and a short sign-off. Use only what's in the stories below; "
             "don't invent facts, numbers or quotes. No sound effects, no stage directions, no markdown, no emoji, "
@@ -146,19 +171,19 @@ def _say(text: str, voice: str | None, out: Path, rate: int) -> None:
     subprocess.run(cmd + (["-v", voice] if voice else []) + ["--", text], check=True, capture_output=True, timeout=180)
 
 
-def render(lines: list[dict], lang: str, out: Path) -> float:
+def render(lines: list[dict], lang: str, out: Path, nat_voices: tuple[str, str] | None = None) -> float:
     """Each turn in its host's voice, a short breath between turns, into one m4a. Returns its length in seconds.
     English with natural voices when they're added (natural.py); otherwise the Mac's own, at an easy pace."""
     from . import natural
     nat = lang == "en" and natural.ready()
-    va, vb = natural.HOSTS if nat else voices(lang)
+    va, vb = (nat_voices or natural.HOSTS) if nat else voices(lang)
     with tempfile.TemporaryDirectory() as d:
         parts = []
         for i, ln in enumerate(lines):
             p = Path(d) / f"{i:03d}.wav"
             who = va if ln["host"] == "A" else vb
             if nat:
-                p.write_bytes(natural.wav(ln["text"], who, 0.97))
+                p.write_bytes(natural.wav(ln["text"], who, 1.0))      # bright, like its little face
             else:
                 _say(ln["text"], who, p, 160 if ln["host"] == "A" else 155)
             parts.append(p)
@@ -203,7 +228,8 @@ async def make(core, minutes: int | None = None) -> dict | None:
 
     async def quiet(k, t):
         return None
-    prompt = build_prompt(items, minutes, digest.text()[:800], brief.you_name(core.identity), lang)
+    who, persona = hosts(core.identity)
+    prompt = build_prompt(items, minutes, digest.text()[:800], brief.you_name(core.identity), lang, who, persona)
     try:
         res = await r.run(0, prompt, core.cfg.work_root / "tasks" / "podcast", quiet)
     finally:
@@ -213,9 +239,9 @@ async def make(core, minutes: int | None = None) -> dict | None:
         log.info("morning show: no script (%s)", getattr(res, "error_code", ""))
         return None
     day = date.today().isoformat()
-    secs = await asyncio.to_thread(render, show["lines"], lang, home() / f"{day}.m4a")
+    secs = await asyncio.to_thread(render, show["lines"], lang, home() / f"{day}.m4a", host_voices(persona))
     ep = {"date": day, "title": show["title"], "lines": show["lines"], "secs": secs, "minutes": minutes, "made": time.time(),
-          "hosts": HOSTS, "stories": [it.get("title", "") for it in items[:12]]}
+          "hosts": who, "stories": [it.get("title", "") for it in items[:12]]}
     (home() / f"{day}.json").write_text(json.dumps(ep, ensure_ascii=False))
     for p in home().iterdir():                                # a week is kept
         m = re.match(r"(\d{4}-\d{2}-\d{2})\.", p.name)

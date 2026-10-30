@@ -11,7 +11,7 @@ const BR={topics:[{name:"AI",weight:1}],suggested:[],date:TODAY,times:["07:00"],
 const R={"/api/ping":{ok:true,authed:true},"/api/state":{ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[]},"/api/chats":{chats:[]},"/api/tabs":{order:[]},
  "/api/news":{prefs:{quiz_at:1,topics:["AI"]}},"/api/briefing":BR,
  "/api/podcast":{settings:{on:true,minutes:10,at:"05:30"},lengths:[5,10,15,20],making:false,episode:{date:TODAY,title:"Rates hold, AI everywhere",secs:612,minutes:10,made:Date.now()/1000,hosts:{A:"Maya",B:"Leo"},lines:[{host:"A",text:"Good morning!"},{host:"B",text:"Morning, Maya."}],url:"/api/podcast/audio?date=x"}},
- "/api/tabdots":{news:true,shopping:true,tasks:false}};
+ "/api/tabdots":{news:1,shopping:2,tasks:0}};
 const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/news",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
  beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
   w.fetch=async(u,o)=>{const p=String(u).split("?")[0];if(o&&o.method&&o.method!=="GET"){posts.push([p,o.body||""]);if(p==="/api/briefing/refresh"&&!R[p])Object.assign(BR,{running:true,elapsed:30});}else gets.push(String(u));
@@ -28,6 +28,6 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   sh.querySelector('[data-len="15"]').click();await W(100);ok(posts.some(p=>p[0]==="/api/podcast"&&/"minutes":15/.test(p[1])),"15 minutes it is");
   sh.querySelector("#podMake").click();await W(200);ok(posts.some(p=>p[0]==="/api/podcast"&&/"make":true/.test(p[1])),"Make Today's Show Now");
   await W(1800);
-  ok(d.querySelector('.side [data-nav="shopping"]').classList.contains("has-new"),"Shopping has something new: a dot");
+  {const sb=d.querySelector('.side [data-nav="shopping"]');ok(sb.classList.contains("has-new")&&sb.dataset.n==="2","Shopping has two new things: a red 2");}
   ok(posts.some(p=>p[0]==="/api/tabdots"&&/"tab":"news"/.test(p[1])),"you're on News: its dot is cleared everywhere");
   console.log(errs.length?"\nFAILED: "+errs.join(" | "):"\nall good");process.exit(errs.length?1:0);})();

@@ -57,7 +57,8 @@ function updateBadges(){let ny=0,br=0;try{ny=unseenNY().length;br=briefsNew().le
   for(const b of [$("#tabBadge"),$("#sideBadge")]){if(!b||b.classList.contains("dot"))continue;b.hidden=!cu;b.textContent=cu>99?"99+":cu;}
   const dn=devNews().length;   // developer requests with news: Done or Needs You, not opened yet
   for(const b of [$("#navDevBadge"),$("#drDevBadge")]){if(!b)continue;b.hidden=!dn;b.textContent=dn;}
-  try{const all=n+cu+dn; if(navigator.setAppBadge){all?navigator.setAppBadge(all):navigator.clearAppBadge?.();}}catch{}}
+  const pg=Object.values(S.dots||{}).reduce((t,v)=>t+(v===true?1:+v||0),0);   // News, Shopping, Tasks: new things there too
+  try{const all=n+cu+dn+pg; if(navigator.setAppBadge){all?navigator.setAppBadge(all):navigator.clearAppBadge?.();}}catch{}}
 var ARR={ny:null,br:null,ch:null,el:null,t:null};
 function arrivals(){   // compare with what was here before; anything new gets a banner
   const ids=new Set((S.important||[]).map(m=>m.id)), brs=new Set(briefsNew());

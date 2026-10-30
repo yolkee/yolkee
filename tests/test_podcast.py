@@ -20,7 +20,7 @@ def test_settings_and_due(tmp_path, monkeypatch):
 def test_script_is_a_conversation_from_the_stories_only():
     p = podcast.build_prompt([{"topic": "AI", "title": "New model", "summary": "s", "why": "w", "source": "X", "url": "https://x"}],
                              5, "Postdoc in genetics", "Sam", "en")
-    assert "5-minute" in p and "725 words" in p and "Maya" in p and "Leo" in p and "don't invent" in p and "https://x" not in p
+    assert "5-minute" in p and "725 words" in p and "Yolkee" in p and "Pip" in p and "not a news anchor" in p and "don't invent" in p and "https://x" not in p
     assert "Simplified Chinese" in podcast.build_prompt([], 10, "", "", "zh")
     lines = [{"host": "A" if i % 2 else "B", "text": f"Line {i} **bold** https://a.b/c"} for i in range(6)]
     show = podcast.parse("ok " + json.dumps({"title": "Monday", "lines": lines}))
@@ -45,7 +45,7 @@ def test_make_writes_the_episode(tmp_path, monkeypatch):
     monkeypatch.setattr(runners, "make", lambda *a: R())
     monkeypatch.setattr(runners, "cleanup_gate", lambda *a: None)
 
-    def fake_render(ls, lang, out):
+    def fake_render(ls, lang, out, nat_voices=None):
         out.write_bytes(b"m4a")
         return 312.0
     monkeypatch.setattr(podcast, "render", fake_render)

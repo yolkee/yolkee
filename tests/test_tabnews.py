@@ -13,7 +13,10 @@ def test_dots_once_and_not_for_what_you_saw(tmp_path, monkeypatch):
     st = packages.state()
     st["items"] = [{"id": "p1", "what": "Lamp", "from": "IKEA", "status": "out_for_delivery", "ts": time.time() + 5, "eta": ""}]
     packages.save(st)
-    assert tabnews.dots(db)["shopping"]
+    assert tabnews.dots(db)["shopping"] == 1
+    st["items"].append({"id": "p2", "what": "Mug", "from": "Etsy", "status": "ready_for_pickup", "ts": time.time() + 5, "eta": ""})
+    packages.save(st)
+    assert tabnews.dots(db)["shopping"] == 2                                            # a count, not just a dot
     tabnews.seen(db, "shopping", time.time() + 10)                                      # you opened Shopping
     assert not tabnews.dots(db)["shopping"]
     cid = db.create_chat("Flights")

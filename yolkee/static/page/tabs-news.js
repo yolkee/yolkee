@@ -211,10 +211,11 @@ function newsSourceSheet(){
    already saw in a chat or a notification doesn't leave one; opening the page clears it everywhere */
 S.dots={};
 async function tabDots(){if(!S.authed)return;try{S.dots=await api("/api/tabdots");}catch{return;}tabDotsSeen();paintTabDots();}
-function paintTabDots(){const D=S.dots||{};
-  for(const k of Object.keys(D))document.querySelectorAll(`.side [data-nav="${k}"],.dr-row[href="#/${k}"],.hp-t[data-pin="${k}"]`).forEach(x=>x.classList.toggle("has-new",!!D[k]));
-  const any=Object.entries(D).some(([k,v])=>v&&!phoneBar().includes(k));
-  document.querySelectorAll('#moreFold,.tabs .tab[data-tab="home"]').forEach(x=>x.classList.toggle("has-new",any));}   // iPhone: on Home, where the drawer swipes in
+function paintTabDots(){const D=S.dots||{},n=v=>v===true?1:+v||0,mark=(x,c)=>{x.classList.toggle("has-new",c>0);x.dataset.n=c>99?"99+":c||"";};   // a red count: how many new things
+  for(const k of Object.keys(D))document.querySelectorAll(`.side [data-nav="${k}"],.dr-row[href="#/${k}"],.hp-t[data-pin="${k}"]`).forEach(x=>mark(x,n(D[k])));
+  const off=Object.entries(D).reduce((t,[k,v])=>t+(phoneBar().includes(k)?0:n(v)),0);
+  document.querySelectorAll('#moreFold,.tabs .tab[data-tab="home"]').forEach(x=>mark(x,off));   // iPhone: on Home, where the drawer swipes in
+  try{updateBadges();}catch{}}
 function tabDotsSeen(){const t=tab();if(S.dots?.[t]&&!document.hidden){S.dots[t]=false;paintTabDots();post("/api/tabdots",{tab:t}).then(j=>{S.dots=j;paintTabDots();}).catch(()=>{});}}
 addEventListener("hashchange",()=>setTimeout(tabDotsSeen,200));
 setInterval(()=>{if(!document.hidden)tabDots();},90000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tabDots();});

@@ -251,9 +251,11 @@ body.taskchat #v-chat{background:linear-gradient(to bottom,color-mix(in srgb,var
 .pod-tx p{margin:8px 0;font-size:var(--t-subhead);line-height:1.45}.pod-tx p b{color:var(--tint);margin-right:6px}
 /* something new on a page since you last opened it */
 .has-new{position:relative}
-.side .navrow.has-new::after,.dr-row.has-new::after,#moreFold.has-new::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--tint);margin-left:auto;flex:none}
-.hp-t.has-new::after,.tabs .tab.has-new::after{content:"";position:absolute;top:8px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--tint)}
-.tabs .tab.has-new::after{top:4px;right:calc(50% - 18px)}
+/* something new on a page: a red count, like Inbox's */
+.side .navrow.has-new::after,.dr-row.has-new::after,#moreFold.has-new::after,.hp-t.has-new::after,.tabs .tab.has-new::after{content:attr(data-n);flex:none;box-sizing:border-box;min-width:18px;height:18px;padding:0 5px;border-radius:var(--r-sm);background:var(--red);color:#fff;font-size:var(--t-caption);font-weight:600;font-style:normal;line-height:1;display:grid;place-items:center}
+.side .navrow.has-new::after,.dr-row.has-new::after,#moreFold.has-new::after{margin-left:auto}
+.hp-t.has-new::after,.tabs .tab.has-new::after{position:absolute;top:6px;right:8px}
+.tabs .tab.has-new::after{top:0;right:auto;left:calc(50% + 5px)}
 /* Health → Today, from a ring or band */
 .wt{margin:8px 16px 14px;padding:14px 16px;border-radius:var(--r-xl);background:var(--cell);box-shadow:var(--card-shadow)}
 .wt-h{display:flex;align-items:center;gap:10px}.wt-h span{flex:1;min-width:0}.wt-h b{display:block;font-size:var(--t-title3);font-weight:700}
@@ -311,6 +313,9 @@ body.taskchat #v-chat{background:linear-gradient(to bottom,color-mix(in srgb,var
 .lt-h small{display:block;font-size:var(--t-caption);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--label2)}.lt-h b{display:block;font-size:var(--t-headline)}
 .lt-show{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:10px 12px;border:0;border-radius:var(--r-lg);background:var(--tint-soft);color:var(--label);text-align:left;cursor:pointer;font:inherit}
 .lt-show svg{flex:none;width:30px;height:30px;padding:7px;border-radius:50%;background:var(--tint);color:#fff}
+.lt-show>span{flex:1;min-width:0}   /* the show's long title ends in "…" instead of widening the letter */
+.lt-sheet .sheet-body{overflow-x:hidden;overscroll-behavior-x:none}   /* the letter only scrolls up and down */
+.mp-news>span{flex:1;min-width:0}
 .lt-show b{display:block;font-size:var(--t-subhead)}.lt-show small{display:block;font-size:var(--t-footnote);color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lt-body{margin-top:10px;font-size:var(--t-body);line-height:1.5;max-height:12.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
 .lt-body.open{max-height:none;-webkit-mask-image:none}.lt-body p{margin:0 0 10px}.lt-body ul{margin:0 0 10px;padding-left:20px}.lt-body li{margin:3px 0}

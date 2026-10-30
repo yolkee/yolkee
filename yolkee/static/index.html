@@ -2383,9 +2383,11 @@ body.taskchat #v-chat{background:linear-gradient(to bottom,color-mix(in srgb,var
 .pod-tx p{margin:8px 0;font-size:var(--t-subhead);line-height:1.45}.pod-tx p b{color:var(--tint);margin-right:6px}
 /* something new on a page since you last opened it */
 .has-new{position:relative}
-.side .navrow.has-new::after,.dr-row.has-new::after,#moreFold.has-new::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--tint);margin-left:auto;flex:none}
-.hp-t.has-new::after,.tabs .tab.has-new::after{content:"";position:absolute;top:8px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--tint)}
-.tabs .tab.has-new::after{top:4px;right:calc(50% - 18px)}
+/* something new on a page: a red count, like Inbox's */
+.side .navrow.has-new::after,.dr-row.has-new::after,#moreFold.has-new::after,.hp-t.has-new::after,.tabs .tab.has-new::after{content:attr(data-n);flex:none;box-sizing:border-box;min-width:18px;height:18px;padding:0 5px;border-radius:var(--r-sm);background:var(--red);color:#fff;font-size:var(--t-caption);font-weight:600;font-style:normal;line-height:1;display:grid;place-items:center}
+.side .navrow.has-new::after,.dr-row.has-new::after,#moreFold.has-new::after{margin-left:auto}
+.hp-t.has-new::after,.tabs .tab.has-new::after{position:absolute;top:6px;right:8px}
+.tabs .tab.has-new::after{top:0;right:auto;left:calc(50% + 5px)}
 /* Health → Today, from a ring or band */
 .wt{margin:8px 16px 14px;padding:14px 16px;border-radius:var(--r-xl);background:var(--cell);box-shadow:var(--card-shadow)}
 .wt-h{display:flex;align-items:center;gap:10px}.wt-h span{flex:1;min-width:0}.wt-h b{display:block;font-size:var(--t-title3);font-weight:700}
@@ -2443,6 +2445,9 @@ body.taskchat #v-chat{background:linear-gradient(to bottom,color-mix(in srgb,var
 .lt-h small{display:block;font-size:var(--t-caption);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--label2)}.lt-h b{display:block;font-size:var(--t-headline)}
 .lt-show{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:10px 12px;border:0;border-radius:var(--r-lg);background:var(--tint-soft);color:var(--label);text-align:left;cursor:pointer;font:inherit}
 .lt-show svg{flex:none;width:30px;height:30px;padding:7px;border-radius:50%;background:var(--tint);color:#fff}
+.lt-show>span{flex:1;min-width:0}   /* the show's long title ends in "…" instead of widening the letter */
+.lt-sheet .sheet-body{overflow-x:hidden;overscroll-behavior-x:none}   /* the letter only scrolls up and down */
+.mp-news>span{flex:1;min-width:0}
 .lt-show b{display:block;font-size:var(--t-subhead)}.lt-show small{display:block;font-size:var(--t-footnote);color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lt-body{margin-top:10px;font-size:var(--t-body);line-height:1.5;max-height:12.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
 .lt-body.open{max-height:none;-webkit-mask-image:none}.lt-body p{margin:0 0 10px}.lt-body ul{margin:0 0 10px;padding-left:20px}.lt-body li{margin:3px 0}
@@ -4136,7 +4141,8 @@ function updateBadges(){let ny=0,br=0;try{ny=unseenNY().length;br=briefsNew().le
   for(const b of [$("#tabBadge"),$("#sideBadge")]){if(!b||b.classList.contains("dot"))continue;b.hidden=!cu;b.textContent=cu>99?"99+":cu;}
   const dn=devNews().length;   // developer requests with news: Done or Needs You, not opened yet
   for(const b of [$("#navDevBadge"),$("#drDevBadge")]){if(!b)continue;b.hidden=!dn;b.textContent=dn;}
-  try{const all=n+cu+dn; if(navigator.setAppBadge){all?navigator.setAppBadge(all):navigator.clearAppBadge?.();}}catch{}}
+  const pg=Object.values(S.dots||{}).reduce((t,v)=>t+(v===true?1:+v||0),0);   // News, Shopping, Tasks: new things there too
+  try{const all=n+cu+dn+pg; if(navigator.setAppBadge){all?navigator.setAppBadge(all):navigator.clearAppBadge?.();}}catch{}}
 var ARR={ny:null,br:null,ch:null,el:null,t:null};
 function arrivals(){   // compare with what was here before; anything new gets a banner
   const ids=new Set((S.important||[]).map(m=>m.id)), brs=new Set(briefsNew());
@@ -4770,10 +4776,11 @@ function newsSourceSheet(){
    already saw in a chat or a notification doesn't leave one; opening the page clears it everywhere */
 S.dots={};
 async function tabDots(){if(!S.authed)return;try{S.dots=await api("/api/tabdots");}catch{return;}tabDotsSeen();paintTabDots();}
-function paintTabDots(){const D=S.dots||{};
-  for(const k of Object.keys(D))document.querySelectorAll(`.side [data-nav="${k}"],.dr-row[href="#/${k}"],.hp-t[data-pin="${k}"]`).forEach(x=>x.classList.toggle("has-new",!!D[k]));
-  const any=Object.entries(D).some(([k,v])=>v&&!phoneBar().includes(k));
-  document.querySelectorAll('#moreFold,.tabs .tab[data-tab="home"]').forEach(x=>x.classList.toggle("has-new",any));}   // iPhone: on Home, where the drawer swipes in
+function paintTabDots(){const D=S.dots||{},n=v=>v===true?1:+v||0,mark=(x,c)=>{x.classList.toggle("has-new",c>0);x.dataset.n=c>99?"99+":c||"";};   // a red count: how many new things
+  for(const k of Object.keys(D))document.querySelectorAll(`.side [data-nav="${k}"],.dr-row[href="#/${k}"],.hp-t[data-pin="${k}"]`).forEach(x=>mark(x,n(D[k])));
+  const off=Object.entries(D).reduce((t,[k,v])=>t+(phoneBar().includes(k)?0:n(v)),0);
+  document.querySelectorAll('#moreFold,.tabs .tab[data-tab="home"]').forEach(x=>mark(x,off));   // iPhone: on Home, where the drawer swipes in
+  try{updateBadges();}catch{}}
 function tabDotsSeen(){const t=tab();if(S.dots?.[t]&&!document.hidden){S.dots[t]=false;paintTabDots();post("/api/tabdots",{tab:t}).then(j=>{S.dots=j;paintTabDots();}).catch(()=>{});}}
 addEventListener("hashchange",()=>setTimeout(tabDotsSeen,200));
 setInterval(()=>{if(!document.hidden)tabDots();},90000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tabDots();});
@@ -8842,7 +8849,7 @@ async function loadPodcast(){
     <button class="pod-play" id="podPlay" ${ep?"":"disabled"} aria-label="${playing?"Pause":"Play"}">${I(playing?PAUSE_I:PLAY_I)}</button>
     <div class="pod-t"><small>Morning Show${ep?` · ${today?"Today":dayWord(new Date(ep.date+"T12:00"))}`:""}</small>
       <b>${esc(ep?ep.title:d.making?"Making today's show…":"Today's news, as a conversation")}</b>
-      <em>${ep?`${esc(ep.hosts?.A||"Maya")} & ${esc(ep.hosts?.B||"Leo")} · ${Math.max(1,Math.round(ep.secs/60))} min`:d.making?"A few minutes":`Ready by ${esc(new Date("2000-01-01T"+s.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))} each morning`}</em>
+      <em>${ep?`${esc(ep.hosts?.A||name())} & ${esc(ep.hosts?.B||"Pip")} · ${Math.max(1,Math.round(ep.secs/60))} min`:d.making?"A few minutes":`Ready by ${esc(new Date("2000-01-01T"+s.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))} each morning`}</em>
       ${ep?`<div class="pod-bar"><i id="podBar" style="width:${a&&a.dataset.date===ep.date&&a.duration?100*a.currentTime/a.duration:0}%"></i></div>`:""}</div>
     <button class="pod-set" id="podSet" aria-label="Morning Show settings">${I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}</button></div>`;
   box.querySelector("#podSet").onclick=()=>podSettings();
