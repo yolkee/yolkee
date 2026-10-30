@@ -3317,7 +3317,7 @@ async function loadChat(){
   }catch(e){toast(e.message);}
 }
 function renderChat(happyId){
-  const ed=document.querySelector("#msgs .ed-txt"); if(ed&&!ed.dataset.done){clearTimeout(S.edWait);S.edWait=setTimeout(()=>renderChat(),1500);return;}   // you're editing an email: don't redraw under your fingers
+  const ed=document.querySelector("#msgs .ed-txt"); if(ed&&!ed.dataset.done&&ed.dataset.chat===String(S.chatId??"")){clearTimeout(S.edWait);S.edWait=setTimeout(()=>renderChat(),1500);return;}   // you're editing an email: don't redraw under your fingers
   try{grow();}catch{}                                // Send, Stop or the mic, for what's going on now
   if(happyId&&S.voiceTasks.has(happyId)){S.voiceTasks.delete(happyId);const t=S.msgs.find(m=>m.id===happyId);   // read aloud, unless the morning show is on
     if(t&&!(typeof podPlaying==="function"&&podPlaying()))speak(t.result);}
@@ -3644,7 +3644,7 @@ function card(a,from){
 function editInline(c,aid,hash,after){   // change the draft right in the card: send it as you wrote it, or let AI polish it first
   const bd=c.querySelector(".body"), acts=c.querySelector(".acts"); if(!bd||!acts||c.querySelector(".ed-txt"))return;
   const isText=c.dataset.kind==="send_message", orig=(bd.querySelector(".imsg")||bd).textContent, oldActs=acts.innerHTML, oldBody=bd.outerHTML;
-  bd.outerHTML=`<textarea class="ed-txt ${isText?"ed-imsg":""}">${esc(orig)}</textarea>`;
+  bd.outerHTML=`<textarea class="ed-txt ${isText?"ed-imsg":""}" data-chat="${esc(String(S.chatId??""))}">${esc(orig)}</textarea>`;   // left this chat: the draft stops holding the screen
   const ta=c.querySelector(".ed-txt"); const fit=()=>{ta.style.height="auto";ta.style.height=ta.scrollHeight+"px";}; ta.oninput=fit; fit(); ta.focus();
   // emails: who it goes to and the subject are yours to change here too (tap ✕ to drop someone, type to add)
   const kv=c.querySelector(".kv"), oldKv=kv?kv.outerHTML:"";let R=null;
@@ -3672,8 +3672,10 @@ function editInline(c,aid,hash,after){   // change the draft right in the card: 
         hash=j.hash;c.dataset.hash=j.hash;ta.value=j.text;fit();ta.classList.remove("polishing");b.textContent="✨ Improve";
         delete ta.dataset.done;acts.querySelectorAll("button").forEach(x=>x.disabled=false);return;}   // read it, then Send
       const j=await post(`/api/approvals/${aid}/edit`,{hash,body:text,...fields()});      // your version (and who it's to), same card…
-      await post(`/api/approvals/${aid}/approve`,{hash:j.hash});toast(isText?"Sent":"Sending…",true);}   // …and it goes
-    catch(err){toast(err.message);ta.classList.remove("polishing");b.textContent=e==="check"?"✨ Improve":"Send";delete ta.dataset.done;acts.querySelectorAll("button").forEach(x=>x.disabled=false);return;}
+      hash=j.hash;c.dataset.hash=j.hash;                                                   // a second tap (after Face ID) uses the new version
+      await withFace(f=>post(`/api/approvals/${aid}/approve`,{hash,...f}));toast(isText?"Sent":"Sending…",true);}   // …and it goes
+    catch(err){toast(err.message);if(/already handled/.test(err.message)){loadState();after?.();return;}   // gone on the Mac: show what's really there
+      ta.classList.remove("polishing");b.textContent=e==="check"?"✨ Improve":"Send";delete ta.dataset.done;acts.querySelectorAll("button").forEach(x=>x.disabled=false);return;}
     loadState();after?.();});
 }
 function bindCards(root, after){
