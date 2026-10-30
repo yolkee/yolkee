@@ -168,6 +168,8 @@ def test_a_booking_tools_title_gets_a_name_that_says_who_and_what(tmp_path, monk
     e = eventnames.shown([dict(ev)])[0]
     assert e["title"] == "Intro call with Dana (Acme)" and e["title_full"] == "Alex Kim and Magnify"
     assert asyncio.run(eventnames.learn(core, [dict(ev)])) == 0 and len(asked) == 1   # named once, not asked again
+    twin = {"id": "E2", "title": "[Work] Alex Kim and Magnify", "start": "2026-10-30T09:30:00"}    # its copy in another calendar
+    assert eventnames.vague(twin["title"], me) and eventnames.shown([twin])[0]["title"] == "Intro call with Dana (Acme)"
 
 
 def test_the_evening_letter_has_its_own_warm_lines():

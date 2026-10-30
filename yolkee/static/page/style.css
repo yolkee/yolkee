@@ -1775,6 +1775,7 @@ html.nkb .sheet{transition:bottom var(--kbT,.25s) var(--kbE)}html.nkb body.kb .s
 @keyframes rise{from{transform:translate(-50%,10px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
 .card .acts-status{border-top:.5px solid var(--sep);padding:12px 16px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--label2);font-size:var(--t-subhead)}
+.send-fx{position:fixed;z-index:9999;pointer-events:none;color:var(--tint);width:26px;height:26px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.18))}
 .card .acts-status .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--sep);border-top-color:var(--tint);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* the dock never shows the page through or under it: the page fades into its own colour behind the dock */

@@ -350,6 +350,17 @@ function card(a,from){
     <div class="body">${esc(p.body)}</div>${a.status==="unsure"?`<div class="body bad">${esc(a.result||"")}</div>`:""}${a.status==="failed"?`<div class="body bad">${esc(a.result||"")}</div><div class="acts-more"><a href="${esc("mailto:"+encodeURIComponent((p.to||[]).join(","))+"?subject="+encodeURIComponent(p.subject||"")+"&body="+encodeURIComponent(p.body||""))}" style="display:block;padding:10px;color:var(--tint);text-decoration:none;font-weight:600">Send It from Mail</a></div>`:""}
     ${done?"":`${trustLine("send")}<div class="acts"><button class="no" data-act="reject">Don't Send</button><button data-act="revise">Edit</button><button data-act="handoff" data-mailto="${esc("mailto:"+encodeURIComponent((p.to||[]).join(","))+"?"+[p.cc?.length?"cc="+encodeURIComponent(p.cc.join(",")):"","subject="+encodeURIComponent(p.subject||""),"body="+encodeURIComponent(p.body||"")].filter(Boolean).join("&"))}"${p.reply_to?` data-reply="${esc(p.reply_to)}"`:""} hidden>Open in Mail</button><button class="go" data-act="approve">Send</button></div>`}</div>`;
 }
+function sendFx(b){   // Send: a paper plane takes off from the button (and a small tap in the hand)
+  try{navigator.vibrate?.(12);}catch{}
+  if(!b?.getBoundingClientRect||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const r=b.getBoundingClientRect(),p=document.createElement("i");p.className="send-fx";p.setAttribute("aria-hidden","true");
+  p.innerHTML=`<svg viewBox="0 0 24 24" width="26" height="26"><path d="M2.5 11.2 20.6 3.4c.7-.3 1.4.4 1.1 1.1l-7.8 18.1c-.3.7-1.3.6-1.5-.1l-2-6.6-6.6-2c-.7-.2-.8-1.2-.1-1.5Z" fill="currentColor"/><path d="m9.9 14 4.4-4.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  p.style.left=(r.left+r.width/2-13)+"px";p.style.top=(r.top+r.height/2-13)+"px";document.body.appendChild(p);
+  const a=p.animate?.([{transform:"translate(0,0) rotate(0) scale(.6)",opacity:0},{transform:"translate(-6px,4px) rotate(-8deg) scale(1)",opacity:1,offset:.18},
+    {transform:"translate(70px,-90px) rotate(8deg) scale(.9)",opacity:1,offset:.6},{transform:"translate(180px,-260px) rotate(14deg) scale(.5)",opacity:0}],
+    {duration:850,easing:"cubic-bezier(.3,.1,.3,1)"});
+  if(a)a.onfinish=()=>p.remove();else setTimeout(()=>p.remove(),900);
+}
 function editInline(c,aid,hash,after){   // change the draft right in the card: send it as you wrote it, or let AI polish it first
   const bd=c.querySelector(".body"), acts=c.querySelector(".acts"); if(!bd||!acts||c.querySelector(".ed-txt"))return;
   const isText=c.dataset.kind==="send_message", orig=(bd.querySelector(".imsg")||bd).textContent, oldActs=acts.innerHTML, oldBody=bd.outerHTML;
@@ -374,7 +385,7 @@ function editInline(c,aid,hash,after){   // change the draft right in the card: 
     if(e==="cancel"){ta.outerHTML=oldBody;const ek=c.querySelector(".ed-kv");if(ek&&oldKv)ek.outerHTML=oldKv;acts.innerHTML=oldActs;bindCards(c.parentElement||c,after);return;}
     if(R&&e==="send"&&!fields().to.length)return toast("Add at least one person to send it to.");
     if(!text)return toast(isText?"The message is empty.":"The email is empty.");
-    acts.querySelectorAll("button").forEach(x=>x.disabled=true); ta.dataset.done="1";
+    acts.querySelectorAll("button").forEach(x=>x.disabled=true); ta.dataset.done="1"; if(e==="send")sendFx(b);
     try{
       if(e==="check"){b.textContent="Polishing…";ta.classList.add("polishing");
         const j=await post(`/api/approvals/${aid}/edit`,{hash,body:text,check:true});   // polished in place, in this same card
@@ -403,7 +414,7 @@ function bindCards(root, after){
       const act=b.dataset.act;
       const sends=act==="approve"&&(kind==="send_email"||kind==="send_message");
       const go=async(body={})=>{c.querySelectorAll("[data-act]").forEach(x=>x.disabled=true);c.classList.add("busy");
-        if(sends){const ac=c.querySelector(".acts");if(ac)ac.outerHTML=`<div class="acts-status"><i class="spin"></i>Sending…</div>`;}   // the card says it, right away
+        if(sends){sendFx(b);const ac=c.querySelector(".acts");if(ac)ac.outerHTML=`<div class="acts-status"><i class="spin"></i>Sending…</div>`;}   // the card says it, right away
         const slow=setTimeout(()=>{if(S.here&&["approve","handoff"].includes(act))toast("Confirm with Touch ID if your Mac asks…");},1200);
         try{const j=await withFace(f=>post(`/api/approvals/${aid}/${act}`,{hash,...body,...f}));clearTimeout(slow);
           if(!sends)toast(act==="revise"?"Rewriting the email…":j.message,act==="approve");}

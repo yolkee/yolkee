@@ -28,6 +28,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  const ap=posts.filter(p=>p[0]==="/api/approvals/9/approve");
  ok(ap.length===2&&ap[1][1].face&&ap[1][1].hash==="h2h2h2h2h2h2h2h2h2","Send after an edit: Face ID asked, then sent with the edited version");
  ok(!errs.length,"no 'already handled'");
+ ok(!!d.querySelector(".send-fx"),"Send: the paper plane takes off");
  // a draft open in a chat, then you go Home: Home draws (the open draft doesn't hold the screen)
  const msgs=d.querySelector("#msgs");msgs.insertAdjacentHTML("beforeend",`<textarea class="ed-txt" data-chat="42"></textarea>`);
  w.eval(`S.chatId=null;S.msgs=[];renderChat()`);await W(100);

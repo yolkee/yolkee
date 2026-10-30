@@ -27,6 +27,7 @@ SCHEDULERS = ("magnify", "calendly", "chili piper", "chilipiper", "hubspot", "hu
               "koalendar", "zoom scheduler", "google calendar", "appointment schedule", "calendar.app", "motion")
 GLUE = re.compile(r"\b(?:and|with|between|meeting|meet|call|chat|sync|session|appointment|booking|event|invite|"
                   r"invitation|minutes?|mins?|hours?|hrs?|\d+)\b|[&<>/x×|:–—\-+,()]", re.I)
+TAG = re.compile(r"^\s*(?:\[[^\]]{1,30}\]\s*)+")      # a calendar's own label in front: "[Work] Alex Kim and Magnify"
 _busy = False
 
 
@@ -66,7 +67,7 @@ def my_names(identity=None) -> list[str]:
 
 def vague(title: str, names: list[str]) -> bool:
     """True when the title is only you, a booking tool and joining words ("Alex Kim and Magnify")."""
-    t = (title or "").lower()
+    t = TAG.sub(" ", (title or "").lower())
     if not t.strip():
         return False
     had_tool = any(s in t for s in SCHEDULERS)
@@ -81,8 +82,10 @@ def vague(title: str, names: list[str]) -> bool:
 def shown(events: list[dict]) -> list[dict]:
     """Events with the better name where Yolkee found one (the event's own title kept as title_full)."""
     got = _load()
-    for e in events:
-        n = (got.get(_key(e)) or {}).get("name")
+    norm = lambda t: " ".join(TAG.sub(" ", t or "").lower().split())
+    same = {(k.rsplit("|", 1)[-1], norm(v.get("was", ""))): v["name"] for k, v in got.items() if v.get("name")}
+    for e in events:          # the same meeting in two calendars (one with a "[Work]" label) gets the same name
+        n = (got.get(_key(e)) or {}).get("name") or same.get(((e.get("start") or "")[:16], norm(e.get("title_full") or e.get("title", ""))))
         if n and n != e.get("title"):
             e.setdefault("title_full", e.get("title", ""))
             e["title"] = n
