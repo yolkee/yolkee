@@ -55,7 +55,7 @@ def test_card_needs_an_open_card_request_and_orders_stay_ordered(tmp_path, monke
             return {"ok": True}
         monkeypatch.setattr(webfe.browser, "fill_card", fill)
 
-        async def noface(req, body):
+        async def noface(req, body, **kw):
             return ""
         monkeypatch.setattr(webfe, "_face_check", noface)
         async with TestClient(TestServer(webfe.app)) as c:
@@ -123,7 +123,7 @@ def test_wallet_and_apple_pay(tmp_path, monkeypatch):
             return {"ok": True}
         monkeypatch.setattr(webfe.browser, "fill_card", fill)
 
-        async def noface(req, body):
+        async def noface(req, body, **kw):
             return ""
         monkeypatch.setattr(webfe, "_face_check", noface)
         async with TestClient(TestServer(webfe.app)) as c:
@@ -423,7 +423,7 @@ def test_agent_card_pays_only_within_its_limits(tmp_path, monkeypatch):
             return {"ok": True}
         monkeypatch.setattr(webfe.browser, "fill_card", fill)
 
-        async def noface(req, body):
+        async def noface(req, body, **kw):
             return ""
         monkeypatch.setattr(webfe, "_face_check", noface)
         async with TestClient(TestServer(webfe.app)) as c:

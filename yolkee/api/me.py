@@ -102,10 +102,11 @@ class MeRoutes:
         return web.json_response({"ok": True, "memory": self.core.identity.facts()})
 
     # ------------------------------------------------------------------ about you + private info
-    async def _face_check(self, request: web.Request, body: dict, required: bool = False) -> str:
+    async def _face_check(self, request: web.Request, body: dict, required: bool = False, recent: float = 0) -> str:
         """'' if OK. On the Mac itself: Touch ID (or the Mac password). Elsewhere, once Face ID Lock is on anywhere,
         sensitive actions need a fresh Face ID from a device that has it. required=True: no Face ID set up at all
-        also means no (except on the Mac, which confirms with Touch ID)."""
+        also means no (except on the Mac, which confirms with Touch ID). recent: a Face ID on this device within that
+        many seconds is enough (sending a message right after unlocking shouldn't ask twice)."""
         from .. import webauthn
         any_lock = any(r["passkey"] for r in self.core.db.list_sessions())
         if self.on_mac(request) and not any_lock and not required:
@@ -124,6 +125,8 @@ class MeRoutes:
             return "Do this on the iPhone that has Face ID Lock."
         f = body.get("face") or {}
         if not isinstance(f, dict) or not f:
+            if recent and time.time() - json.loads(row["passkey"]).get("face_at", 0) < recent:
+                return ""
             return "Confirm with Face ID."
         cred = json.loads(row["passkey"])
         rp_id, origins = self._rp(request)
@@ -133,7 +136,7 @@ class MeRoutes:
                                               self._take_challenge(request), rp_id, origins)
         except ValueError as e:
             return f"Face ID didn't match: {e}"
-        cred["count"] = count
+        cred.update(count=count, face_at=time.time())
         self.core.db.update_session(tok, passkey=json.dumps(cred))
         return ""
 

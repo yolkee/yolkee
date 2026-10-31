@@ -51,3 +51,24 @@ def test_no_web_page_can_lock_you_out(tmp_path, monkeypatch):
             fe.core.db.add_login_code("good")
             assert (await c.post("/api/login", json={"code": "good"})).status == 200
     asyncio.run(go())
+
+
+def test_a_send_right_after_face_id_does_not_ask_again(tmp_path, monkeypatch):
+    import json
+    import time
+    from types import SimpleNamespace
+    from yolkee.web import COOKIE
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+
+    async def go():
+        core = Core(make_cfg(tmp_path))
+        fe = WebFrontend(core)
+        fe.on_mac = lambda r: False
+        core.db.add_session("phone-token", "iPhone", "iPhone · Home Screen")
+        req = SimpleNamespace(cookies={COOKIE: "phone-token"})
+        core.db.update_session("phone-token", passkey=json.dumps({"id": "k", "face_at": time.time() - 60}))
+        assert await fe._face_check(req, {}, recent=300) == ""                  # unlocked a minute ago: just send
+        assert await fe._face_check(req, {}) == "Confirm with Face ID."         # paying, passwords: every time
+        core.db.update_session("phone-token", passkey=json.dumps({"id": "k", "face_at": time.time() - 600}))
+        assert await fe._face_check(req, {}, recent=300) == "Confirm with Face ID."   # ten minutes on: ask again
+    asyncio.run(go())

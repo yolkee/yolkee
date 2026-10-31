@@ -448,6 +448,22 @@ def today_card() -> dict:
                      "advice": advice(vals, base)}}
 
 
+def home_ring() -> dict | None:
+    """The ring on Home: last night's sleep (with your usual), readiness, and steps so far today. None: nothing yet."""
+    w = today_card().get("wear") or {}
+    v, u = w.get("values") or {}, w.get("usual") or {}
+    today = date.today().isoformat()
+    con = db()
+    try:
+        steps = con.execute("SELECT value FROM wdaily WHERE day=? AND metric='steps' ORDER BY value DESC LIMIT 1", (today,)).fetchone() or \
+            con.execute("SELECT value FROM daily WHERE day=? AND metric='steps'", (today,)).fetchone()
+    finally:
+        con.close()
+    if v.get("sleep") is None and not steps:
+        return None
+    return {"sleep": v.get("sleep"), "usual": u.get("sleep"), "readiness": v.get("readiness"), "steps": steps[0] if steps else None}
+
+
 def advice(v: dict, usual: dict) -> list[dict]:
     """A few short points from the numbers (no AI needed): how to take today. Each: an icon, a short title, one line."""
     out = []

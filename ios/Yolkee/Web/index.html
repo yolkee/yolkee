@@ -2589,6 +2589,29 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 button.sh-card{display:block}button.sh-card>.sh-top{flex-wrap:wrap;align-items:center}
 button.sh-card .sh-when b{overflow-wrap:anywhere}
 button.sh-card .sh-when small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Home: a dark card to ask Yolkee, a sleep ring, icons in soft rounded tiles */
+.yk-sec{margin-top:12px}
+.yk-card{box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:12px 12px 12px 14px;border:0;border-radius:22px;text-align:left;cursor:pointer;
+  background:#1d1e22;color:#fff;box-shadow:0 8px 24px rgba(20,22,30,.16);transition:transform .15s}
+.yk-card:active{transform:scale(.98)}
+.yk-orb{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff3cf,#ffd27a 45%,#ff9f5a 75%,#ff7a8a)}
+.yk-orb svg{width:36px;height:36px}
+.yk-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.yk-t b{font-size:var(--t-headline,17px);font-weight:600}
+.yk-t small{font-size:var(--t-footnote,13px);color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yk-go{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.1)}.yk-go svg{width:18px;height:18px}
+.bd-card{box-sizing:border-box;display:flex;align-items:center;gap:18px;width:100%;padding:18px;border:0;border-radius:26px;background:var(--cell);color:var(--label);text-align:left;cursor:pointer}
+.bd-ring{flex:none;width:132px;height:132px;border-radius:50%;display:grid;place-content:center;text-align:center;
+  background:radial-gradient(closest-side,var(--cell) 80%,transparent 81% 100%),conic-gradient(from 210deg,#ffb48a,#ff8a4c calc(var(--p)*1%),color-mix(in srgb,#ff9f5a 14%,var(--cell)) 0)}
+.bd-ring b{font-size:26px;font-weight:700;letter-spacing:-.5px;line-height:1.1}.bd-ring small{font-size:12px;color:var(--label2)}
+.bd-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.bd-tile{display:flex;align-items:center;gap:10px}.bd-tile>span:last-child{display:flex;flex-direction:column;min-width:0}
+.bd-tile b{font-size:17px;font-weight:600}.bd-tile small{font-size:12px;color:var(--label2)}
+.bd-ic{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,#ff9f5a 13%,var(--cell));color:#e8803f}.bd-ic svg{width:18px;height:18px}
+.ny-row .txt:has(>b>.ny-ic){position:relative;padding-left:48px;min-height:38px;justify-content:center}
+.ny-row .txt>b>.ny-ic{position:absolute;left:0;top:11px;width:38px;height:38px;margin:0;border-radius:12px;display:grid;place-items:center;background:var(--fill2);color:var(--label2)}
+.ny-row .txt>b>.ny-ic svg{width:18px;height:18px}
+@media (max-width:380px){.bd-ring{width:112px;height:112px}.bd-ring b{font-size:22px}}
+@media (prefers-color-scheme:dark){.yk-card{background:#26272d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}}
 </style>
 </head>
 <body>
@@ -4069,8 +4092,10 @@ function hello(){
       <div class="hello-txt"><small class="td-date">${esc(today)}</small><h1 id="helloH">${esc(H.greeting)}</h1><p id="helloP">${esc(H.line)}</p></div></div>
     <div id="helloWx">${wxHTML()}</div></div>
     ${st.ais?.length?"":`<div class="section"><div class="list"><a class="row tap" href="javascript:void 0" onclick="addAiSheet()"><span class="txt"><b>Add an AI</b></span><svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none"/></svg></a></div></div>`}
+    <div id="homeYk">${ykCardHTML()}</div>
     <div id="homeMeeting">${meetingHTML()}</div>
     <div id="homeLetter">${letterHTML()}</div>
+    <div id="homeBody">${bodyRingHTML()}</div>
     <div id="homePins">${homePinsHTML()}</div>
     <div id="goingOn">${goingOnHTML()}</div>
     <div id="forYou">${(FY_KNOW=knowOn(),forYouHTML())}</div>
@@ -4324,6 +4349,7 @@ async function loadHome(){
   try{S.home=await api("/api/home"+q);}catch{return;}
   const H=homeNow(), hh=$("#helloH"), hp=$("#helloP");
   {const mb=$("#homeMeeting");if(mb){const h=meetingHTML();if(mb.dataset.h!==h){mb.innerHTML=h;mb.dataset.h=h;}}}
+  for(const[id,f]of[["#homeYk",ykCardHTML],["#homeBody",bodyRingHTML]]){const x=$(id);if(x){const h=f();if(x.dataset.h!==h){x.innerHTML=h;x.dataset.h=h;}}}
   {const lb=$("#homeLetter");if(lb){const h=letterHTML();if(lb.dataset.h!==h){lb.innerHTML=h;lb.dataset.h=h;bindLetter();}}}   // the letter arrives while Home is open
   if(hh)hh.textContent=H.greeting; if(hp)hp.textContent=H.line; const hw=$("#helloWx"), wh=wxHTML(); if(hw&&hw.innerHTML!==wh&&hw.dataset.h!==wh){hw.innerHTML=wh;hw.dataset.h=wh;bindWx();}   // only when it changed: no flicker
   const td=$("#today"), tc=`hello hello-row today ${skyClass()}`; if(td&&td.className!==tc)td.className=tc;   // the sky moves on with the day
@@ -4564,6 +4590,17 @@ function eveningPage(r){const P=r.parts||{},b=r.body||{};
 function bindLetter(){const b=$("#homeLetter");if(!b)return;const r=homeNow().report;
   const o=b.querySelector("#ltOpen");if(o)o.onclick=()=>letterSheet(r);
   const s=b.querySelector("#ltShow");if(s)s.onclick=e=>{e.stopPropagation();podToggle({date:r.show.date,url:r.show.url,title:r.show.title});};}
+/* Home, under the sky: a dark card that opens a new chat, and a ring for last night's sleep (tap: Health) */
+function ykCardHTML(){const op=S.home?.opener||"Ask me anything, or tell me what to do.";
+  return `<div class="section yk-sec"><button class="yk-card" id="ykCard"><span class="yk-orb">${yolkee(36,"happy")}</span><span class="yk-t"><b>Ask ${esc(name())}</b><small>${esc(op)}</small></span><span class="yk-go">${I('<path d="M7 17L17 7M9 7h8v8"/>')}</span></button></div>`;}
+function bodyRingHTML(){const b=S.home?.body;if(!b||(b.sleep==null&&b.steps==null))return "";
+  const hm=h=>`${Math.floor(h)}h ${String(Math.round((h%1)*60)).padStart(2,"0")}m`, goal=b.usual||8;
+  const p=b.sleep!=null?Math.min(100,Math.round(b.sleep/goal*100)):0, r=b.readiness;
+  const tile=(ic,v,l)=>`<div class="bd-tile"><span class="bd-ic">${I(ic)}</span><span><b>${esc(v)}</b><small>${esc(l)}</small></span></div>`;
+  return `<div class="section"><button class="bd-card" data-bdgo="#/health">
+    ${b.sleep!=null?`<div class="bd-ring" style="--p:${p}"><b>${hm(b.sleep)}</b><small>Last night</small></div>`:""}
+    <div class="bd-side">${b.usual?tile(MOON_I,hm(b.usual),"Your usual"):""}${r!=null?tile('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',String(Math.round(r)),r>=85?"Ready to push":r>=70?"Readiness":"Go easy today"):""}${b.steps!=null?tile('<path d="M3 12h4l3-8 4 16 3-8h4"/>',Number(b.steps).toLocaleString("en-US"),"Steps today"):""}</div></button></div>`;}
+document.addEventListener("click",e=>{if(e.target.closest("#ykCard")){newChat();return;}const g=e.target.closest("[data-bdgo]");if(g)nav(g.dataset.bdgo);});
 /* ---------- your tab order: drag in the Mac's sidebar; the first 6 are the iPhone's tab bar, the rest under More ---------- */
 // One fixed order everywhere. iPhone tab bar: Inbox · Calendar · Health · Chat · Goals · Finance · Profile; the rest in the drawer.
 const TAB_DEFAULT=["home","chat","yolkee","tasks","mac","inbox","calendar","notes","drive","health","mac","yolkee","food","shopping","travel","goals","friends","news","money","accounts"];

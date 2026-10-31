@@ -128,7 +128,7 @@ class DeviceRoutes:
                                               self._take_challenge(request), rp_id, origins)
         except ValueError as e:
             return web.json_response({"error": f"Couldn't unlock: {e}"}, status=400)
-        cred["count"] = count
+        cred.update(count=count, face_at=time.time())          # a send right after needs no second Face ID
         self.core.db.update_session(tok, passkey=json.dumps(cred), unlocked_until=time.time() + LOCK_IDLE)
         return web.json_response({"ok": True})
 
@@ -164,7 +164,7 @@ class DeviceRoutes:
                 cred.pop("face", None)
             self.core.db.update_session(tok, passkey=json.dumps(cred))
             return web.json_response({"error": "Use your passkey this time."}, status=403)
-        cred["face_misses"] = 0
+        cred.update(face_misses=0, face_at=time.time())
         self.core.db.update_session(tok, passkey=json.dumps(cred), unlocked_until=time.time() + LOCK_IDLE)
         return web.json_response({"ok": True})
 

@@ -239,6 +239,7 @@ async function loadHome(){
   try{S.home=await api("/api/home"+q);}catch{return;}
   const H=homeNow(), hh=$("#helloH"), hp=$("#helloP");
   {const mb=$("#homeMeeting");if(mb){const h=meetingHTML();if(mb.dataset.h!==h){mb.innerHTML=h;mb.dataset.h=h;}}}
+  for(const[id,f]of[["#homeYk",ykCardHTML],["#homeBody",bodyRingHTML]]){const x=$(id);if(x){const h=f();if(x.dataset.h!==h){x.innerHTML=h;x.dataset.h=h;}}}
   {const lb=$("#homeLetter");if(lb){const h=letterHTML();if(lb.dataset.h!==h){lb.innerHTML=h;lb.dataset.h=h;bindLetter();}}}   // the letter arrives while Home is open
   if(hh)hh.textContent=H.greeting; if(hp)hp.textContent=H.line; const hw=$("#helloWx"), wh=wxHTML(); if(hw&&hw.innerHTML!==wh&&hw.dataset.h!==wh){hw.innerHTML=wh;hw.dataset.h=wh;bindWx();}   // only when it changed: no flicker
   const td=$("#today"), tc=`hello hello-row today ${skyClass()}`; if(td&&td.className!==tc)td.className=tc;   // the sky moves on with the day
@@ -479,3 +480,14 @@ function eveningPage(r){const P=r.parts||{},b=r.body||{};
 function bindLetter(){const b=$("#homeLetter");if(!b)return;const r=homeNow().report;
   const o=b.querySelector("#ltOpen");if(o)o.onclick=()=>letterSheet(r);
   const s=b.querySelector("#ltShow");if(s)s.onclick=e=>{e.stopPropagation();podToggle({date:r.show.date,url:r.show.url,title:r.show.title});};}
+/* Home, under the sky: a dark card that opens a new chat, and a ring for last night's sleep (tap: Health) */
+function ykCardHTML(){const op=S.home?.opener||"Ask me anything, or tell me what to do.";
+  return `<div class="section yk-sec"><button class="yk-card" id="ykCard"><span class="yk-orb">${yolkee(36,"happy")}</span><span class="yk-t"><b>Ask ${esc(name())}</b><small>${esc(op)}</small></span><span class="yk-go">${I('<path d="M7 17L17 7M9 7h8v8"/>')}</span></button></div>`;}
+function bodyRingHTML(){const b=S.home?.body;if(!b||(b.sleep==null&&b.steps==null))return "";
+  const hm=h=>`${Math.floor(h)}h ${String(Math.round((h%1)*60)).padStart(2,"0")}m`, goal=b.usual||8;
+  const p=b.sleep!=null?Math.min(100,Math.round(b.sleep/goal*100)):0, r=b.readiness;
+  const tile=(ic,v,l)=>`<div class="bd-tile"><span class="bd-ic">${I(ic)}</span><span><b>${esc(v)}</b><small>${esc(l)}</small></span></div>`;
+  return `<div class="section"><button class="bd-card" data-bdgo="#/health">
+    ${b.sleep!=null?`<div class="bd-ring" style="--p:${p}"><b>${hm(b.sleep)}</b><small>Last night</small></div>`:""}
+    <div class="bd-side">${b.usual?tile(MOON_I,hm(b.usual),"Your usual"):""}${r!=null?tile('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',String(Math.round(r)),r>=85?"Ready to push":r>=70?"Readiness":"Go easy today"):""}${b.steps!=null?tile('<path d="M3 12h4l3-8 4 16 3-8h4"/>',Number(b.steps).toLocaleString("en-US"),"Steps today"):""}</div></button></div>`;}
+document.addEventListener("click",e=>{if(e.target.closest("#ykCard")){newChat();return;}const g=e.target.closest("[data-bdgo]");if(g)nav(g.dataset.bdgo);});

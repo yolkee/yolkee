@@ -400,6 +400,12 @@ def view(identity, now: datetime | None = None) -> dict:
                   "rain": w["today"]["rain"], "sun": w.get("sun") or []}
     except Exception:
         pass
+    body = None
+    try:
+        from . import health
+        body = health.home_ring()
+    except Exception:
+        pass
     rep = None
     try:
         from . import report
@@ -419,7 +425,7 @@ def view(identity, now: datetime | None = None) -> dict:
                     break
     except Exception:
         pass
-    return {"greeting": greeting(now.hour, you), "line": line, "items": items, "people": people, "weather": wx, "report": rep, "meeting": nxt,
+    return {"greeting": greeting(now.hour, you), "line": line, "items": items, "people": people, "weather": wx, "body": body, "report": rep, "meeting": nxt,
             "opener": (st.get("opener", "") if time.time() - st.get("ts", 0) < 12 * 3600 else "") or fallback_opener(now),
             "slot": slot(now.hour)}
 

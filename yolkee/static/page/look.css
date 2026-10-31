@@ -457,3 +457,26 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 button.sh-card{display:block}button.sh-card>.sh-top{flex-wrap:wrap;align-items:center}
 button.sh-card .sh-when b{overflow-wrap:anywhere}
 button.sh-card .sh-when small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Home: a dark card to ask Yolkee, a sleep ring, icons in soft rounded tiles */
+.yk-sec{margin-top:12px}
+.yk-card{box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:12px 12px 12px 14px;border:0;border-radius:22px;text-align:left;cursor:pointer;
+  background:#1d1e22;color:#fff;box-shadow:0 8px 24px rgba(20,22,30,.16);transition:transform .15s}
+.yk-card:active{transform:scale(.98)}
+.yk-orb{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff3cf,#ffd27a 45%,#ff9f5a 75%,#ff7a8a)}
+.yk-orb svg{width:36px;height:36px}
+.yk-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.yk-t b{font-size:var(--t-headline,17px);font-weight:600}
+.yk-t small{font-size:var(--t-footnote,13px);color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yk-go{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.1)}.yk-go svg{width:18px;height:18px}
+.bd-card{box-sizing:border-box;display:flex;align-items:center;gap:18px;width:100%;padding:18px;border:0;border-radius:26px;background:var(--cell);color:var(--label);text-align:left;cursor:pointer}
+.bd-ring{flex:none;width:132px;height:132px;border-radius:50%;display:grid;place-content:center;text-align:center;
+  background:radial-gradient(closest-side,var(--cell) 80%,transparent 81% 100%),conic-gradient(from 210deg,#ffb48a,#ff8a4c calc(var(--p)*1%),color-mix(in srgb,#ff9f5a 14%,var(--cell)) 0)}
+.bd-ring b{font-size:26px;font-weight:700;letter-spacing:-.5px;line-height:1.1}.bd-ring small{font-size:12px;color:var(--label2)}
+.bd-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.bd-tile{display:flex;align-items:center;gap:10px}.bd-tile>span:last-child{display:flex;flex-direction:column;min-width:0}
+.bd-tile b{font-size:17px;font-weight:600}.bd-tile small{font-size:12px;color:var(--label2)}
+.bd-ic{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,#ff9f5a 13%,var(--cell));color:#e8803f}.bd-ic svg{width:18px;height:18px}
+.ny-row .txt:has(>b>.ny-ic){position:relative;padding-left:48px;min-height:38px;justify-content:center}
+.ny-row .txt>b>.ny-ic{position:absolute;left:0;top:11px;width:38px;height:38px;margin:0;border-radius:12px;display:grid;place-items:center;background:var(--fill2);color:var(--label2)}
+.ny-row .txt>b>.ny-ic svg{width:18px;height:18px}
+@media (max-width:380px){.bd-ring{width:112px;height:112px}.bd-ring b{font-size:22px}}
+@media (prefers-color-scheme:dark){.yk-card{background:#26272d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}}
