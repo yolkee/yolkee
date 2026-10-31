@@ -32,14 +32,11 @@ def test_ring_numbers_today_card_and_welcome(tmp_path, monkeypatch):
     msg = wearables.welcome({"name": "Oura", "ok": True, "values": w["values"]})
     assert msg.startswith("🎉 Oura is connected. Last night: 5h 54m of sleep (score 64), readiness 62, HRV 35 ms")
     assert "open the Oura app" in wearables.welcome({"name": "Oura", "ok": False, "values": {}})
-    r = health.home_ring()                                     # the ring on Home: last night, the usual, readiness
-    assert r["sleep"] == 5.9 and r["usual"] == 7.5 and r["readiness"] == 62 and r["steps"] is None
 
 
 def test_no_ring_no_card(tmp_path, monkeypatch):
     monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
     assert health.today_card() == {"wear": None}
-    assert health.home_ring() is None                          # nothing yet: no ring on Home
 
 
 def test_today_shows_only_today_and_waits_for_last_night(tmp_path, monkeypatch):

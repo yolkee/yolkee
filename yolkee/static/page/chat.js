@@ -771,10 +771,8 @@ function hello(){
       <div class="hello-txt"><small class="td-date">${esc(today)}</small><h1 id="helloH">${esc(H.greeting)}</h1><p id="helloP">${esc(H.line)}</p></div></div>
     <div id="helloWx">${wxHTML()}</div></div>
     ${st.ais?.length?"":`<div class="section"><div class="list"><a class="row tap" href="javascript:void 0" onclick="addAiSheet()"><span class="txt"><b>Add an AI</b></span><svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none"/></svg></a></div></div>`}
-    <div id="homeYk">${ykCardHTML()}</div>
     <div id="homeMeeting">${meetingHTML()}</div>
     <div id="homeLetter">${letterHTML()}</div>
-    <div id="homeBody">${bodyRingHTML()}</div>
     <div id="homePins">${homePinsHTML()}</div>
     <div id="goingOn">${goingOnHTML()}</div>
     <div id="forYou">${(FY_KNOW=knowOn(),forYouHTML())}</div>
