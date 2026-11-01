@@ -21,12 +21,15 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   const sec=v.querySelector("#fdApps");
   ok(sec&&/Order With/.test(sec.textContent)&&/Tabletop/.test(sec.textContent)&&/Restaurants/.test(sec.textContent),"Food: Order With, Tabletop · Restaurants");
   ok(/\/api\/site-icon\//.test(sec.innerHTML),"with its own site icon");
-  sec.querySelector('[data-fdapp="tabletop"]').click();await W(300);
+  sec.querySelector('[data-fdapp="tabletop"] .row-more').click();await W(300);
   ok(/Find restaurants near you and their menus/.test(d.body.textContent),"tap: what it does");
   [...d.querySelectorAll(".as-btn,button")].find(b=>/^Search Restaurants$/.test(b.textContent.trim()))?.click();await W(200);
   ok(/^With Tabletop, find $/.test(d.querySelector("#input").value),"Search: you say what, it knows where");
   ok(!posts.length,"searching sends nothing by itself");
-  v.querySelector('[data-fdapp="tabletop"]').click();await W(300);
+  v.querySelector('[data-fdapp="tabletop"]').click();await W(400);
+  ok(/What are you in the mood for\? I'll look on Tabletop\./.test(d.querySelector("#msgs .ce-app")?.textContent||""),"tap the app: a chat that asks first");
+  w.location.hash="#/food";await W(900);v=d.querySelector("#v-food");
+  v.querySelector('[data-fdapp="tabletop"] .row-more').click();await W(300);
   [...d.querySelectorAll(".as-btn,button")].find(b=>/^Remove$/.test(b.textContent.trim()))?.click();await W(800);v=d.querySelector("#v-food");
   ok(posts.includes("/api/connectors/tabletop/disconnect"),"Remove: disconnects it");
   ok(!v.querySelector("#fdApps")&&/Food/.test(v.textContent),"none connected: no section, the page stays");

@@ -29,7 +29,7 @@ class DevRoutes:
         d["auto_wait"] = eta.get("why", "") if d["auto"] and d["commits"] else ""
         d["ready"] = max(sum(1 for i in d["items"] if i["status"] == "done" and not i["installed"]), len(d["commits"]))
         if devmode.on() and request.query.get("check"):          # the Developer sheet: is everything there?
-            d["checks"] = await asyncio.to_thread(devmode.check, runners.available(self.cfg))
+            d["checks"] = await asyncio.to_thread(devmode.check, runners.detected(self.cfg))
         if here and not src and devmode.on():
             d["sources"] = await asyncio.to_thread(devmode.find_sources)
         return web.json_response(d)
@@ -88,7 +88,7 @@ class DevRoutes:
         text = " ".join(str(b.get("text", "")).split())[:2000]
         if not text:
             return web.json_response({"error": "Say what should change."}, status=400)
-        avail = runners.available(self.cfg)
+        avail = runners.detected(self.cfg)                 # a coding AI on this Mac, whichever you picked for chat
         backend = "claude" if "claude" in avail else "codex" if "codex" in avail else ""
         if not backend:
             return web.json_response({"error": "Developer mode needs Claude Code or Codex on this Mac."}, status=400)

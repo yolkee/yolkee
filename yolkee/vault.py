@@ -19,7 +19,7 @@ from . import keychain
 
 SERVICE = "yolkee-vault"
 SUGGESTED = ["Date of birth", "Passport number", "Passport expiry", "Known Traveler Number", "Frequent flyer number",
-             "Driver's license", "Student ID"]
+             "Driver's license number", "Student ID"]
 BLOCKED = re.compile(r"password|passcode|\bpin\b|card number|credit card|cvv|cvc|security code|ssn|social security",
                      re.I)
 _lock = threading.Lock()

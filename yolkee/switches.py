@@ -1,7 +1,8 @@
 """The on/off switches in Settings, remembered in ~/Yolkee/switches.json.
 
 Every switch works the same way: flip it once, it stays that way until you flip it back.
-  ai_off      AIs you've turned off (kept, but Yolkee won't use them)
+  cloud_ai    the one cloud AI everything goes to; local_ai the one on this Mac ("" Off). See whichai.py
+  ai_off      AIs that were turned off before there was one pick (read once, to make the first picks)
   ai_added    subscriptions you added (shown even before you sign in)
   ai_hidden   subscriptions you removed from the list
   mail        Yolkee may read Mail and draft emails for your OK (off until you turn it on once)
@@ -19,7 +20,7 @@ import os
 import subprocess
 from pathlib import Path
 
-DEFAULTS = {"meal_photos": False, "ai_off": [], "ai_added": [], "ai_hidden": [], "mail": False, "voice": True, "keep_awake": True, "screen": False, "voice_tried": False,
+DEFAULTS = {"meal_photos": False, "cloud_ai": None, "local_ai": None, "ai_off": [], "ai_added": [], "ai_hidden": [], "mail": False, "voice": True, "keep_awake": True, "screen": False, "voice_tried": False,
             "perm_mail": False, "perm_messages": False, "voice_engine": "mac", "browser": False,
             "perm_contacts": False, "perm_calendar": False, "mail_from": "", "text_from": "", "perm_reminders": False, "learn": True, "drive": True, "perm_notes": False, "cal_tidy": True, "auto_cal_add": True, "auto_cal_dedupe": True, "auto_cal_links": True, "auto_world": True, "night_tidy": True, "on_you": True, "text_me": False, "memory_private_cloud": False, "auto_api": False, "mask_ids": True, "context": True, "learn_examples": True, "private_share": {}, "cal_main": "", "browser_window": False, "use_chrome": True, "chrome_seen": False, "health_ai": False, "window_sites": [], "health_folder": "", "fast_ai": True, "watch_mail": True, "home_brief": True,
             "weather_city": "", "brief_morning": "08:00", "brief_morning_was": "", "brief_evening": "21:00", "weekly_money": True, "leave_alerts": True,

@@ -154,6 +154,13 @@ async function askChat(prompt,label){
     S.sending=false;setChat(j.chat_id);S.chatNew=false;nav("#/chat/"+j.chat_id);memDrop?.("/api/chats");loadSideChats?.();return j.chat_id;}
   catch(e){S.sending=false;S.msgs=[];toast("Couldn't send: "+e.message);try{renderChat();}catch{}}
   finally{askChat.busy=false;}}
+/* tap a store, a travel or a food app: a new chat where Yolkee asks first; your answer goes with its question */
+const APP_ASK={store:a=>[`What are you looking for at ${a.name}?`,["Bestsellers","Something under $100","In my size"]],
+  travel:a=>[`Where to, and when? I'll search ${a.name}.`,["This weekend","Next month","Cheapest dates"]],
+  food:a=>[`What are you in the mood for? I'll look on ${a.name}.`,["Near me","Something quick","My usual"]]};
+function appChat(a,kind){if(!a)return;const [ask,chips]=APP_ASK[kind](a);
+  S.chatCtx={name:a.name,site:a.site||"",ask:`${ask}`,chips};setChat(null);S.chat=null;S.chatNew=true;S.msgs=[];
+  nav("#/chat/new");setTimeout(()=>{try{renderChat();}catch{}input.focus();},30);}
 async function submit(spoken,isVoice,label){
   const op=document.querySelector("#msgs .ce [data-opener]")?.textContent||"";   // the question a new chat opened with: your answer is to that
   let prompt=(typeof spoken==="string"?spoken:input.value).trim(); if(!prompt&&!S.atts.length) return;
@@ -203,7 +210,8 @@ async function submit(spoken,isVoice,label){
   try{
     const location=await Promise.race([LOC.now(),new Promise(r=>setTimeout(()=>r(null),1200))]).catch(()=>null);
     SND.play("sent");
-    const made=await post("/api/tasks",{prompt,chat_id:fresh?undefined:S.chatId||undefined,new_chat:fresh||undefined,main:!fresh&&!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||undefined,opener:op||undefined});
+    const app=S.chatCtx;S.chatCtx=null;                // the app's question (and which app) goes with your answer
+    const made=await post("/api/tasks",{prompt,chat_id:fresh?undefined:S.chatId||undefined,new_chat:fresh||undefined,main:!fresh&&!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||(app?app.name:undefined),opener:(app?`${op} (Use ${app.name}${app.site?", "+app.site:""}.)`:op)||undefined});
     if((fresh||!S.chatId)&&made.chat_id){setChat(made.chat_id);if(!fresh)S.mainChat=S.mainChat||made.chat_id;S.chatNew=false;memDrop?.("/api/chats");history.replaceState(null,"","#/chat/"+made.chat_id);paint();}
     if(isVoice&&made?.id)S.voiceTasks.add(made.id);
     await loadChat();loadSideChats();

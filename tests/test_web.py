@@ -51,7 +51,9 @@ def test_web_flow(tmp_path, monkeypatch):
             s = await (await c.get("/api/setup")).json()
             ids = {i["id"]: i for i in s["items"]}
             assert ids["claude"]["status"] == "ok" and ids["codex"]["status"] == "ok" and s["ready"]
-            assert s["ais"] == ["claude", "codex"]
+            assert s["ais"] == ["claude"]                    # one cloud AI in use; ChatGPT is still found
+            st = await (await c.get("/api/state")).json()
+            assert st["ai_choice"]["cloud"] == "claude" and [f["id"] for f in st["ai_choice"]["found"]] == ["claude", "codex"]
             m = await (await c.post("/api/setup/test-mail", headers=H, json={})).json()
             assert m["ok"]
             assert (await c.get("/api/setup/qr")).status == 400           # no private link yet
@@ -218,11 +220,12 @@ def test_switches(tmp_path, monkeypatch):
             r = await c.post("/api/switch", json={"name": "mail", "on": True}, headers=H)
             assert r.status == 400 and "Automation" in (await r.json())["error"]
             assert switches.get("mail") is False
-            # AI switches: off means Yolkee won't use it; it stays off
-            await c.post("/api/settings", json={"default_ai": "codex"}, headers=H)
-            j = await (await c.post("/api/switch", json={"name": "ai:codex", "on": False}, headers=H)).json()
-            assert j["ais"] == ["claude"] and core.cfg.default_backend == "auto"
-            assert (await (await c.get("/api/state")).json())["ais"] == ["claude"]
+            # one cloud AI: picking ChatGPT puts it in Claude's place (Claude stays found); no per-AI switches
+            j = await (await c.post("/api/settings", json={"cloud_ai": "codex"}, headers=H)).json()
+            assert j["cloud"] == "codex" and core.cfg.default_backend == "codex"
+            assert (await (await c.get("/api/state")).json())["ais"] == ["codex"]
+            assert (await c.post("/api/switch", json={"name": "ai:codex", "on": False}, headers=H)).status == 400
+            await c.post("/api/settings", json={"cloud_ai": "claude"}, headers=H)
             # remove a subscription from the list, then add it back
             await c.post("/api/switch", json={"name": "remove:claude", "on": False}, headers=H)
             it = {i["id"]: i for i in (await (await c.get("/api/setup")).json())["items"]}

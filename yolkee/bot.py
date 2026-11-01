@@ -158,7 +158,7 @@ class TelegramFrontend:
         if data["error_detail"] and code != "CANCELLED":
             text += f"\n\nDetails: {data['error_detail'][:800]}"
         buttons = [InlineKeyboardButton("Retry", callback_data=f"retry:{tid}")]
-        others = [a for a in runners.available(self.cfg) if a != t["backend"]]
+        others = [a for a in runners.detected(self.cfg) if a != t["backend"]]   # one task only, when you tap it
         other = next((a for a in others if not str(a).startswith("api:")), others[0] if others else None)   # free first
         if other and code in ("QUOTA_EXHAUSTED", "AUTH_REQUIRED", "CLI_NOT_FOUND", "API_KEY_LOGIN"):
             buttons.append(InlineKeyboardButton(f"Retry with {errors.ai_name(other)}" + (" (pay per use)" if str(other).startswith("api:") else ""), callback_data=f"retryai:{tid}:{other}"))

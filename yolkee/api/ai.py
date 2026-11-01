@@ -50,6 +50,7 @@ class AiRoutes:
         models = await agent.list_models(pid)
         if not providers.model(pid) and models:
             providers.update(pid, model=models[0])
+        self._use_now(pid)
         return web.json_response({"ok": True, "models": models, "model": providers.model(pid)})
 
     async def ai_models(self, request: web.Request) -> web.Response:
@@ -105,12 +106,19 @@ class AiRoutes:
             providers.update("lmstudio", enabled=True, model=m)
         else:
             return web.json_response({"error": "Unknown kind."}, status=400)
+        self._use_now(kind)
         self._fresh()
         return web.json_response({"ok": True})
 
     async def remove_ai(self, request: web.Request) -> web.Response:
         pid = self._pid(request)
         await asyncio.to_thread(providers.remove, pid)
-        if self.cfg.default_backend == f"api:{pid}":
-            self.core.set_default_ai("auto")
+        from .. import whichai
+        whichai.forget(self.cfg, f"api:{pid}")
         return web.json_response({"ok": True})
+
+    def _use_now(self, pid: str) -> None:
+        """An AI just added from the picker is the one used (the cloud AI or the local one, by where it runs)."""
+        from .. import whichai
+        if providers.is_configured(pid):
+            whichai.choose(self.cfg, f"api:{pid}")

@@ -116,13 +116,16 @@ def test_codex_refuses_api_key_login(tmp_path, monkeypatch):
     assert res.error_code == "API_KEY_LOGIN" and not args_file.exists(), "must not start a task that bills per use"
 
 
-def test_pick_backend(tmp_path):
+def test_pick_backend(tmp_path, monkeypatch):
+    from yolkee import whichai
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
     cfg = make_cfg(tmp_path)
-    assert runners.available(cfg) == ["claude", "codex"]
-    assert runners.pick(cfg, "codex") == "codex"
+    assert runners.detected(cfg) == ["claude", "codex"]
+    assert runners.available(cfg) == ["claude"]           # one cloud AI in use, picked once: the first
+    assert runners.pick(cfg, "codex") == "codex"          # asked for by name: that one task
     assert runners.pick(cfg, None) == "claude"
-    cfg.default_backend = "codex"
-    assert runners.pick(cfg, None) == "codex"
+    whichai.choose(cfg, "codex")
+    assert runners.pick(cfg, None) == "codex" and cfg.default_backend == "codex"
     cfg2 = make_cfg(tmp_path, codex=False)
     cfg2.claude_bin = str(tmp_path / "missing")
     assert runners.pick(cfg2, None) is None

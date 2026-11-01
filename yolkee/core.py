@@ -98,6 +98,8 @@ class Core:
         saved = self.db.get_setting("default_ai")
         if saved:
             cfg.default_backend = saved
+        from . import whichai
+        whichai.chosen(cfg)                               # one cloud AI, one local: picked once from the old default
         self.queue: asyncio.Queue[int] = asyncio.Queue()
         self.kinds: dict[str, str] = {}                   # what kind each request was, for practice.py
         self.running: dict[int, runners.BaseRunner | None] = {}   # several tasks at once, each with its own AI run
@@ -115,10 +117,11 @@ class Core:
 
     # ------------------------------------------------------------------ AI choice
     def set_default_ai(self, name: str) -> None:
-        if name != "auto" and not runners.is_known(name):
-            raise ValueError("Unknown AI")
-        self.cfg.default_backend = name
-        self.db.set_setting("default_ai", name)
+        """Use this AI: the cloud AI or the local one, by where it runs ("local:off" turns local off)."""
+        from . import whichai
+        if name != "auto":                                # "Automatic" is gone: the cloud AI you pick is the default
+            whichai.choose(self.cfg, name)
+        self.db.set_setting("default_ai", self.cfg.default_backend)
 
     # ------------------------------------------------------------------ tasks
     async def submit(self, prompt: str, source: str, chat_id: int = 0, parent_id: int | None = None,
@@ -126,7 +129,7 @@ class Core:
                      attachments: list[str] | None = None, location: dict | None = None,
                      voice: bool = False, label: str = "") -> tuple[int, int]:
         prompt = prompt.strip()
-        kind = ""
+        chat_next = False
         label = " ".join(str(label or "").split())[:60]   # a one-tap ask shows as its short name; the full prompt folds under it
         uploads = [u for u in (attachments or []) if self.upload_path(u)]
         if not prompt and uploads:
@@ -143,20 +146,19 @@ class Core:
                 last = self.db.last_chat_task(thread_id)   # continue the conversation in this chat, with any AI:
                 if last:                                   # Yolkee keeps the task's state, so another model picks it up
                     parent_id = last["id"]
+                    chat_next = True
         if parent_id and not backend:
             parent = self.db.get_task(parent_id)
-            backend = parent["backend"] if parent else None   # continuing must use the same AI
-        if not backend and self.cfg.default_backend == "auto":    # Auto: the model on this Mac reads what kind it is
-            from . import route
-            kind = await asyncio.to_thread(route.classify, self.cfg, prompt)
-            backend = route.choose(self.cfg, prompt, kind)
+            backend = parent["backend"] if parent else None   # continuing must use the same AI…
+            if chat_next and backend not in runners.available(self.cfg):
+                from . import devmode                      # …but the next message after a one-time "Use ChatGPT This
+                if not devmode.is_dev_chat(thread_id):     # Time", or after you switched, goes to the AI you picked
+                    backend = None                         # (a Developer chat keeps its coding AI)
         backend = runners.pick(self.cfg, backend, prompt)
         if parent_id and not thread_id:
             p = self.db.get_task(parent_id)
             thread_id = p["thread_id"] if p else None
         tid = self.db.create_task(chat_id, prompt, parent_id, source, backend, thread_id)
-        if kind:
-            self.kinds[tid] = kind                         # for practice.py; dropped when the task ends
         if uploads:
             self.db.update_task(tid, attachments=json.dumps(uploads))
         if location:
@@ -365,9 +367,7 @@ class Core:
                 res.text = res.text[m.end():].lstrip()
                 if heard and heard != task["prompt"]:
                     self.db.update_task(tid, prompt=heard[:2000])
-        if not res.ok and await self._escalate(task, res, self.kinds.pop(tid, "")):
-            return res
-        if not res.ok:
+        if not res.ok:                                     # never handed to another AI by itself: the failure offers it
             self.kinds.pop(tid, None)
             code = res.error_code or "UNKNOWN"
             status = "cancelled" if code == "CANCELLED" else "failed"
@@ -388,28 +388,6 @@ class Core:
                         files=new_files, denials=res.denials, approvals=[a["id"] for a in pending], can_continue=False,
                         outcome=outcome(res.text, bool(pending)))
         return res
-
-    ESCALATE_ON = ("AI_ERROR", "MAX_TURNS", "APPLE_AI", "API_MODEL", "EMPTY_ANSWER")
-
-    async def _escalate(self, task, res, kind: str = "") -> bool:
-        """With Auto on, a model that couldn't do the task hands it to the next stronger one, once. The new run
-        reads the same task state, so nothing already done happens again."""
-        parent = self.db.get_task(task["parent_id"]) if task["parent_id"] else None
-        if self.cfg.default_backend != "auto" or (res.error_code or "") not in self.ESCALATE_ON \
-                or task["source"] in ("siri-locked", "plugin-web") or (parent and parent["error_code"] == "HANDED_OVER"):
-            return False                              # once per request, and never past what its source allows
-        from . import route
-        nxt = route.escalate(self.cfg, task["backend"], kind or route.kind_of(task["prompt"]))
-        if not nxt:
-            return False
-        self.db.update_task(task["id"], status="failed", error_code="HANDED_OVER",
-                            error_detail=f"Handed to {runners.label(nxt)}")
-        await self.emit("finished", task["id"], ok=False, text="", error_code="HANDED_OVER",
-                        error_detail=runners.label(nxt), files=[], denials=[], approvals=[], can_continue=False,
-                        outcome="handed_over")
-        await self.submit(task["prompt"], task["source"], task["chat_id"], parent_id=task["id"], backend=nxt,
-                          thread_id=task["thread_id"])
-        return True
 
     LEARN = ("send_email", "send_message", "purchase", "calendar_change", "add_event", "files_change", "app_action")
 

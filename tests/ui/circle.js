@@ -22,7 +22,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   sh.querySelector("#ciN").value="Ana";sh.querySelector('[data-rel="Mom"]').click();sh.querySelector("#ciA").value="Lives in Springfield.";
   sh.querySelector(".navbtn.r").click();await W(400);
   const a=posts.find(x=>x[1]==="/api/circle");ok(a&&a[2].name==="Ana"&&a[2].relation==="Mom"&&/Springfield/.test(a[2].about),"Add Someone: name, how they're related, about them");
-  ok(d.querySelector("#ciYou b")?.textContent==="You"&&d.querySelector("#pplCircle .row").id==="ciYou","you first, your passport and more");
+  ok(d.querySelector("#ciYou b")?.textContent==="You"&&d.querySelector("#pplCircle .row").id==="ciYou","you first, your IDs and more");
   d.querySelector('[data-ci="0"]').click();await W(300);sh=[...d.querySelectorAll(".sheet")].pop();
   const row=sh.querySelector('[data-pvkey="mia_kim_passport_number"]');
   ok(sh.querySelector("#ciN").value==="Mia Kim"&&sh.querySelector('[data-rel="Spouse"]').classList.contains("on")&&/•••• 67/.test(row.textContent)&&!/X1234567/.test(sh.innerHTML),"a saved passport number: hidden, only its last two");
@@ -37,7 +37,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   ok([...d.querySelectorAll(".sheet textarea")].some(t=>t.value==="X1234567"),"where the clipboard isn't allowed: a sheet to press and copy");
   [...d.querySelectorAll(".sheet")].pop().querySelector(".navbtn.l").click();await W(300);
   row.querySelector("[data-pvshow]").click();await W(100);ok(/•••• 67/.test(row.textContent)&&!/X1234567/.test(row.textContent),"tap again: hidden");
-  ok(sh.querySelector("[data-pscan]")&&/Scan Mia's Passport/.test(sh.textContent),"…and a passport is one photo away");
+  ok(sh.querySelector("[data-pscan]")?.textContent.trim()==="Scan an ID"&&!/Scan.*Passport/.test(sh.textContent),"…and an ID is one photo away");
   sh.querySelector('[data-pvadd="Known Traveler Number"]').click();await W(300);const pv=[...d.querySelectorAll(".sheet")].pop();
   pv.querySelector("#pvV").value="KTN12345";pv.querySelector(".navbtn.r").click();await W(400);
   const v=posts.find(x=>x[1]==="/api/vault");ok(v&&v[2].label==="Mia Kim · Known Traveler Number"&&v[2].value==="KTN12345","not saved yet: Add, and it goes to the Keychain under their name");

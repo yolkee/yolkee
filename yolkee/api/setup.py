@@ -42,12 +42,18 @@ class SetupRoutes:
         return web.json_response({"svg": qr_svg(url), "url": url, "expires_in": 600})
 
     async def settings(self, request: web.Request) -> web.Response:
+        """Which AI: {"cloud_ai": id} or {"local_ai": id or ""} (Off); "default_ai" as before (it picks one)."""
         body = await request.json()
+        want = body.get("cloud_ai") or body.get("default_ai") or "auto"
+        if "local_ai" in body:
+            want = str(body.get("local_ai") or "") or "local:off"
         try:
-            self.core.set_default_ai(str(body.get("default_ai", "auto")))
+            self.core.set_default_ai(str(want))
         except ValueError as e:
             return web.json_response({"error": str(e)}, status=400)
-        return web.json_response({"ok": True, "default_ai": self.cfg.default_backend})
+        from .. import whichai
+        self._fresh()
+        return web.json_response({"ok": True, "default_ai": self.cfg.default_backend, **whichai.summary(self.cfg)})
 
     # ------------------------------------------------------------------ setup actions
     async def setup_action(self, request: web.Request) -> web.Response:
@@ -69,16 +75,12 @@ class SetupRoutes:
             verb, ai = name.split(":", 1)
             if ai not in runners.RUNNERS:
                 return web.json_response({"error": "Unknown AI"}, status=400)
+            from .. import whichai
             (switches.add_sub if verb == "add" else switches.remove_sub)(ai)
-            if verb == "remove" and self.cfg.default_backend == ai:
-                self.core.set_default_ai("auto")
-        elif name.startswith("ai:"):
-            ai = name[3:]
-            if not runners.is_known(ai):
-                return web.json_response({"error": "Unknown AI"}, status=400)
-            switches.set_ai(ai, on)
-            if not on and self.cfg.default_backend == ai:
-                self.core.set_default_ai("auto")
+            if verb == "remove":
+                whichai.forget(self.cfg, ai)
+            elif ai in runners.detected(self.cfg):         # added from the picker and already here: use it
+                whichai.choose(self.cfg, ai)
         elif name == "mail":
             if on:
                 try:

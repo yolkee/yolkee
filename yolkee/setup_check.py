@@ -155,7 +155,7 @@ def run_checks(cfg: Config) -> dict:
         it = item(cid, "ai", st, names[cid], detail, actions)
         # listed when it works or you added it; never when you removed it
         it["listed"] = cid not in sw["ai_hidden"] and (st == "ok" or cid in sw["ai_added"])
-        it["on"] = st == "ok" and cid not in sw["ai_off"]
+        it["on"] = st == "ok" and cid in runners.available(cfg)     # the one in use (whichai.py)
         items.append(it)
 
     # ---- 2. phone -----------------------------------------------------------------------------
@@ -207,5 +207,5 @@ def run_checks(cfg: Config) -> dict:
 
     ais = runners.available(cfg)
     ready = bool(ais)
-    return {"items": items, "phone_url": phone_url, "ais": ais, "default_ai": cfg.default_backend, "ai_off": sw["ai_off"],
+    return {"items": items, "phone_url": phone_url, "ais": ais, "default_ai": cfg.default_backend,
             "ready": ready, "phone_ready": bool(phone_url and ts.get("serving"))}

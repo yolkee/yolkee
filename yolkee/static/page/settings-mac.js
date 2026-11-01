@@ -37,11 +37,6 @@ const SW=(id,on,dis)=>`<label class="switch" onclick="event.stopPropagation()"><
 function stepHead(n,title,done,sub){
   return `<div class="ed-h"><h3>${esc(title)}</h3></div>`;
 }
-function subRow(i){   // a subscription in the list: a switch once it works, a Sign In button until then
-  const p=i.actions.find(a=>a.primary);
-  const right=i.status==="ok"?SW("ai:"+i.id,i.on):p?`<button class="pill-btn fill" data-action="${p.action}" data-item="${i.id}">${esc(p.label)}</button>`:"";
-  return `<div class="row tap" data-sub="${i.id}">${ico(i.id)}<span class="txt"><b>${esc(i.title)}</b><small>${esc(i.detail)}</small><span class="use-mini" data-use="${i.id}"></span><div class="out" id="out-${i.id}"></div></span>${right}</div>`;
-}
 function macRow(i){
   const id=i.id==="power"?"keep_awake":i.id;
   return `<div class="row">${ico(i.id)}<span class="txt"><b>${esc(i.title)}</b>${i.detail?`<small>${esc(i.detail)}</small>`:""}<div class="out" id="out-${i.id}"></div></span>${SW(id,i.status==="ok")}</div>`;
@@ -103,6 +98,8 @@ const SIC={   // [tile colour, icon]
   claude:["#d97757",'<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>'],
   codex:["#111",'<path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 6.5l-3 11"/>'],
   apple:["linear-gradient(135deg,#ff7a59,#c45cf0 55%,#4f8cff)",'<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z"/>'],
+  cloud:["#0a84ff",'<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.2 9.5 4.3 4.3 0 0 0 7 18z"/>'],
+  local:["#34c759",'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9zM9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/>'],
   api:["#8e8e93",'<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>'],
   fast:["#ffb400",'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'],
   mail:["#1a8cff",'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>'],
@@ -143,14 +140,54 @@ function guide(o){   // {tile:[bg,svg,fg], title, sub, chips, steps:[[title,smal
     ${o.more?`<div class="hs-more">${o.more.map(([id,l])=>`<button id="${id}">${l}</button>`).join("<span>·</span>")}</div>`:""}</div>`;
 }
 const SIRI_I='<path d="M3 12c1.6-4 3.2-4 4.5 0s2.9 4 4.5 0 2.9-4 4.5 0 2.9 4 4.5 0"/>', SPARK_I='<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>';
+/* One cloud AI and at most one on this Mac (whichai.py): two rows, each opens a picker with one checkmark.
+   Everything goes to the cloud AI; nothing switches by itself. */
+const aiPick=()=>S.st?.ai_choice||{cloud:"",local:"",found:[]};
+const aiName=id=>(aiPick().found.find(f=>f.id===id)||{}).name||aiShort(id);
+const aiWhere=id=>(aiPick().found.find(f=>f.id===id)||{}).where||"cloud";
+function aiRows(){const c=aiPick();
+  return `<button class="row tap ai-one" id="cloudAi">${ico("cloud")}<span class="txt"><b>Cloud AI</b></span><span class="val">${esc(c.cloud?aiName(c.cloud):"None")}</span>${CHEV}</button>
+    <button class="row tap ai-one" id="localAi">${ico("local")}<span class="txt"><b>Local AI</b></span><span class="val">${esc(c.local?aiName(c.local):"Off")}</span>${CHEV}</button>`;}
+// the AI it'll use from now on: the server puts it in the cloud or the local slot by where it runs
+async function aiUse(id){await post("/api/settings",{default_ai:id});await loadState();}
+function aiPicker(kind){
+  const c=aiPick(), cur=c[kind], mine=c.found.filter(f=>f.where===kind), it=id=>(S.setup?.items||[]).find(i=>i.id===id);
+  const step=id=>{const i=it(id);return i&&i.status!=="ok"?(i.actions||[]).find(a=>a.primary):null;};   // still needs Sign In
+  // a plan you added that isn't on this Mac yet: listed with its next step (Install, Sign In)
+  const added=kind==="cloud"?["claude","codex"].map(it).filter(i=>i&&i.listed&&!mine.some(f=>f.id===i.id)):[];
+  const CK=`<span class="ai-ck">${I('<path d="M5 12.5l4.2 4.2L19 7"/>')}</span>`;
+  const icon=id=>ico(SIC[id]?id:kind==="local"?"local":"api");
+  const row=(id,nm,fact,right)=>`<button class="row tap ai-opt" data-pick="${esc(id)}">${icon(id)}<span class="txt"><b>${esc(nm)}</b>${fact?`<small>${esc(fact)}</small>`:""}</span>${right}</button>`;
+  const pill=(a,id)=>`<span class="pill-btn fill" data-step="${esc(a.action)}" data-item="${esc(id)}">${esc(a.label)}</span>`;
+  const rows=mine.map(f=>{const a=step(f.id);return row(f.id,f.name,f.fact,f.id===cur?CK:a?pill(a,f.id):"");})
+    .concat(added.map(i=>{const a=(i.actions||[]).find(x=>x.primary);return row(i.id,i.title,i.detail,a?pill(a,i.id):"");}))
+    .concat(kind==="local"?[row("off","Off","",cur?"":CK)]:[]);
+  sheet({title:kind==="cloud"?"Cloud AI":"Local AI",left:"Done",body:`
+    ${mine.length?`<p class="ai-found">Found on this Mac: ${esc(mine.map(f=>f.name).join(", "))}</p>`:""}
+    <div class="section"><div class="list">${rows.join("")}
+      <button class="row tap add-row" id="aiAdd"><span class="txt"><b style="color:var(--tint)">Add AI…</b></span></button></div></div>`,
+    onOpen:(sh,close)=>{
+      sh.querySelectorAll("[data-step]").forEach(b=>b.onclick=e=>{e.stopPropagation();close();runAction(b.dataset.step,"",b.dataset.item);});
+      sh.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{const id=b.dataset.pick;
+        if(id===cur&&id!=="off"){close();return aiDetail(id);}                 // the one in use: its usage, model, Remove
+        if(id==="off"&&!cur)return close();
+        const a=step(id)||(added.some(i=>i.id===id)?(it(id).actions||[]).find(x=>x.primary):null);if(a){close();return runAction(a.action,"",id);}
+        try{await post("/api/settings",id==="off"?{local_ai:""}:{[kind+"_ai"]:id});await loadState();close();renderSettings();
+          toast(id==="off"?"Local AI off":`Using ${aiName(id)}`,true);}catch(e){toast(e.message);}});
+      sh.querySelector("#aiAdd").onclick=()=>{close();setTimeout(()=>kind==="local"?localAiSheet((S.ai?.providers||[]).filter(p=>!p.configured)):addAiSheet(),320);};
+    }});
+}
+function aiDetail(id){
+  if(/^api:/.test(id)){const p=(S.ai?.providers||[]).find(x=>"api:"+x.id===id);return p&&providerSheet(p);}
+  const i=(S.setup?.items||[]).find(x=>x.id===id)||{actions:[],title:aiName(id)},sw=(i.actions||[]).find(a=>!a.primary);
+  actionSheet({title:i.title,actions:[{label:"Usage",fn:()=>usageSheet(id,i.title)}].concat(sw?[{label:sw.label,fn:()=>runAction(sw.action,"",id)}]:[]).concat(id==="claude"&&S.here?[{label:"Sign In with Terminal",fn:()=>runAction("login_claude_terminal","",id)}]:[]).concat([{label:"Remove",style:"destructive",fn:()=>flip("remove:"+id,false)},{label:"Cancel",style:"cancel"}])});
+}
 function renderSettings(){
   const D=S.dev||{};
   const s=S.setup, el=$("#setBox"), it=id=>s.items.find(i=>i.id===id); if(!el)return;
   // the last render's sections live in Profile's panels: clear them first, so every button below is wired to the new copy
   ["ai","devices","macset","thisdev","routines","help-upd"].forEach(k=>{const t=$("#pf-"+k);if(t&&t.querySelector("[data-pf]"))t.innerHTML="";});
-  const provs=S.ai.providers, apis=provs.filter(p=>p.configured);
-  const subs=["claude","codex","apple"].map(it).filter(Boolean), listed=subs.filter(i=>i.listed||S.adding===i.id);
-  const off=new Set(S.setup.ai_off||[]);
+  const provs=S.ai.providers;
   const live=S.st?.ais||[];
   const aiDone=live.length>0, link=it("tailscale")||{status:"",actions:[],detail:""}, linkDone=link.status==="ok";   // a setup list without one: no crash
   const mail=it("mail")||{status:""};
@@ -159,13 +196,10 @@ function renderSettings(){
 
     <div class="section step" data-pf="ai">${stepHead(1,"AI",aiDone,null)}
       <div class="list">
-        ${listed.map(i=>`<div class="swipe" data-swsub="${i.id}"><div class="front">${subRow(i)}</div><button class="del">Remove</button></div>`).join("")}
-        ${apis.map(p=>`<div class="swipe" data-swprov="${p.id}"><div class="front"><div class="row tap" data-prov="${p.id}">${ico("api")}<span class="txt"><b>${esc(p.name)}</b><small>${esc(p.model||"")}</small></span>${SW("ai:api:"+p.id,!off.has("api:"+p.id))}</div></div><button class="del">Remove</button></div>`).join("")}
-        <button class="row tap add-row" id="addAi"><span class="txt"><b style="color:var(--tint)">Add AI…</b></span></button>
+        ${aiRows()}
         ${live.length?`<div class="row">${ico("fast")}<span class="txt"><b>Quick Replies</b></span>${SW("fast_ai",S.st?.fast!==false)}</div>`:""}
         ${live.length?`<div class="row">${ico("mail")}<span class="txt"><b>Watch My Inbox</b></span>${SW("watch_mail",S.st?.watch_mail!==false)}</div>`:""}
         ${live.length?`<div class="row">${ico("keep")}<span class="txt"><b>Keep Mail Open</b></span>${SW("keep_mail",S.st?.keep_mail!==false)}</div>`:""}
-        ${live.length>1?`<button class="row tap" id="defAi">${ico("def")}<span class="txt"><b>Default</b></span><span class="val">${esc(S.st?.default_ai&&S.st.default_ai!=="auto"?aiShort(S.st.default_ai):"Automatic")}</span>${CHEV}</button>`:""}
       </div></div>
 
     <div class="section step" data-pf="devices">${stepHead(2,"Devices",linkDone,null)}
@@ -203,11 +237,7 @@ function renderSettings(){
     </div></div>`;
   el.querySelectorAll("[data-action]").forEach(b=>b.onclick=e=>{e.stopPropagation();runAction(b.dataset.action,b.dataset.arg,b.dataset.item,b);});
   el.querySelectorAll("[data-sw]").forEach(c=>c.onchange=()=>flip(c.dataset.sw,c.checked,c));
-  el.querySelectorAll("[data-prov]").forEach(b=>b.onclick=()=>providerSheet(provs.find(p=>p.id===b.dataset.prov)));
-  // swipe left on an AI to remove it; it goes back under Add AI (works for one you added but never signed in to)
-  el.querySelectorAll("[data-swsub]").forEach(w=>swipeable(w,async()=>{const id=w.dataset.swsub;if(S.adding===id){S.adding=null;S.signinStarted=false;}
-    await flip("remove:"+id,true);toast("Removed");}));
-  el.querySelectorAll("[data-swprov]").forEach(w=>swipeable(w,async()=>{try{await del("/api/ai/"+w.dataset.swprov);toast("Removed");S.setup=null;loadSettings();}catch(e){toast(e.message);}}));
+  $("#cloudAi").onclick=()=>aiPicker("cloud");$("#localAi").onclick=()=>aiPicker("local");
   const groups=devGroups(D);
   el.querySelectorAll("[data-devg]").forEach(b=>b.onclick=()=>deviceSheet(groups[+b.dataset.devg]));
   $("#macRow").onclick=()=>hostSheet({title:D.mac||"Your Mac",panels:["pf-macset"],
@@ -216,11 +246,6 @@ function renderSettings(){
       <p class="foot">Yolkee as before its first setup: everything it keeps on this Mac is removed.</p>`:"",
     onOpen:(el2,close)=>{el2.querySelector("#mdScreen").onclick=()=>{close();setTimeout(screenSheet,300);};
       const ov=el2.querySelector("#mdOver");if(ov)ov.onclick=()=>startOver(close);}});
-  fillUsage(el);
-  el.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>{const i=it(b.dataset.sub),sw=i.actions.find(a=>!a.primary);
-    actionSheet({title:i.title,actions:[{label:"Usage",fn:()=>usageSheet(i.id,i.title)}].concat(sw?[{label:sw.label,fn:()=>runAction(sw.action,"",i.id)}]:[]).concat(i.id==="claude"&&S.here?[{label:"Sign In with Terminal",fn:()=>runAction("login_claude_terminal","",i.id)}]:[]).concat([{label:"Remove",style:"destructive",fn:()=>flip("remove:"+i.id,false)},{label:"Cancel",style:"cancel"}])});});
-  $("#addAi").onclick=()=>addAiSheet(subs.filter(i=>!listed.includes(i)),provs.filter(p=>!p.configured));
-  const da=$("#defAi"); if(da) da.onclick=()=>actionSheet({title:"Default AI",actions:[{label:(S.st.default_ai==="auto"?"✓ ":"")+"Automatic",fn:()=>setDef("auto")}].concat(live.map(a=>({label:(S.st.default_ai===a?"✓ ":"")+aiLabel(a),fn:()=>setDef(a)}))).concat([{label:"Cancel",style:"cancel"}])});
   const ad=$("#addDevice"); if(ad) ad.onclick=addDeviceSheet;
   el.querySelectorAll("[data-node]").forEach(b=>b.onclick=()=>{const n=(S.nodes||[]).find(x=>x.id===b.dataset.node);
     if(n)nodeSheet(n,()=>{S.nodes=S.nodes.filter(x=>x.id!==n.id);renderSettings();});});
@@ -364,7 +389,7 @@ async function aiSetupFlow(id){
   for(let step=0;step<4&&alive;step++){
     let i;try{S.setup=await api("/api/setup");i=S.setup.items.find(x=>x.id===id);}catch(e){return set(`Couldn't reach your Mac`,e.message,"fail");}
     if(!i)return set(`${nm} isn't available here`,"","fail");
-    if(i.status==="ok"){set(`${nm} is ready`,"You can talk to it now.","done");try{await loadState();if(typeof loadSettings==="function"){S.setup=null;loadSettings();}}catch{}setTimeout(()=>{if(alive)closeIt();},1400);return;}
+    if(i.status==="ok"){set(`${nm} is ready`,"You can talk to it now.","done");try{await aiUse(id);if(typeof loadSettings==="function"){S.setup=null;loadSettings();}}catch{}setTimeout(()=>{if(alive)closeIt();},1400);return;}
     const a=(i.actions||[]).find(x=>x.primary)||(i.actions||[])[0];
     if(id==="apple"){closeIt();return appleAiSheet();}
     if(!a)return set(`${nm} needs a step on your Mac`,i.detail||"","fail");
@@ -408,7 +433,7 @@ async function localAiSheet(keys){
         try{let j=await post("/api/setup/action",{action:"local_ai",arg:tag});
           while(j.status==="running"){if(o){o.className="out warn";o.textContent=j.message||"Working…";}await new Promise(r=>setTimeout(r,1000));j=await api("/api/setup/jobs/"+j.id);}
           if(o){o.className="out "+(j.status==="done"?"ok":"bad");o.textContent=j.message||"";}
-          if(j.status==="done"){toast(`${tag} is ready`,true);S.setup=null;loadSettings();}
+          if(j.status==="done"){toast(`${tag} is ready`,true);await aiUse("api:ollama").catch(()=>{});S.setup=null;loadSettings();}
         }catch(e){if(o){o.className="out bad";o.textContent=e.message;}}
         btn&&(btn.disabled=false);};
       sh.querySelectorAll("[data-lainst]").forEach(b=>b.onclick=()=>install(b.dataset.lainst,"out-la-"+b.dataset.lainst.replace(/[^a-z0-9]/g,"")+(b.closest(".la-hero")?"x":""),b));
@@ -454,7 +479,6 @@ function jobSheet(j,item,retry){
     else{el.querySelector("#aifT").textContent=`Couldn't set up ${nm}`;el.querySelector("#aifS").textContent=j.message||"Something went wrong.";
       const g=el.querySelector("#aifGo");g.hidden=false;g.onclick=()=>{closeIt();if(retry)setTimeout(retry,300);};}})();
 }
-async function setDef(a){await post("/api/settings",{default_ai:a});await loadState();renderSettings();}
 async function runAction(action,arg,item,btn){
   if(action==="login_claude"||action==="login_codex") return signInSheet(action,item);
   if(action==="apple_guide") return appleAiSheet();

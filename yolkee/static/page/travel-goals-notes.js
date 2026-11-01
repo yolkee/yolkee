@@ -25,9 +25,10 @@ async function loadTravel(){
       <div class="tr-chips"><button data-tx="pack">🧳 Pack for me</button><button data-tx="weather">☀️ Weather</button><button data-tx="todo">📍 Things to do</button><button data-tx="eat">🍜 Where to eat</button><button data-tx="open">Details</button></div></div>`:""}
     ${up.length?`<div class="section">${secH("Coming Up")}<div class="list">${up.map(t=>edRow(`trip|${t.id}|${esc(t.title||t.place)}`,row(t))).join("")}</div></div>`:""}
     ${(T.apps||[]).length?`<div class="section" id="trApps">${secH("Book With")}<div class="list">${T.apps.map(a=>`<button class="row tap" data-trapp="${esc(a.id)}">${siteBadge(a.site,30,a.name)}
-        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span>${CHEV}</button>`).join("")}</div></div>`:""}
+        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span><span class="row-more" role="button" aria-label="More">···</span></button>`).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
-  el.querySelectorAll("[data-trapp]").forEach(b=>b.onclick=()=>travelAppSheet((T.apps||[]).find(a=>a.id===b.dataset.trapp)));
+  el.querySelectorAll("[data-trapp]").forEach(b=>b.onclick=e=>{const ap=(T.apps||[]).find(a=>a.id===b.dataset.trapp);
+    if(e.target.closest(".row-more"))travelAppSheet(ap);else appChat(ap,"travel");});
   $("#trQuiz").onclick=()=>travelQuiz(L);
   bindPrefs(el,"travel",L.prefs,L.suggest,()=>loadTravel());
   el.querySelectorAll("[data-trip]").forEach(b=>b.onclick=()=>tripSheet(b.dataset.trip));
@@ -306,7 +307,7 @@ function liveHTML(){   // today's count, live: how many came in, how many are fo
   const any=true;   // always show where things come from, even at zero
   return `<div class="ib-live"><div class="ib-top"><button class="ib-num" data-ibgo="all"><b id="ibSeen">${w.seen||0}</b><span>today</span></button>
       ${any?`<div class="ib-src">${[["mail","Email"],["messages","Messages"],["calls","Calls"]].map(([k,l])=>`<span class="ib-s" title="${l}">${srcIcon(k,34)}<b>${n3[k]}</b></span>`).join("")}</div>`:""}</div>
-    <div class="ib-split"><button class="ib-k" data-ibgo="kept"><i></i>${w.kept||0} for you</button><button data-ibgo="filtered">${w.filtered||0} filtered</button>${w.sorting?`<span class="ib-sort">${w.sorting} sorting…</span>`:""}</div>
+    <div class="ib-split"><button class="ib-k" data-ibgo="kept"><i></i>${w.kept||0} for you</button><button class="ib-w" data-ibgo="worth"><i></i>${w.worth||0} worth a look</button><button data-ibgo="filtered">${w.filtered||0} filtered</button>${w.sorting?`<span class="ib-sort">${w.sorting} sorting…</span>`:""}</div>
     <div class="ib-beat ${live&&w.mail_open!==false?"on":""}"><i></i>${w.mail_open===false?`Mail is closed on your Mac <button class="linkbtn" onclick="flip('keep_mail',true)">Open It</button>`:live?"Live":"Waiting for your Mac"}${when?" · "+esc(when):""}</div></div>`;}
 setInterval(()=>{const b=$("#inboxLive");if(b&&tab()==="inbox"&&S.watchStats)b.innerHTML=liveHTML();},30000);
 async function loadSendFrom(){   // which address your emails and texts go out from, and the choice when there's more than one
@@ -326,24 +327,46 @@ async function loadMailRec(){   // what was filtered stays folded away: one row,
   loadSendFrom();
   const box=$("#mailRec"); if(!box) return;
   let d; try{d=await api("/api/mail-log");}catch{return;}
-  S.mailRec=d; const n=(d.items||[]).filter(e=>e.state!=="kept").length;
+  S.mailRec=d; const n=(d.items||[]).filter(e=>e.state==="filtered").length;
   box.innerHTML=n?`<div class="section"><div class="list"><button class="row tap" id="mrOpen"><span class="txt"><b style="font-weight:400">Filtered today</b></span><span class="val">${n}</span>${CHEV}</button></div></div>`:"";
   const o=$("#mrOpen"); if(o) o.onclick=()=>filteredSheet();
 }
-// the counts at the top are doors: today → everything screened today, filtered → what was set aside, for you → For you
+// Worth a Look: from real people, matters, asks nothing. Under For you, five rows, then Show All
+const WL_MAX=5;
+function worthHTML(){const L=S.worth||[];if(!L.length)return "";
+  const row=m=>{const src=m.src||"email",who=esc(who0(m.from)||(src==="call"?"Missed call":"Message"));
+    const op=src==="email"?`button class="txt ny-open" data-mid="${esc(m.id)}"`:src==="text"?`button class="txt ny-open" data-th="${esc(m.handle||"")}" data-tw="${esc(m.from||"")}" data-tm="${msgIdOf(m.id)}"`:'span class="txt"';
+    return `<div class="row ny-row wl-row" data-wl="${esc(m.id)}"><${op}><b>${who}${m.ts?`<em class="ny-t">${nyWhen(m.ts)}</em>`:""}</b><small>${esc(m.why||m.subject||"")}</small></${op.split(" ")[0]}>
+      <span class="ny-acts">${src==="email"?iconBtn(`data-wlalways="${esc(m.id)}"`,"Always Tell Me",NUDGE_I):""}<button class="ny-done" data-wldone="${esc(m.id)}" aria-label="Done">✓</button></span></div>`;};
+  return `<div class="section ny wl"><div class="ny-h wl-h">Worth a Look<span class="ny-n">${L.length}</span></div>
+    <div class="list">${L.slice(0,WL_MAX).map(row).join("")}${L.length>WL_MAX?`<div class="wl-more" hidden>${L.slice(WL_MAX).map(row).join("")}</div>`:""}</div>
+    ${L.length>WL_MAX?`<button class="linkbtn wl-all" data-wlall>Show All</button>`:""}</div>`;}
+function paintWorth(){const box=$("#worthLook");if(!box)return;box.innerHTML=worthHTML();
+  box.querySelectorAll("[data-mid]").forEach(b=>{b.onclick=()=>openInMail(b.dataset.mid);mailLink(b.dataset.mid);});
+  box.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>textSheet(b.dataset.tw,b.dataset.th,null,b.dataset.tm));
+  const all=box.querySelector("[data-wlall]");if(all)all.onclick=()=>{box.querySelector(".wl-more").hidden=false;all.remove();};
+  const drop=id=>{S.worth=(S.worth||[]).filter(x=>x.id!==id);[...box.querySelectorAll("[data-wl]")].find(r=>r.dataset.wl===id)?.remove();if(!S.worth.length)box.innerHTML="";};
+  box.querySelectorAll("[data-wldone]").forEach(b=>b.onclick=()=>{const id=b.dataset.wldone;drop(id);post(`/api/mail-important/${encodeURIComponent(id)}/done`,{}).catch(()=>{});});
+  box.querySelectorAll("[data-wlalways]").forEach(b=>b.onclick=async()=>{const id=b.dataset.wlalways,m=(S.worth||[]).find(x=>x.id===id);
+    try{const j=await post(`/api/mail-important/${encodeURIComponent(id)}/always`,{});if(!j.ok)throw new Error("Couldn't find that email any more.");}catch(x){toast(x.message);return;}
+    toast(`You'll always hear about mail from ${who0(m?.from)||"them"}`,true);drop(id);loadImportant();});}
+// the counts at the top are doors: today → everything screened today, filtered → what was set aside, for you / worth a look → that list
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-ibgo]");if(!b)return;const k=b.dataset.ibgo;
   if(k==="kept"){document.querySelector("#needsYou")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
+  if(k==="worth"&&(S.worth||[]).length){document.querySelector("#worthLook")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
   if(!S.mailRec)try{S.mailRec=await api("/api/mail-log");}catch{}
-  filteredSheet(k==="all");});
-function filteredSheet(all){
-  const d=S.mailRec||{items:[]}, L=d.items.filter(e=>all||e.state!=="kept");
+  filteredSheet(k==="all"?"all":k==="worth"?"worth":"");});
+const TIER={kept:"For you",worth:"Worth a look",filtered:"Filtered",sorting:"Sorting…"};
+function filteredSheet(all){const wl=all==="worth";all=all===true||all==="all";   // all: everything today; "worth": today's Worth a Look
+  const d=S.mailRec||{items:[]}, L=d.items.filter(e=>all||e.state===(wl?"worth":"filtered"));
   const t=x=>new Date(x*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
   const ic={email:I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>'),text:I('<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/>'),call:I('<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>')};
   const who=e=>esc(e.from||(e.src==="call"?"Missed call":"Message"));
-  if(!L.length){toast(all?"Nothing came in today yet":"Nothing filtered today");return;}
-  sheet({title:all?"Today":"Filtered Today",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${L.map((e,i)=>`<div class="row ny-row ny-${esc(e.src||"email")}">
-      <${e.src==="email"?`button class="txt ny-open" data-mid="${esc(e.id)}"`:e.src==="text"?`button class="txt ny-open" data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:'span class="txt"'}><b style="font-weight:400"><span class="ny-ic">${ic[e.src]||ic.email}</span>${who(e)}<em class="ny-t">${t(e.ts)}</em></b><small>${esc([all&&e.state==="kept"?"For you":"",e.subject,e.why].filter(Boolean).join(" · "))}</small></${e.src==="email"||e.src==="text"?"button":"span"}>
-      <span class="ny-acts">${e.src==="email"&&e.state==="filtered"?iconBtn(`data-falways="${i}"`,"Always Tell Me",NUDGE_I):""}${e.src==="call"?(e.handle?iconBtn(`href="${esc(telOf(e.handle))}"`,"Call",CALL_I,"a"):""):iconBtn(`data-freply="${i}"`,"Reply",REPLY_I)}</span></div>`).join("")}</div></div>
+  if(!L.length){toast(all?"Nothing came in today yet":wl?"Nothing worth a look today":"Nothing filtered today");return;}
+  const tag=e=>all&&TIER[e.state]?`<span class="wl-tag t-${esc(e.state)}">${TIER[e.state]}</span>`:"";
+  sheet({title:all?"Today":wl?"Worth a Look Today":"Filtered Today",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${L.map((e,i)=>`<div class="row ny-row ny-${esc(e.src||"email")}">
+      <${e.src==="email"?`button class="txt ny-open" data-mid="${esc(e.id)}"`:e.src==="text"?`button class="txt ny-open" data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:'span class="txt"'}><b style="font-weight:400"><span class="ny-ic">${ic[e.src]||ic.email}</span>${who(e)}<em class="ny-t">${t(e.ts)}</em></b><small>${tag(e)}${esc([e.subject,e.why].filter(Boolean).join(" · "))}</small></${e.src==="email"||e.src==="text"?"button":"span"}>
+      <span class="ny-acts">${e.src==="email"&&(e.state==="filtered"||e.state==="worth")?iconBtn(`data-falways="${i}"`,"Always Tell Me",NUDGE_I):""}${e.src==="call"?(e.handle?iconBtn(`href="${esc(telOf(e.handle))}"`,"Call",CALL_I,"a"):""):iconBtn(`data-freply="${i}"`,"Reply",REPLY_I)}</span></div>`).join("")}</div></div>
     <p class="foot" style="padding:6px 20px 0">Tap the bell on an email to always hear about mail from that sender.</p>`,
     onOpen:sh=>{sh.querySelectorAll("[data-mid]").forEach(b=>{b.onclick=()=>openInMail(b.dataset.mid);mailLink(b.dataset.mid);});
       sh.querySelectorAll("[data-falways]").forEach(b=>b.onclick=async()=>{const e=L[+b.dataset.falways];if(!e)return;
@@ -418,7 +441,8 @@ async function noteDetail(id){
       sh.querySelectorAll("[data-at]").forEach(b=>b.onclick=e=>{e.preventDefault();const d=b.closest("details");if(d&&!d.open)d.open=true;playAt(+b.dataset.at);});
     }});
 }
-async function loadImportant(){const prev=S.watchStats?.seen;try{const j=await api("/api/mail-important");S.important=j.items||[];S.watchStats=j.stats||null;}catch{return;}
+async function loadImportant(){const prev=S.watchStats?.seen;try{const j=await api("/api/mail-important");S.important=j.items||[];S.worth=j.worth||[];S.watchStats=j.stats||null;}catch{return;}
+  paintWorth();
   arrivals(); updateBadges(); goPaint(); bindForYou(); loadCharges();
   const lv=$("#inboxLive"); if(lv){lv.innerHTML=liveHTML();if(prev!=null&&S.watchStats&&S.watchStats.seen>prev){const n=$("#ibSeen");n&&n.classList.add("bump");}}
   const box=$("#needsYou");if(box){box.innerHTML=needsYouHTML();bindNeedsYou(box);}}

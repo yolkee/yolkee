@@ -306,9 +306,9 @@ function nyWrap(rowsHTML){   // For you: foldable; pinned rows grouped (and fold
     </div>`;}
 async function mailLogSheet(){   // everything screened today: kept for you, or filtered
   let d; try{d=await api("/api/mail-log");}catch(e){toast(e.message);return;}
-  const tag={kept:'<span class="ml-tag kept">For you</span>',filtered:'<span class="ml-tag">Filtered</span>',sorting:'<span class="ml-tag">Sorting…</span>'};
+  const tag={kept:'<span class="ml-tag kept">For you</span>',worth:'<span class="ml-tag worth">Worth a look</span>',filtered:'<span class="ml-tag">Filtered</span>',sorting:'<span class="ml-tag">Sorting…</span>'};
   const t=x=>new Date(x*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
-  sheet({title:"Today",left:"Done",body:`<p class="foot" style="padding-top:12px">${d.kept} for you · ${d.filtered} filtered${d.sorting?` · ${d.sorting} sorting`:""}</p>
+  sheet({title:"Today",left:"Done",body:`<p class="foot" style="padding-top:12px">${d.kept} for you · ${d.worth||0} worth a look · ${d.filtered} filtered${d.sorting?` · ${d.sorting} sorting`:""}</p>
     <div class="section"><div class="list">${d.items.length?d.items.map((e,i)=>{const src=e.src||"email",op=src==="email"?`data-mid="${esc(e.id)}"`:src==="text"?`data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:"";
       return `<div class="row ny-row"><${op?`button class="txt ny-open" ${op}`:'span class="txt"'}><b style="font-weight:${e.state==="kept"?600:400}">${esc(e.from||(src==="call"?"Missed call":"Message"))}</b><small>${esc(e.subject||e.why||"")}</small></${op?"button":"span"}><span class="val ml-r">${tag[e.state]||""}<small>${t(e.ts)}</small></span>${op?`<span class="ny-acts">${iconBtn(`data-lreply="${i}"`,"Reply",REPLY_I)}</span>`:""}</div>`;}).join("")
       :'<div class="row"><span class="txt"><b style="font-weight:400">Nothing new yet today</b></span></div>'}</div></div>`,
@@ -387,7 +387,7 @@ function reportRow(){const r=homeNow().report; if(!r||store.get("yolkee.repSeen"
 async function loadInbox(){
   const el=$("#v-inbox");
   if(!$("#needsYou")&&!S.watchStats) await loadImportant();
-  if(!$("#needsYou")){el.innerHTML=`<div class="large">Inbox</div><div id="inboxLive">${liveHTML()}</div><div id="needsYou">${needsYouHTML()}</div><div id="mailRec"></div><div id="sendFrom"></div>`;bindNeedsYou($("#needsYou"));}
+  if(!$("#needsYou")){el.innerHTML=`<div class="large">Inbox</div><div id="inboxLive">${liveHTML()}</div><div id="needsYou">${needsYouHTML()}</div><div id="worthLook"></div><div id="mailRec"></div><div id="sendFrom"></div>`;bindNeedsYou($("#needsYou"));paintWorth();}
   await Promise.all([loadImportant(),loadHome(),loadMailRec()]);
 }
 // Where today's messages came from. App icons are the real ones from your Mac; email services use their own site icon.

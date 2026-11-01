@@ -523,3 +523,25 @@ button.ib-num,.ib-split button{background:none;border:0;padding:0;font:inherit;c
 #tkE button{background:var(--fill2);border-radius:12px;padding:11px 6px;box-shadow:none;white-space:nowrap}
 #tkE button[data-ev="meeting"]{grid-column:span 2}
 #tkE button.on{background:var(--cell);box-shadow:inset 0 0 0 2px var(--tint);font-weight:600}
+/* a chat opened from a store or an app: it asks first */
+.ce-app{gap:12px}.ce-app p{font-size:19px;font-weight:600;color:var(--label);max-width:30ch}
+.ce-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.row-more{flex:none;padding:6px 10px;margin-right:-6px;border-radius:12px;color:var(--label2);font-weight:700;letter-spacing:1px}
+.row-more:active{background:var(--fill2)}
+/* Mail tiers */
+.ib-split{flex-wrap:wrap;row-gap:4px}
+.ib-split button.ib-w{color:var(--green);font-weight:600;display:flex;align-items:center;gap:5px}
+.ib-w i{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.wl-h{cursor:default}
+.wl-row small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-all{display:block;margin:8px auto 0;font-size:var(--t-subhead)}
+.wl-tag{font-weight:600;margin-right:6px;color:var(--gray)}
+.wl-tag.t-kept{color:var(--tint)}.wl-tag.t-worth,.ml-tag.worth{color:var(--green);font-weight:600}
+/* Scan an ID */
+.ci-scan-add{margin:4px 0 6px}
+/* One AI */
+.ai-found{margin:14px 16px 0;font-size:13px;color:var(--label2)}
+.ai-opt .ai-ck{margin-left:auto;color:var(--tint);display:inline-flex}
+.ai-opt .ai-ck svg{width:20px;height:20px;stroke-width:2.4}
+.ai-opt .pill-btn{margin-left:auto}
+.steps li.by{margin-top:4px;color:var(--label3,var(--label2))}

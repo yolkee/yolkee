@@ -196,7 +196,7 @@ async function api(path,opts={}){
   return j;
 }
 const post=(p,b={})=>{if(/^\/api\/(money|friends|profile|identity|vault|briefing|style)/.test(p))memDrop("/api/"+p.split("/")[2]);return api(p,{method:"POST",body:JSON.stringify(b)});}, del=p=>{memDrop(p.split("/").slice(0,3).join("/"));return api(p,{method:"DELETE"});};
-function setChat(id){if(id!==S.chatId){S.chat=null;S.msgs=[];}S.chatId=id;}
+function setChat(id){if(id!==S.chatId){S.chat=null;S.msgs=[];}if(id)S.chatCtx=null;S.chatId=id;}
 
 /* action sheet + sheet */
 function actionSheet({title,message,actions}){
@@ -404,7 +404,8 @@ function route(){
   if(location.hash.startsWith("#/chat/main")){   // Chat: your one conversation (none yet: an empty one, made with your first message)
     if(S.mainChat){history.replaceState(null,"","#/chat/"+S.mainChat);S.chatNew=false;}
     else{S.chatNew=true;if(!S.mainAsked){S.mainAsked=true;loadChats().then(()=>{S.mainAsked=false;if(S.mainChat&&location.hash.startsWith("#/chat/main"))route();}).catch(()=>{S.mainAsked=false;});}}}
-  else if(!/^#\/chat\/\d+/.test(location.hash))S.chatNew=false;
+  else if(location.hash.startsWith("#/chat/new"))S.chatNew=true;   // a chat opened from a store or an app: it asks first
+  else if(!/^#\/chat\/\d+/.test(location.hash)){S.chatNew=false;S.chatCtx=null;}
   [0,300,1200].forEach(ms=>setTimeout(heroTop,ms));   // the hero is the title at the top of each tab
   [0,800].forEach(ms=>setTimeout(pageFilter,ms));   // what's in the field still filters the page you go to
   compSync(full); nbBar(false);   // the field is where you talk: Chat; elsewhere behind the Ask button (a group chat has its own)

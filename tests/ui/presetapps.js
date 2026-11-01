@@ -30,11 +30,14 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   w.location.hash="#/travel";await W(900);v=d.querySelector("#v-travel");
   const sec=v.querySelector("#trApps");
   ok(sec&&/Book With/.test(sec.textContent)&&/Kiwi\.com/.test(sec.textContent)&&/Flights/.test(sec.textContent)&&/trivago/.test(sec.textContent)&&/Hotels/.test(sec.textContent),"Travel: Book With, Kiwi.com · Flights, trivago · Hotels");
-  sec.querySelector('[data-trapp="kiwi"]').click();await W(300);
+  sec.querySelector('[data-trapp="kiwi"] .row-more').click();await W(300);
   ok(/Search flights between any two places/.test(d.body.textContent),"tap: what it does");
   [...d.querySelectorAll(".as-btn,button")].find(b=>/^Search Kiwi\.com$/.test(b.textContent.trim()))?.click();await W(200);
   ok(/With Kiwi\.com, find/.test(d.querySelector("#input").value),"Search: you say what, it knows where");
-  v.querySelector('[data-trapp="trivago"]').click();await W(300);
+  v.querySelector('[data-trapp="trivago"]').click();await W(400);
+  ok(/Where to, and when\? I'll search trivago\./.test(d.querySelector("#msgs .ce-app")?.textContent||""),"tap a travel app: a chat that asks first");
+  w.location.hash="#/travel";await W(900);v=d.querySelector("#v-travel");
+  v.querySelector('[data-trapp="trivago"] .row-more').click();await W(300);
   [...d.querySelectorAll(".as-btn,button")].find(b=>/^Remove$/.test(b.textContent.trim()))?.click();await W(800);v=d.querySelector("#v-travel");
   ok(posts.includes("/api/connectors/trivago/disconnect")&&!/trivago/.test(v.querySelector("#trApps")?.textContent||"")&&/Kiwi\.com/.test(v.textContent),"Remove: gone, the rest stays");
   APPS=[];w.location.hash="#/shopping";await W(600);w.location.hash="#/travel";await W(900);v=d.querySelector("#v-travel");

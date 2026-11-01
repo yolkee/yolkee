@@ -275,7 +275,7 @@ class TaskRoutes:
 
     # ------------------------------------------------------------------ chats
     async def state(self, request: web.Request) -> web.Response:
-        from .. import brief as _brief, macs as _macs
+        from .. import brief as _brief, macs as _macs, whichai
         f = self.core.identity.fields()
         return web.json_response({
             "agent": f, "onboarded": self.core.db.get_setting("onboarded") == "1",
@@ -283,7 +283,8 @@ class TaskRoutes:
             "start_done": self.core.db.get_setting("start_done") == "1",
             "mac_role": _macs.role(self.core.db),             # main, window (it opens your main Mac) or new
             "ais": runners.available(self.cfg), "default_ai": self.cfg.default_backend,
-            "ai_labels": {a: runners.label(a) for a in runners.available(self.cfg)},
+            "ai_labels": {a: runners.label(a) for a in runners.detected(self.cfg)},
+            "ai_choice": whichai.summary(self.cfg),          # the one cloud AI, the one local, and all found
             "local_hint": self._local_hint(),
             "current": self.core.current, "pending": len(self.core.db.pending_approvals()), "waiting": self.core.db.waiting(),
             "voice": voice.installed() and bool(switches.get("voice")),

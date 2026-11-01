@@ -202,9 +202,10 @@ async function loadFood(){
       <button class="nb-act" id="fdPlan"><span class="nb-ai" style="background:#5e5ce6">${I(AA_SPARK)}</span><span><b>Plan Meals</b></span></button></div>
     ${foodToday(d.meals)}
     ${(d.apps||[]).length?`<div class="section" id="fdApps">${secH("Order With")}<div class="list">${d.apps.map(a=>`<button class="row tap" data-fdapp="${esc(a.id)}">${siteBadge(a.site,30,a.name)}
-        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span>${CHEV}</button>`).join("")}</div></div>`:""}
+        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span><span class="row-more" role="button" aria-label="More">···</span></button>`).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
-  el.querySelectorAll("[data-fdapp]").forEach(b=>b.onclick=()=>foodAppSheet((d.apps||[]).find(a=>a.id===b.dataset.fdapp)));
+  el.querySelectorAll("[data-fdapp]").forEach(b=>b.onclick=e=>{const ap=(d.apps||[]).find(a=>a.id===b.dataset.fdapp);
+    if(e.target.closest(".row-more"))foodAppSheet(ap);else appChat(ap,"food");});
   bindPrefs(el,"food",P,{},()=>loadFood());
   $("#fqGo").onclick=()=>foodQuiz();
   $("#fdLog").onclick=()=>quickMeal();
@@ -509,7 +510,7 @@ async function loadShopping(){
     ${US.length?`<div class="section">${secH("Order Again")}<div class="us-list">${US.slice(0,6).map(usCard).join("")}</div></div>`:""}
     ${srch.length?`<div class="section">${secH("Picks")}<div class="list">${srch.map(srRow).join("")}</div></div>`:""}
     <div class="section" id="shStores">${secH("Stores")}<div class="list">${(SH_ALL?SH_STORES:SH_STORES.slice(0,SH_FEW)).map(s=>`<button class="row tap" data-store="${esc(s.id)}">${siteBadge(s.site,30,s.name)}
-        <span class="txt"><b>${esc(s.name)}</b><small>${esc([s.site,s.can.includes("cart")?"Search and cart":"Search"].join(" · "))}</small></span>${CHEV}</button>`).join("")}
+        <span class="txt"><b>${esc(s.name)}</b><small>${esc([s.site,s.can.includes("cart")?"Search and cart":"Search"].join(" · "))}</small></span><span class="row-more" data-storemore="${esc(s.id)}" role="button" aria-label="More">···</span></button>`).join("")}
       ${!SH_ALL&&SH_STORES.length>SH_FEW?`<button class="row tap" id="shAllStores"><span class="txt"><b style="color:var(--tint)">Show All</b></span><span class="val">${SH_STORES.length}</span>${CHEV}</button>`:""}
       <button class="row tap add-row" id="shAddStore"><span class="txt"><b style="color:var(--tint)">Add a Store…</b></span>${CHEV}</button></div></div>
     ${pk.length||live.length?`<div class="section">${secH("Orders")}<div class="sh-cards">${live.map(o=>shSwipe(odCard(o),"o",o.id)).join("")}${pk.map(x=>shSwipe(pkCard(x),"p",x.id,x.status)).join("")}</div>
@@ -518,7 +519,8 @@ async function loadShopping(){
   $("#shQuiz").onclick=()=>shopQuiz(d);
   $("#shAddStore").onclick=()=>addStoreSheet();
   const all=$("#shAllStores");if(all)all.onclick=()=>{SH_ALL=true;loadShopping();};
-  el.querySelectorAll("[data-store]").forEach(b=>b.onclick=()=>storeSheet(SH_STORES.find(s=>s.id===b.dataset.store)));
+  el.querySelectorAll("[data-store]").forEach(b=>b.onclick=e=>{const st=SH_STORES.find(s=>s.id===b.dataset.store);
+    if(e.target.closest("[data-storemore]"))storeSheet(st);else appChat(st,"store");});
   bindPrefs(el,"shopping",d.prefs,d.suggest,()=>loadShopping());
   el.querySelectorAll("[data-srch]").forEach(r=>r.onclick=e=>{if(e.target.closest("[data-srm]"))return;const x=srch.find(y=>y.id===r.dataset.srch);if(!x)return;
     if(r.dataset.st==="ready")picksSheet(x.id);else if(r.dataset.st==="empty")shopGuide(x.q);});

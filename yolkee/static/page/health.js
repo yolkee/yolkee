@@ -388,12 +388,15 @@ async function loadHealth(){
   $("#hxAdd2").onclick=()=>healthAddSheet();
   {const wa=$("#wtAsk");if(wa)wa.onclick=()=>wearAsk(d.wear);}
   clearTimeout(S.wtWait);if(d.wear?.waiting)S.wtWait=setTimeout(()=>{if(tab()==="health"&&!document.hidden)loadHealth();},60000);   // last night lands: here by itself
-  {const sn=$("#wtSyncNow"),ws=$("#wlSync");if(sn&&ws)sn.onclick=()=>ws.click();else if(sn)sn.onclick=async()=>{sn.disabled=true;
-    try{await post(`/api/health/wearables/${String(d.wear.source||"").toLowerCase()}/sync`,{});loadHealth();}catch(e){toast(e.message);sn.disabled=false;}};}
+  if(IS_PHONE&&wearScheme(d.wear?.source)){   // on the phone, syncing the ring IS opening its app: go there, and when you
+    const go=()=>{wearOpen(d.wear.source);};      // come back Yolkee pulls in what it brought
+    const sn=$("#wtSyncNow"),ws=$("#wlSync");if(sn)sn.onclick=go;if(ws){ws.setAttribute("aria-label",`Open ${d.wear.source}`);ws.onclick=go;}}
+  else{const sn=$("#wtSyncNow"),ws=$("#wlSync");if(sn&&ws)sn.onclick=()=>ws.click();else if(sn)sn.onclick=async()=>{sn.disabled=true;
+    try{await post(`/api/health/wearables/${String(d.wear.source||"").toLowerCase()}/sync`,{});loadHealth();}catch(e){toast(e.message);sn.disabled=false;}};
   {const ws=$("#wlSync");if(ws)ws.onclick=async()=>{ws.classList.add("spin");const pid=String(d.wear.source||"").toLowerCase(),was=d.wear.hr_at;   // bring the ring's latest in now
     try{await post(`/api/health/wearables/${pid}/sync`,{});const o=await api("/api/health/overview");
       if(o.wear?.hr_at===was)toast(`Up to date. Open the ${d.wear.source} app to sync your ring`);else toast("Synced",true);loadHealth();}
-    catch(e){toast(e.message);}ws.classList.remove("spin");};}
+    catch(e){toast(e.message);}ws.classList.remove("spin");};}}
   {const on=(WR.apps||[]).filter(a=>a.connected).map(a=>a.id);let seen=[];try{seen=JSON.parse(localStorage.getItem("yolkee.wearSeen")||"null");}catch{}   // just connected: say so
     const fresh=seen?on.filter(x=>!seen.includes(x)):[];try{localStorage.setItem("yolkee.wearSeen",JSON.stringify(on));}catch{}
     if(fresh.length){const nm=(WR.apps.find(a=>a.id===fresh[0])||{}).name||"It";try{confetti();}catch{}toast(`${nm} is connected 🎉`,true);}}
@@ -544,7 +547,7 @@ function wearToday(w,M){M=M||{};const v=w.values||{},u=w.usual||{},D=w.days||{},
   return `<div class="wt">
     <div class="wt-h"><span><b>Today</b><small>${esc(w.source)} · updated ${esc(wtAgo(w.synced))}</small></span><button class="wt-ask" id="wtAsk">Ask About Today</button></div>
     ${w.waiting?`<div class="wt-wait"><span class="tk-spin" aria-hidden="true"></span><span><b>Waiting for last night</b><small>Open the ${esc(w.source)} app and it arrives here by itself</small></span>
-      <button class="pill-btn" id="wtSyncNow">Sync</button></div>`:""}
+      <button class="pill-btn" id="wtSyncNow">${IS_PHONE&&wearScheme(w.source)?`Open ${esc(w.source)}`:"Sync"}</button></div>`:""}
     <div class="wt-top">${r!=null?`<div class="wt-ring ${tone}" style="--p:${Math.min(100,r)}"><b>${Math.round(r)}</b><small>${whoop?"Recovery":"Readiness"}</small></div>`:""}
       <div class="wt-grid">${tile("Last night",v.sleep!=null?wtHM(v.sleep):null,v.sleepscore!=null?`score ${Math.round(v.sleepscore)}`:"","","sleep")}
         ${tile("HRV",v.hrv!=null?`${Math.round(v.hrv)}<i>ms</i>`:null,vs("hrv"," ms"),u.hrv&&v.hrv<u.hrv*.8?"low":"","hrv")}
@@ -591,3 +594,10 @@ function wcSVG(vals,kind,col,avg){const W=160,H=54,P=3,got=vals.filter(x=>x!=nul
   return `<svg class="wc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${ay}" y2="${ay}" stroke="currentColor" stroke-dasharray="3 3" opacity=".25"/>${body}</svg>`;}
 function wearAsk(w){const v=w.values||{};const facts=Object.entries(v).map(([k,x])=>`${k} ${x}`).join(", ")+(w.hr?`, heart rate now ${w.hr}`:"");
   askChat(`My ${w.source} numbers for today: ${facts} (my usual: ${Object.entries(w.usual||{}).map(([k,x])=>`${k} ${x}`).join(", ")}). In a few short lines: how should I take today (training, work, sleep tonight), and one thing to watch. Keep it practical, not medical advice.`,"About my day");}
+/* the ring's own app: on the phone, opening it is how the ring syncs; back in Yolkee, the new numbers are fetched */
+const WEAR_APP={oura:"oura://",whoop:"whoop://"};
+function wearScheme(src){return WEAR_APP[String(src||"").toLowerCase()]||"";}
+function wearOpen(src){const u=wearScheme(src);if(!u)return;
+  document.addEventListener("visibilitychange",async function back(){if(document.hidden)return;document.removeEventListener("visibilitychange",back);
+    try{await post(`/api/health/wearables/${String(src).toLowerCase()}/sync`,{});}catch{}loadHealth();});
+  location.href=u;}

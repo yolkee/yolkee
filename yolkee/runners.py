@@ -883,13 +883,19 @@ def make(cfg: Config, backend: str, db=None):
     return ApiRunner(cfg, backend[4:], db)
 
 
-def available(cfg: Config) -> list[str]:
+def detected(cfg: Config) -> list[str]:
+    """Every AI on this Mac or connected, in the old priority order, except ones you removed from the list."""
     from . import providers
     from . import switches
-    sw = switches.load()
-    off = set(sw["ai_off"]) | set(sw["ai_hidden"])
+    off = set(switches.load()["ai_hidden"])
     subs = [name for name, cls in RUNNERS.items() if name not in off and cls(cfg).installed()]
     return subs + [f"api:{p}" for p in providers.configured() if f"api:{p}" not in off]
+
+
+def available(cfg: Config) -> list[str]:
+    """The AIs in use: the one cloud AI you picked, then the one on this Mac (whichai.py)."""
+    from . import whichai
+    return whichai.in_use(cfg)
 
 
 def label(backend: str | None) -> str:
@@ -960,16 +966,9 @@ def unshield(res: RunResult, table: dict) -> RunResult:
 
 
 def pick(cfg: Config, requested: str | None, prompt: str = "") -> str | None:
-    """Choose which AI runs a task: the one asked for, else the default, else the first available. With the
-    default set to Auto, the request's kind and the models' test results decide (route.py)."""
+    """Choose which AI runs a task: the one asked for by name (any found on this Mac: "Use ChatGPT This Time"),
+    else the cloud AI you picked, else the local one if it's the only AI. Never one you didn't pick, by itself."""
+    if is_known(requested) and requested in detected(cfg):
+        return requested
     have = available(cfg)
-    if not requested and cfg.default_backend == "auto":
-        from . import route
-        got = route.choose(cfg, prompt)
-        if got:
-            return got
-    for choice in (requested, cfg.default_backend):
-        if is_known(choice) and choice in have:
-            return choice
-    free = [h for h in have if not h.startswith("api:")]     # never a paid API you didn't choose (no silent bills)
-    return free[0] if free else None
+    return have[0] if have else None

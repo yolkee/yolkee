@@ -28,10 +28,10 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   sh.querySelector("#stSite").value="https://shop.example/lamps";sh.querySelector("#stGo").click();await W(900);
   ok(posts.some(x=>x[0]==="/api/stores"&&x[1].site==="https://shop.example/lamps"),"added by its website");
   ok(/Northwind/.test(v().textContent)&&/Search and cart/.test(v().textContent),"the store, and what it can do");
-  v().querySelector('[data-store="store-shop-example"]').click();await W(300);
-  const shop=[...d.querySelectorAll(".as-btn,button")].find(b=>/Shop at Northwind/.test(b.textContent));shop?.click();await W(200);
-  ok(/At Northwind, find/.test(d.querySelector("#input").value),"Shop at: you say what, it knows where");
-  v().querySelector('[data-store="store-shop-example"]').click();await W(300);
+  v().querySelector('[data-store="store-shop-example"]').click();await W(400);
+  ok(/What are you looking for at Northwind\?/.test(d.querySelector("#msgs .ce-app")?.textContent||"")&&d.querySelectorAll("#msgs [data-cechip]").length===3,"tap a store: a chat where Yolkee asks first, with a few quick answers");
+  dom.window.location.hash="#/shopping";await W(700);
+  v().querySelector('[data-store="store-shop-example"] [data-storemore]').click();await W(300);
   [...d.querySelectorAll(".as-btn,button")].find(b=>/^Remove$/.test(b.textContent.trim()))?.click();await W(700);
   ok(dels.includes("/api/stores/store-shop-example")&&!/Northwind/.test(v().textContent),"removed");
   console.log(errs.length?`FAILED: ${errs.join(" | ")}`:"PASS");process.exit(errs.length?1:0);})();

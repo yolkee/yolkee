@@ -626,7 +626,8 @@ class NewsRoutes:
 
     async def mail_important(self, request: web.Request) -> web.Response:
         from .. import mailwatch
-        return web.json_response({"items": await self._swr("important", mailwatch.important, 20),
+        return web.json_response({"items": await self._swr("important", mailwatch.important, 20),   # For you
+                                  "worth": await asyncio.to_thread(mailwatch.worth, 48),           # Worth a Look
                                   "stats": mailwatch.today_stats(), "on": bool(switches.get("watch_mail"))})
 
     async def mail_important_done(self, request: web.Request) -> web.Response:
@@ -636,10 +637,11 @@ class NewsRoutes:
         return web.json_response({"ok": True})
 
     async def mail_log(self, request: web.Request) -> web.Response:
-        """Everything screened today: what was kept for you and what was filtered, and why."""
+        """Everything screened today: for you, worth a look or filtered, and why."""
         from .. import mailwatch
         rec = await asyncio.to_thread(mailwatch.record)             # today, since midnight
         return web.json_response({"items": rec[:200], "kept": sum(e["state"] == "kept" for e in rec),
+                                  "worth": sum(e["state"] == "worth" for e in rec),
                                   "filtered": sum(e["state"] == "filtered" for e in rec),
                                   "sorting": sum(e["state"] == "sorting" for e in rec)})
 

@@ -395,31 +395,7 @@ def test_an_empty_answer_is_not_done(tmp_path, monkeypatch):
     res = asyncio.run(go())
     assert not res.ok and res.error_code == "EMPTY_ANSWER" and len(replies) == 2
     from yolkee.core import Core
-    assert "EMPTY_ANSWER" in Core.ESCALATE_ON
-
-
-def test_auto_hands_a_failed_task_to_a_stronger_ai(tmp_path, monkeypatch):
-    from yolkee.core import Core
-    cfg = make_cfg(tmp_path)
-    core = Core(cfg)
-    cfg.default_backend = "auto"
-    monkeypatch.setattr(route, "escalate", lambda c, failed, kind="": "claude" if failed == "api:ollama" else None)
-    chat = core.db.create_chat()
-    tid = core.db.create_task(0, "Find the lease email", backend="api:ollama", thread_id=chat)
-    sent = []
-
-    async def fake_submit(prompt, source, chat_id=0, parent_id=None, backend=None, thread_id=None, **k):
-        sent.append((prompt, source, parent_id, backend, thread_id))
-        return 99, 0
-    monkeypatch.setattr(core, "submit", fake_submit)
-    handed = asyncio.run(core._escalate(core.db.get_task(tid), runners.RunResult(False, error_code="MAX_TURNS")))
-    assert handed and sent == [("Find the lease email", "web", tid, "claude", chat)]   # same source, same limits
-    assert core.db.get_task(tid)["error_code"] == "HANDED_OVER"
-    assert not asyncio.run(core._escalate(core.db.get_task(tid), runners.RunResult(False, error_code="QUOTA_EXHAUSTED")))
-    nxt = core.db.create_task(0, "Find the lease email", parent_id=tid, backend="claude", thread_id=chat)
-    assert not asyncio.run(core._escalate(core.db.get_task(nxt), runners.RunResult(False, error_code="MAX_TURNS")))  # once
-    web_only = core.db.create_task(0, "news", source="plugin-web", backend="api:ollama")
-    assert not asyncio.run(core._escalate(core.db.get_task(web_only), runners.RunResult(False, error_code="MAX_TURNS")))
+    assert not hasattr(Core, "_escalate")                    # an empty answer is a failure you see, never a silent switch
 
 
 def test_review_fixes_hold(tmp_path, monkeypatch):

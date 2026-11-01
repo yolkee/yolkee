@@ -202,7 +202,10 @@ function reply(t, happy){
   if(t.status==="waiting")return `<div class="live off-q"><span>Sends when your Mac is back</span><button data-askphone="${t.offq}">Ask iPhone</button><button data-askweb="claude" data-q="${t.offq}">Claude</button><button data-askweb="chatgpt" data-q="${t.offq}">ChatGPT</button></div>`;
   if(t.phone)return `<div class="they"><div class="bubble" style="white-space:pre-wrap">${linkify(t.result||"")}</div></div><div class="off-by">Answered on this iPhone</div>`;
   const running=t.status==="running"||t.status==="queued", steps=t.steps.filter(s=>s.kind==="tool"&&s.text);
-  const others=(S.st?.ais||[]).filter(a=>a!==t.backend), other=others.find(a=>!/^api:/.test(a))||others[0];   // a free AI first; a paid one says so
+  // the one-time way out when its AI can't run (one task; nothing switches by itself): your cloud AI if this wasn't
+  // it, else another plan, then a paid key (it says so), then a model on this Mac
+  const fd=(S.st?.ai_choice?.found||[]).filter(f=>f.id!==t.backend&&f.id!=="apple"), cl=fd.filter(f=>f.where==="cloud");
+  const other=(fd.find(f=>f.id===S.st?.ai_choice?.cloud)||cl.find(f=>!/^api:/.test(f.id))||cl[0]||fd[0]||{}).id;
   const av=()=>"";   // no little face beside each answer: who you talk to is already at the top
   if(running){
     const last=steps[steps.length-1];
@@ -215,7 +218,7 @@ function reply(t, happy){
   if(t.status==="failed"||t.status==="cancelled"){
     h=`<div class="they">${av(t.status==="cancelled"?"idle":"oops")}<div class="bubble failbox"><span class="why">${t.status==="cancelled"?"Okay, I stopped.":esc(t.error_text||"I couldn't finish this.")}</span>${t.error_detail&&t.status!=="cancelled"?`<details class="detail"><summary>Details</summary>${esc(t.error_detail.slice(0,300))}</details>`:""}</div></div>
       <div class="chips"><button class="chip fill" data-retry="${t.id}">Try Again</button>
-      ${other&&["QUOTA_EXHAUSTED","AUTH_REQUIRED","CLI_NOT_FOUND","API_KEY_LOGIN","API_AUTH","API_QUOTA","API_MODEL","NETWORK"].includes(t.error_code)?`<button class="chip" data-retry="${t.id}" data-ai="${other}">${/^api:/.test(other)?`Try ${esc(aiLabel(other))} (Paid)`:"Try Another Way"}</button>`:""}
+      ${other&&["QUOTA_EXHAUSTED","AUTH_REQUIRED","CLI_NOT_FOUND","API_KEY_LOGIN","API_AUTH","API_QUOTA","API_MODEL","NETWORK"].includes(t.error_code)?`<button class="chip" data-retry="${t.id}" data-ai="${esc(other)}">Use ${esc(aiName(other))} This Time${/^api:/.test(other)&&aiWhere(other)==="cloud"?" (Paid)":""}</button>`:""}
       ${t.can_continue?`<button class="chip" data-cont="${t.id}">Keep Going</button>`:""}
       ${["AUTH_REQUIRED","CLI_NOT_FOUND","NO_BACKEND","API_KEY_LOGIN","API_AUTH","API_MODEL"].includes(t.error_code)?'<a class="chip" href="javascript:void 0" onclick="addAiSheet()">Fix the AI</a>':""}</div>`;
   } else {
@@ -233,7 +236,7 @@ function reply(t, happy){
   h+=lwFin(t);
   const canListen=t.status==="done"&&t.result;
   if(steps.length||canListen){const open=S.open.has(t.id);
-    h+=`<div class="sub-line">${canListen?`<button class="listen" data-listen="${t.id}" aria-label="Listen">${SPEAK_SVG}Listen</button>`:""}${steps.length?`<button data-steps="${t.id}">${steps.length} step${steps.length>1?"s":""} ${open?"▾":"›"}</button>`:""}</div>${open?`<ul class="steps">${steps.map(s=>`<li>${esc(s.text)}</li>`).join("")}</ul>`:""}`;}
+    h+=`<div class="sub-line">${canListen?`<button class="listen" data-listen="${t.id}" aria-label="Listen">${SPEAK_SVG}Listen</button>`:""}${steps.length?`<button data-steps="${t.id}">${steps.length} step${steps.length>1?"s":""} ${open?"▾":"›"}</button>`:""}</div>${open?`<ul class="steps">${steps.map(s=>`<li>${esc(s.text)}</li>`).join("")}${t.backend&&!/failed|cancelled/.test(t.status)?`<li class="by">Answered by ${esc(aiName(t.backend))}</li>`:""}</ul>`:""}`;}
   return h;
 }
 function card(a,from){
@@ -788,10 +791,12 @@ async function fillWeek(box){
 const SPEAK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 // Chat, before the first message: who you're talking to (the shortcuts sit above the field, in one place)
 function chatEmptyHTML(){   // a new chat greets you by name, and asks what a friend who knows you would ask (from memory)
+  const A=S.chatCtx;   // opened from a store, a travel or a food app: it asks first, and you just answer
+  if(A)return `<div class="ce ce-app">${siteBadge(A.site,56,A.name)}<p data-opener>${esc(A.ask)}</p><div class="ce-chips">${A.chips.map(c=>`<button class="chip" data-cechip="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`;
   const op=S.home?.opener||"";
   if(!S.home&&!chatEmptyHTML.asked){chatEmptyHTML.asked=1;api("/api/home").then(j=>{S.home=S.home||j;if(j.opener&&document.querySelector("#msgs .ce"))renderChat();}).catch(()=>{});}
   return `<div class="ce">${yolkee(72,"happy")}<h1>Hi${S.youName?", "+esc(S.youName):""}</h1>${op?`<p data-opener>${esc(op)}</p>`:`<p>What's on your mind?</p>`}</div>`;}
-function bindChatEmpty(){}
+function bindChatEmpty(){document.querySelectorAll("#msgs [data-cechip]").forEach(b=>b.onclick=()=>{input.value=b.dataset.cechip;submit();});}
 function hello(){
   const st=S.st||{};
   if(!st.onboarded&&S.online&&S.stFresh) return `<div class="hello">${yolkee(150,"happy")}<h1>Hi, I'm ${esc(name())}</h1><p>What should I call you?</p><button class="linkbtn" id="obRename">Rename</button></div>

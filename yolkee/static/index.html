@@ -2655,6 +2655,28 @@ button.ib-num,.ib-split button{background:none;border:0;padding:0;font:inherit;c
 #tkE button{background:var(--fill2);border-radius:12px;padding:11px 6px;box-shadow:none;white-space:nowrap}
 #tkE button[data-ev="meeting"]{grid-column:span 2}
 #tkE button.on{background:var(--cell);box-shadow:inset 0 0 0 2px var(--tint);font-weight:600}
+/* a chat opened from a store or an app: it asks first */
+.ce-app{gap:12px}.ce-app p{font-size:19px;font-weight:600;color:var(--label);max-width:30ch}
+.ce-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.row-more{flex:none;padding:6px 10px;margin-right:-6px;border-radius:12px;color:var(--label2);font-weight:700;letter-spacing:1px}
+.row-more:active{background:var(--fill2)}
+/* Mail tiers */
+.ib-split{flex-wrap:wrap;row-gap:4px}
+.ib-split button.ib-w{color:var(--green);font-weight:600;display:flex;align-items:center;gap:5px}
+.ib-w i{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.wl-h{cursor:default}
+.wl-row small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-all{display:block;margin:8px auto 0;font-size:var(--t-subhead)}
+.wl-tag{font-weight:600;margin-right:6px;color:var(--gray)}
+.wl-tag.t-kept{color:var(--tint)}.wl-tag.t-worth,.ml-tag.worth{color:var(--green);font-weight:600}
+/* Scan an ID */
+.ci-scan-add{margin:4px 0 6px}
+/* One AI */
+.ai-found{margin:14px 16px 0;font-size:13px;color:var(--label2)}
+.ai-opt .ai-ck{margin-left:auto;color:var(--tint);display:inline-flex}
+.ai-opt .ai-ck svg{width:20px;height:20px;stroke-width:2.4}
+.ai-opt .pill-btn{margin-left:auto}
+.steps li.by{margin-top:4px;color:var(--label3,var(--label2))}
 </style>
 </head>
 <body>
@@ -3008,7 +3030,7 @@ async function api(path,opts={}){
   return j;
 }
 const post=(p,b={})=>{if(/^\/api\/(money|friends|profile|identity|vault|briefing|style)/.test(p))memDrop("/api/"+p.split("/")[2]);return api(p,{method:"POST",body:JSON.stringify(b)});}, del=p=>{memDrop(p.split("/").slice(0,3).join("/"));return api(p,{method:"DELETE"});};
-function setChat(id){if(id!==S.chatId){S.chat=null;S.msgs=[];}S.chatId=id;}
+function setChat(id){if(id!==S.chatId){S.chat=null;S.msgs=[];}if(id)S.chatCtx=null;S.chatId=id;}
 
 /* action sheet + sheet */
 function actionSheet({title,message,actions}){
@@ -3216,7 +3238,8 @@ function route(){
   if(location.hash.startsWith("#/chat/main")){   // Chat: your one conversation (none yet: an empty one, made with your first message)
     if(S.mainChat){history.replaceState(null,"","#/chat/"+S.mainChat);S.chatNew=false;}
     else{S.chatNew=true;if(!S.mainAsked){S.mainAsked=true;loadChats().then(()=>{S.mainAsked=false;if(S.mainChat&&location.hash.startsWith("#/chat/main"))route();}).catch(()=>{S.mainAsked=false;});}}}
-  else if(!/^#\/chat\/\d+/.test(location.hash))S.chatNew=false;
+  else if(location.hash.startsWith("#/chat/new"))S.chatNew=true;   // a chat opened from a store or an app: it asks first
+  else if(!/^#\/chat\/\d+/.test(location.hash)){S.chatNew=false;S.chatCtx=null;}
   [0,300,1200].forEach(ms=>setTimeout(heroTop,ms));   // the hero is the title at the top of each tab
   [0,800].forEach(ms=>setTimeout(pageFilter,ms));   // what's in the field still filters the page you go to
   compSync(full); nbBar(false);   // the field is where you talk: Chat; elsewhere behind the Ask button (a group chat has its own)
@@ -3566,7 +3589,10 @@ function reply(t, happy){
   if(t.status==="waiting")return `<div class="live off-q"><span>Sends when your Mac is back</span><button data-askphone="${t.offq}">Ask iPhone</button><button data-askweb="claude" data-q="${t.offq}">Claude</button><button data-askweb="chatgpt" data-q="${t.offq}">ChatGPT</button></div>`;
   if(t.phone)return `<div class="they"><div class="bubble" style="white-space:pre-wrap">${linkify(t.result||"")}</div></div><div class="off-by">Answered on this iPhone</div>`;
   const running=t.status==="running"||t.status==="queued", steps=t.steps.filter(s=>s.kind==="tool"&&s.text);
-  const others=(S.st?.ais||[]).filter(a=>a!==t.backend), other=others.find(a=>!/^api:/.test(a))||others[0];   // a free AI first; a paid one says so
+  // the one-time way out when its AI can't run (one task; nothing switches by itself): your cloud AI if this wasn't
+  // it, else another plan, then a paid key (it says so), then a model on this Mac
+  const fd=(S.st?.ai_choice?.found||[]).filter(f=>f.id!==t.backend&&f.id!=="apple"), cl=fd.filter(f=>f.where==="cloud");
+  const other=(fd.find(f=>f.id===S.st?.ai_choice?.cloud)||cl.find(f=>!/^api:/.test(f.id))||cl[0]||fd[0]||{}).id;
   const av=()=>"";   // no little face beside each answer: who you talk to is already at the top
   if(running){
     const last=steps[steps.length-1];
@@ -3579,7 +3605,7 @@ function reply(t, happy){
   if(t.status==="failed"||t.status==="cancelled"){
     h=`<div class="they">${av(t.status==="cancelled"?"idle":"oops")}<div class="bubble failbox"><span class="why">${t.status==="cancelled"?"Okay, I stopped.":esc(t.error_text||"I couldn't finish this.")}</span>${t.error_detail&&t.status!=="cancelled"?`<details class="detail"><summary>Details</summary>${esc(t.error_detail.slice(0,300))}</details>`:""}</div></div>
       <div class="chips"><button class="chip fill" data-retry="${t.id}">Try Again</button>
-      ${other&&["QUOTA_EXHAUSTED","AUTH_REQUIRED","CLI_NOT_FOUND","API_KEY_LOGIN","API_AUTH","API_QUOTA","API_MODEL","NETWORK"].includes(t.error_code)?`<button class="chip" data-retry="${t.id}" data-ai="${other}">${/^api:/.test(other)?`Try ${esc(aiLabel(other))} (Paid)`:"Try Another Way"}</button>`:""}
+      ${other&&["QUOTA_EXHAUSTED","AUTH_REQUIRED","CLI_NOT_FOUND","API_KEY_LOGIN","API_AUTH","API_QUOTA","API_MODEL","NETWORK"].includes(t.error_code)?`<button class="chip" data-retry="${t.id}" data-ai="${esc(other)}">Use ${esc(aiName(other))} This Time${/^api:/.test(other)&&aiWhere(other)==="cloud"?" (Paid)":""}</button>`:""}
       ${t.can_continue?`<button class="chip" data-cont="${t.id}">Keep Going</button>`:""}
       ${["AUTH_REQUIRED","CLI_NOT_FOUND","NO_BACKEND","API_KEY_LOGIN","API_AUTH","API_MODEL"].includes(t.error_code)?'<a class="chip" href="javascript:void 0" onclick="addAiSheet()">Fix the AI</a>':""}</div>`;
   } else {
@@ -3597,7 +3623,7 @@ function reply(t, happy){
   h+=lwFin(t);
   const canListen=t.status==="done"&&t.result;
   if(steps.length||canListen){const open=S.open.has(t.id);
-    h+=`<div class="sub-line">${canListen?`<button class="listen" data-listen="${t.id}" aria-label="Listen">${SPEAK_SVG}Listen</button>`:""}${steps.length?`<button data-steps="${t.id}">${steps.length} step${steps.length>1?"s":""} ${open?"▾":"›"}</button>`:""}</div>${open?`<ul class="steps">${steps.map(s=>`<li>${esc(s.text)}</li>`).join("")}</ul>`:""}`;}
+    h+=`<div class="sub-line">${canListen?`<button class="listen" data-listen="${t.id}" aria-label="Listen">${SPEAK_SVG}Listen</button>`:""}${steps.length?`<button data-steps="${t.id}">${steps.length} step${steps.length>1?"s":""} ${open?"▾":"›"}</button>`:""}</div>${open?`<ul class="steps">${steps.map(s=>`<li>${esc(s.text)}</li>`).join("")}${t.backend&&!/failed|cancelled/.test(t.status)?`<li class="by">Answered by ${esc(aiName(t.backend))}</li>`:""}</ul>`:""}`;}
   return h;
 }
 function card(a,from){
@@ -4152,10 +4178,12 @@ async function fillWeek(box){
 const SPEAK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 // Chat, before the first message: who you're talking to (the shortcuts sit above the field, in one place)
 function chatEmptyHTML(){   // a new chat greets you by name, and asks what a friend who knows you would ask (from memory)
+  const A=S.chatCtx;   // opened from a store, a travel or a food app: it asks first, and you just answer
+  if(A)return `<div class="ce ce-app">${siteBadge(A.site,56,A.name)}<p data-opener>${esc(A.ask)}</p><div class="ce-chips">${A.chips.map(c=>`<button class="chip" data-cechip="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`;
   const op=S.home?.opener||"";
   if(!S.home&&!chatEmptyHTML.asked){chatEmptyHTML.asked=1;api("/api/home").then(j=>{S.home=S.home||j;if(j.opener&&document.querySelector("#msgs .ce"))renderChat();}).catch(()=>{});}
   return `<div class="ce">${yolkee(72,"happy")}<h1>Hi${S.youName?", "+esc(S.youName):""}</h1>${op?`<p data-opener>${esc(op)}</p>`:`<p>What's on your mind?</p>`}</div>`;}
-function bindChatEmpty(){}
+function bindChatEmpty(){document.querySelectorAll("#msgs [data-cechip]").forEach(b=>b.onclick=()=>{input.value=b.dataset.cechip;submit();});}
 function hello(){
   const st=S.st||{};
   if(!st.onboarded&&S.online&&S.stFresh) return `<div class="hello">${yolkee(150,"happy")}<h1>Hi, I'm ${esc(name())}</h1><p>What should I call you?</p><button class="linkbtn" id="obRename">Rename</button></div>
@@ -4490,9 +4518,9 @@ function nyWrap(rowsHTML){   // For you: foldable; pinned rows grouped (and fold
     </div>`;}
 async function mailLogSheet(){   // everything screened today: kept for you, or filtered
   let d; try{d=await api("/api/mail-log");}catch(e){toast(e.message);return;}
-  const tag={kept:'<span class="ml-tag kept">For you</span>',filtered:'<span class="ml-tag">Filtered</span>',sorting:'<span class="ml-tag">Sorting…</span>'};
+  const tag={kept:'<span class="ml-tag kept">For you</span>',worth:'<span class="ml-tag worth">Worth a look</span>',filtered:'<span class="ml-tag">Filtered</span>',sorting:'<span class="ml-tag">Sorting…</span>'};
   const t=x=>new Date(x*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
-  sheet({title:"Today",left:"Done",body:`<p class="foot" style="padding-top:12px">${d.kept} for you · ${d.filtered} filtered${d.sorting?` · ${d.sorting} sorting`:""}</p>
+  sheet({title:"Today",left:"Done",body:`<p class="foot" style="padding-top:12px">${d.kept} for you · ${d.worth||0} worth a look · ${d.filtered} filtered${d.sorting?` · ${d.sorting} sorting`:""}</p>
     <div class="section"><div class="list">${d.items.length?d.items.map((e,i)=>{const src=e.src||"email",op=src==="email"?`data-mid="${esc(e.id)}"`:src==="text"?`data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:"";
       return `<div class="row ny-row"><${op?`button class="txt ny-open" ${op}`:'span class="txt"'}><b style="font-weight:${e.state==="kept"?600:400}">${esc(e.from||(src==="call"?"Missed call":"Message"))}</b><small>${esc(e.subject||e.why||"")}</small></${op?"button":"span"}><span class="val ml-r">${tag[e.state]||""}<small>${t(e.ts)}</small></span>${op?`<span class="ny-acts">${iconBtn(`data-lreply="${i}"`,"Reply",REPLY_I)}</span>`:""}</div>`;}).join("")
       :'<div class="row"><span class="txt"><b style="font-weight:400">Nothing new yet today</b></span></div>'}</div></div>`,
@@ -4571,7 +4599,7 @@ function reportRow(){const r=homeNow().report; if(!r||store.get("yolkee.repSeen"
 async function loadInbox(){
   const el=$("#v-inbox");
   if(!$("#needsYou")&&!S.watchStats) await loadImportant();
-  if(!$("#needsYou")){el.innerHTML=`<div class="large">Inbox</div><div id="inboxLive">${liveHTML()}</div><div id="needsYou">${needsYouHTML()}</div><div id="mailRec"></div><div id="sendFrom"></div>`;bindNeedsYou($("#needsYou"));}
+  if(!$("#needsYou")){el.innerHTML=`<div class="large">Inbox</div><div id="inboxLive">${liveHTML()}</div><div id="needsYou">${needsYouHTML()}</div><div id="worthLook"></div><div id="mailRec"></div><div id="sendFrom"></div>`;bindNeedsYou($("#needsYou"));paintWorth();}
   await Promise.all([loadImportant(),loadHome(),loadMailRec()]);
 }
 // Where today's messages came from. App icons are the real ones from your Mac; email services use their own site icon.
@@ -4912,9 +4940,10 @@ async function loadTravel(){
       <div class="tr-chips"><button data-tx="pack">🧳 Pack for me</button><button data-tx="weather">☀️ Weather</button><button data-tx="todo">📍 Things to do</button><button data-tx="eat">🍜 Where to eat</button><button data-tx="open">Details</button></div></div>`:""}
     ${up.length?`<div class="section">${secH("Coming Up")}<div class="list">${up.map(t=>edRow(`trip|${t.id}|${esc(t.title||t.place)}`,row(t))).join("")}</div></div>`:""}
     ${(T.apps||[]).length?`<div class="section" id="trApps">${secH("Book With")}<div class="list">${T.apps.map(a=>`<button class="row tap" data-trapp="${esc(a.id)}">${siteBadge(a.site,30,a.name)}
-        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span>${CHEV}</button>`).join("")}</div></div>`:""}
+        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span><span class="row-more" role="button" aria-label="More">···</span></button>`).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
-  el.querySelectorAll("[data-trapp]").forEach(b=>b.onclick=()=>travelAppSheet((T.apps||[]).find(a=>a.id===b.dataset.trapp)));
+  el.querySelectorAll("[data-trapp]").forEach(b=>b.onclick=e=>{const ap=(T.apps||[]).find(a=>a.id===b.dataset.trapp);
+    if(e.target.closest(".row-more"))travelAppSheet(ap);else appChat(ap,"travel");});
   $("#trQuiz").onclick=()=>travelQuiz(L);
   bindPrefs(el,"travel",L.prefs,L.suggest,()=>loadTravel());
   el.querySelectorAll("[data-trip]").forEach(b=>b.onclick=()=>tripSheet(b.dataset.trip));
@@ -5193,7 +5222,7 @@ function liveHTML(){   // today's count, live: how many came in, how many are fo
   const any=true;   // always show where things come from, even at zero
   return `<div class="ib-live"><div class="ib-top"><button class="ib-num" data-ibgo="all"><b id="ibSeen">${w.seen||0}</b><span>today</span></button>
       ${any?`<div class="ib-src">${[["mail","Email"],["messages","Messages"],["calls","Calls"]].map(([k,l])=>`<span class="ib-s" title="${l}">${srcIcon(k,34)}<b>${n3[k]}</b></span>`).join("")}</div>`:""}</div>
-    <div class="ib-split"><button class="ib-k" data-ibgo="kept"><i></i>${w.kept||0} for you</button><button data-ibgo="filtered">${w.filtered||0} filtered</button>${w.sorting?`<span class="ib-sort">${w.sorting} sorting…</span>`:""}</div>
+    <div class="ib-split"><button class="ib-k" data-ibgo="kept"><i></i>${w.kept||0} for you</button><button class="ib-w" data-ibgo="worth"><i></i>${w.worth||0} worth a look</button><button data-ibgo="filtered">${w.filtered||0} filtered</button>${w.sorting?`<span class="ib-sort">${w.sorting} sorting…</span>`:""}</div>
     <div class="ib-beat ${live&&w.mail_open!==false?"on":""}"><i></i>${w.mail_open===false?`Mail is closed on your Mac <button class="linkbtn" onclick="flip('keep_mail',true)">Open It</button>`:live?"Live":"Waiting for your Mac"}${when?" · "+esc(when):""}</div></div>`;}
 setInterval(()=>{const b=$("#inboxLive");if(b&&tab()==="inbox"&&S.watchStats)b.innerHTML=liveHTML();},30000);
 async function loadSendFrom(){   // which address your emails and texts go out from, and the choice when there's more than one
@@ -5213,24 +5242,46 @@ async function loadMailRec(){   // what was filtered stays folded away: one row,
   loadSendFrom();
   const box=$("#mailRec"); if(!box) return;
   let d; try{d=await api("/api/mail-log");}catch{return;}
-  S.mailRec=d; const n=(d.items||[]).filter(e=>e.state!=="kept").length;
+  S.mailRec=d; const n=(d.items||[]).filter(e=>e.state==="filtered").length;
   box.innerHTML=n?`<div class="section"><div class="list"><button class="row tap" id="mrOpen"><span class="txt"><b style="font-weight:400">Filtered today</b></span><span class="val">${n}</span>${CHEV}</button></div></div>`:"";
   const o=$("#mrOpen"); if(o) o.onclick=()=>filteredSheet();
 }
-// the counts at the top are doors: today → everything screened today, filtered → what was set aside, for you → For you
+// Worth a Look: from real people, matters, asks nothing. Under For you, five rows, then Show All
+const WL_MAX=5;
+function worthHTML(){const L=S.worth||[];if(!L.length)return "";
+  const row=m=>{const src=m.src||"email",who=esc(who0(m.from)||(src==="call"?"Missed call":"Message"));
+    const op=src==="email"?`button class="txt ny-open" data-mid="${esc(m.id)}"`:src==="text"?`button class="txt ny-open" data-th="${esc(m.handle||"")}" data-tw="${esc(m.from||"")}" data-tm="${msgIdOf(m.id)}"`:'span class="txt"';
+    return `<div class="row ny-row wl-row" data-wl="${esc(m.id)}"><${op}><b>${who}${m.ts?`<em class="ny-t">${nyWhen(m.ts)}</em>`:""}</b><small>${esc(m.why||m.subject||"")}</small></${op.split(" ")[0]}>
+      <span class="ny-acts">${src==="email"?iconBtn(`data-wlalways="${esc(m.id)}"`,"Always Tell Me",NUDGE_I):""}<button class="ny-done" data-wldone="${esc(m.id)}" aria-label="Done">✓</button></span></div>`;};
+  return `<div class="section ny wl"><div class="ny-h wl-h">Worth a Look<span class="ny-n">${L.length}</span></div>
+    <div class="list">${L.slice(0,WL_MAX).map(row).join("")}${L.length>WL_MAX?`<div class="wl-more" hidden>${L.slice(WL_MAX).map(row).join("")}</div>`:""}</div>
+    ${L.length>WL_MAX?`<button class="linkbtn wl-all" data-wlall>Show All</button>`:""}</div>`;}
+function paintWorth(){const box=$("#worthLook");if(!box)return;box.innerHTML=worthHTML();
+  box.querySelectorAll("[data-mid]").forEach(b=>{b.onclick=()=>openInMail(b.dataset.mid);mailLink(b.dataset.mid);});
+  box.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>textSheet(b.dataset.tw,b.dataset.th,null,b.dataset.tm));
+  const all=box.querySelector("[data-wlall]");if(all)all.onclick=()=>{box.querySelector(".wl-more").hidden=false;all.remove();};
+  const drop=id=>{S.worth=(S.worth||[]).filter(x=>x.id!==id);[...box.querySelectorAll("[data-wl]")].find(r=>r.dataset.wl===id)?.remove();if(!S.worth.length)box.innerHTML="";};
+  box.querySelectorAll("[data-wldone]").forEach(b=>b.onclick=()=>{const id=b.dataset.wldone;drop(id);post(`/api/mail-important/${encodeURIComponent(id)}/done`,{}).catch(()=>{});});
+  box.querySelectorAll("[data-wlalways]").forEach(b=>b.onclick=async()=>{const id=b.dataset.wlalways,m=(S.worth||[]).find(x=>x.id===id);
+    try{const j=await post(`/api/mail-important/${encodeURIComponent(id)}/always`,{});if(!j.ok)throw new Error("Couldn't find that email any more.");}catch(x){toast(x.message);return;}
+    toast(`You'll always hear about mail from ${who0(m?.from)||"them"}`,true);drop(id);loadImportant();});}
+// the counts at the top are doors: today → everything screened today, filtered → what was set aside, for you / worth a look → that list
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-ibgo]");if(!b)return;const k=b.dataset.ibgo;
   if(k==="kept"){document.querySelector("#needsYou")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
+  if(k==="worth"&&(S.worth||[]).length){document.querySelector("#worthLook")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
   if(!S.mailRec)try{S.mailRec=await api("/api/mail-log");}catch{}
-  filteredSheet(k==="all");});
-function filteredSheet(all){
-  const d=S.mailRec||{items:[]}, L=d.items.filter(e=>all||e.state!=="kept");
+  filteredSheet(k==="all"?"all":k==="worth"?"worth":"");});
+const TIER={kept:"For you",worth:"Worth a look",filtered:"Filtered",sorting:"Sorting…"};
+function filteredSheet(all){const wl=all==="worth";all=all===true||all==="all";   // all: everything today; "worth": today's Worth a Look
+  const d=S.mailRec||{items:[]}, L=d.items.filter(e=>all||e.state===(wl?"worth":"filtered"));
   const t=x=>new Date(x*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
   const ic={email:I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>'),text:I('<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/>'),call:I('<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>')};
   const who=e=>esc(e.from||(e.src==="call"?"Missed call":"Message"));
-  if(!L.length){toast(all?"Nothing came in today yet":"Nothing filtered today");return;}
-  sheet({title:all?"Today":"Filtered Today",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${L.map((e,i)=>`<div class="row ny-row ny-${esc(e.src||"email")}">
-      <${e.src==="email"?`button class="txt ny-open" data-mid="${esc(e.id)}"`:e.src==="text"?`button class="txt ny-open" data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:'span class="txt"'}><b style="font-weight:400"><span class="ny-ic">${ic[e.src]||ic.email}</span>${who(e)}<em class="ny-t">${t(e.ts)}</em></b><small>${esc([all&&e.state==="kept"?"For you":"",e.subject,e.why].filter(Boolean).join(" · "))}</small></${e.src==="email"||e.src==="text"?"button":"span"}>
-      <span class="ny-acts">${e.src==="email"&&e.state==="filtered"?iconBtn(`data-falways="${i}"`,"Always Tell Me",NUDGE_I):""}${e.src==="call"?(e.handle?iconBtn(`href="${esc(telOf(e.handle))}"`,"Call",CALL_I,"a"):""):iconBtn(`data-freply="${i}"`,"Reply",REPLY_I)}</span></div>`).join("")}</div></div>
+  if(!L.length){toast(all?"Nothing came in today yet":wl?"Nothing worth a look today":"Nothing filtered today");return;}
+  const tag=e=>all&&TIER[e.state]?`<span class="wl-tag t-${esc(e.state)}">${TIER[e.state]}</span>`:"";
+  sheet({title:all?"Today":wl?"Worth a Look Today":"Filtered Today",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${L.map((e,i)=>`<div class="row ny-row ny-${esc(e.src||"email")}">
+      <${e.src==="email"?`button class="txt ny-open" data-mid="${esc(e.id)}"`:e.src==="text"?`button class="txt ny-open" data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:'span class="txt"'}><b style="font-weight:400"><span class="ny-ic">${ic[e.src]||ic.email}</span>${who(e)}<em class="ny-t">${t(e.ts)}</em></b><small>${tag(e)}${esc([e.subject,e.why].filter(Boolean).join(" · "))}</small></${e.src==="email"||e.src==="text"?"button":"span"}>
+      <span class="ny-acts">${e.src==="email"&&(e.state==="filtered"||e.state==="worth")?iconBtn(`data-falways="${i}"`,"Always Tell Me",NUDGE_I):""}${e.src==="call"?(e.handle?iconBtn(`href="${esc(telOf(e.handle))}"`,"Call",CALL_I,"a"):""):iconBtn(`data-freply="${i}"`,"Reply",REPLY_I)}</span></div>`).join("")}</div></div>
     <p class="foot" style="padding:6px 20px 0">Tap the bell on an email to always hear about mail from that sender.</p>`,
     onOpen:sh=>{sh.querySelectorAll("[data-mid]").forEach(b=>{b.onclick=()=>openInMail(b.dataset.mid);mailLink(b.dataset.mid);});
       sh.querySelectorAll("[data-falways]").forEach(b=>b.onclick=async()=>{const e=L[+b.dataset.falways];if(!e)return;
@@ -5305,7 +5356,8 @@ async function noteDetail(id){
       sh.querySelectorAll("[data-at]").forEach(b=>b.onclick=e=>{e.preventDefault();const d=b.closest("details");if(d&&!d.open)d.open=true;playAt(+b.dataset.at);});
     }});
 }
-async function loadImportant(){const prev=S.watchStats?.seen;try{const j=await api("/api/mail-important");S.important=j.items||[];S.watchStats=j.stats||null;}catch{return;}
+async function loadImportant(){const prev=S.watchStats?.seen;try{const j=await api("/api/mail-important");S.important=j.items||[];S.worth=j.worth||[];S.watchStats=j.stats||null;}catch{return;}
+  paintWorth();
   arrivals(); updateBadges(); goPaint(); bindForYou(); loadCharges();
   const lv=$("#inboxLive"); if(lv){lv.innerHTML=liveHTML();if(prev!=null&&S.watchStats&&S.watchStats.seen>prev){const n=$("#ibSeen");n&&n.classList.add("bump");}}
   const box=$("#needsYou");if(box){box.innerHTML=needsYouHTML();bindNeedsYou(box);}}
@@ -6253,6 +6305,13 @@ async function askChat(prompt,label){
     S.sending=false;setChat(j.chat_id);S.chatNew=false;nav("#/chat/"+j.chat_id);memDrop?.("/api/chats");loadSideChats?.();return j.chat_id;}
   catch(e){S.sending=false;S.msgs=[];toast("Couldn't send: "+e.message);try{renderChat();}catch{}}
   finally{askChat.busy=false;}}
+/* tap a store, a travel or a food app: a new chat where Yolkee asks first; your answer goes with its question */
+const APP_ASK={store:a=>[`What are you looking for at ${a.name}?`,["Bestsellers","Something under $100","In my size"]],
+  travel:a=>[`Where to, and when? I'll search ${a.name}.`,["This weekend","Next month","Cheapest dates"]],
+  food:a=>[`What are you in the mood for? I'll look on ${a.name}.`,["Near me","Something quick","My usual"]]};
+function appChat(a,kind){if(!a)return;const [ask,chips]=APP_ASK[kind](a);
+  S.chatCtx={name:a.name,site:a.site||"",ask:`${ask}`,chips};setChat(null);S.chat=null;S.chatNew=true;S.msgs=[];
+  nav("#/chat/new");setTimeout(()=>{try{renderChat();}catch{}input.focus();},30);}
 async function submit(spoken,isVoice,label){
   const op=document.querySelector("#msgs .ce [data-opener]")?.textContent||"";   // the question a new chat opened with: your answer is to that
   let prompt=(typeof spoken==="string"?spoken:input.value).trim(); if(!prompt&&!S.atts.length) return;
@@ -6302,7 +6361,8 @@ async function submit(spoken,isVoice,label){
   try{
     const location=await Promise.race([LOC.now(),new Promise(r=>setTimeout(()=>r(null),1200))]).catch(()=>null);
     SND.play("sent");
-    const made=await post("/api/tasks",{prompt,chat_id:fresh?undefined:S.chatId||undefined,new_chat:fresh||undefined,main:!fresh&&!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||undefined,opener:op||undefined});
+    const app=S.chatCtx;S.chatCtx=null;                // the app's question (and which app) goes with your answer
+    const made=await post("/api/tasks",{prompt,chat_id:fresh?undefined:S.chatId||undefined,new_chat:fresh||undefined,main:!fresh&&!S.chatId||undefined,attachments:atts,location:location||undefined,voice:isVoice||undefined,label:label||(app?app.name:undefined),opener:(app?`${op} (Use ${app.name}${app.site?", "+app.site:""}.)`:op)||undefined});
     if((fresh||!S.chatId)&&made.chat_id){setChat(made.chat_id);if(!fresh)S.mainChat=S.mainChat||made.chat_id;S.chatNew=false;memDrop?.("/api/chats");history.replaceState(null,"","#/chat/"+made.chat_id);paint();}
     if(isVoice&&made?.id)S.voiceTasks.add(made.id);
     await loadChat();loadSideChats();
@@ -6866,12 +6926,15 @@ async function loadHealth(){
   $("#hxAdd2").onclick=()=>healthAddSheet();
   {const wa=$("#wtAsk");if(wa)wa.onclick=()=>wearAsk(d.wear);}
   clearTimeout(S.wtWait);if(d.wear?.waiting)S.wtWait=setTimeout(()=>{if(tab()==="health"&&!document.hidden)loadHealth();},60000);   // last night lands: here by itself
-  {const sn=$("#wtSyncNow"),ws=$("#wlSync");if(sn&&ws)sn.onclick=()=>ws.click();else if(sn)sn.onclick=async()=>{sn.disabled=true;
-    try{await post(`/api/health/wearables/${String(d.wear.source||"").toLowerCase()}/sync`,{});loadHealth();}catch(e){toast(e.message);sn.disabled=false;}};}
+  if(IS_PHONE&&wearScheme(d.wear?.source)){   // on the phone, syncing the ring IS opening its app: go there, and when you
+    const go=()=>{wearOpen(d.wear.source);};      // come back Yolkee pulls in what it brought
+    const sn=$("#wtSyncNow"),ws=$("#wlSync");if(sn)sn.onclick=go;if(ws){ws.setAttribute("aria-label",`Open ${d.wear.source}`);ws.onclick=go;}}
+  else{const sn=$("#wtSyncNow"),ws=$("#wlSync");if(sn&&ws)sn.onclick=()=>ws.click();else if(sn)sn.onclick=async()=>{sn.disabled=true;
+    try{await post(`/api/health/wearables/${String(d.wear.source||"").toLowerCase()}/sync`,{});loadHealth();}catch(e){toast(e.message);sn.disabled=false;}};
   {const ws=$("#wlSync");if(ws)ws.onclick=async()=>{ws.classList.add("spin");const pid=String(d.wear.source||"").toLowerCase(),was=d.wear.hr_at;   // bring the ring's latest in now
     try{await post(`/api/health/wearables/${pid}/sync`,{});const o=await api("/api/health/overview");
       if(o.wear?.hr_at===was)toast(`Up to date. Open the ${d.wear.source} app to sync your ring`);else toast("Synced",true);loadHealth();}
-    catch(e){toast(e.message);}ws.classList.remove("spin");};}
+    catch(e){toast(e.message);}ws.classList.remove("spin");};}}
   {const on=(WR.apps||[]).filter(a=>a.connected).map(a=>a.id);let seen=[];try{seen=JSON.parse(localStorage.getItem("yolkee.wearSeen")||"null");}catch{}   // just connected: say so
     const fresh=seen?on.filter(x=>!seen.includes(x)):[];try{localStorage.setItem("yolkee.wearSeen",JSON.stringify(on));}catch{}
     if(fresh.length){const nm=(WR.apps.find(a=>a.id===fresh[0])||{}).name||"It";try{confetti();}catch{}toast(`${nm} is connected 🎉`,true);}}
@@ -7022,7 +7085,7 @@ function wearToday(w,M){M=M||{};const v=w.values||{},u=w.usual||{},D=w.days||{},
   return `<div class="wt">
     <div class="wt-h"><span><b>Today</b><small>${esc(w.source)} · updated ${esc(wtAgo(w.synced))}</small></span><button class="wt-ask" id="wtAsk">Ask About Today</button></div>
     ${w.waiting?`<div class="wt-wait"><span class="tk-spin" aria-hidden="true"></span><span><b>Waiting for last night</b><small>Open the ${esc(w.source)} app and it arrives here by itself</small></span>
-      <button class="pill-btn" id="wtSyncNow">Sync</button></div>`:""}
+      <button class="pill-btn" id="wtSyncNow">${IS_PHONE&&wearScheme(w.source)?`Open ${esc(w.source)}`:"Sync"}</button></div>`:""}
     <div class="wt-top">${r!=null?`<div class="wt-ring ${tone}" style="--p:${Math.min(100,r)}"><b>${Math.round(r)}</b><small>${whoop?"Recovery":"Readiness"}</small></div>`:""}
       <div class="wt-grid">${tile("Last night",v.sleep!=null?wtHM(v.sleep):null,v.sleepscore!=null?`score ${Math.round(v.sleepscore)}`:"","","sleep")}
         ${tile("HRV",v.hrv!=null?`${Math.round(v.hrv)}<i>ms</i>`:null,vs("hrv"," ms"),u.hrv&&v.hrv<u.hrv*.8?"low":"","hrv")}
@@ -7069,6 +7132,13 @@ function wcSVG(vals,kind,col,avg){const W=160,H=54,P=3,got=vals.filter(x=>x!=nul
   return `<svg class="wc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${ay}" y2="${ay}" stroke="currentColor" stroke-dasharray="3 3" opacity=".25"/>${body}</svg>`;}
 function wearAsk(w){const v=w.values||{};const facts=Object.entries(v).map(([k,x])=>`${k} ${x}`).join(", ")+(w.hr?`, heart rate now ${w.hr}`:"");
   askChat(`My ${w.source} numbers for today: ${facts} (my usual: ${Object.entries(w.usual||{}).map(([k,x])=>`${k} ${x}`).join(", ")}). In a few short lines: how should I take today (training, work, sleep tonight), and one thing to watch. Keep it practical, not medical advice.`,"About my day");}
+/* the ring's own app: on the phone, opening it is how the ring syncs; back in Yolkee, the new numbers are fetched */
+const WEAR_APP={oura:"oura://",whoop:"whoop://"};
+function wearScheme(src){return WEAR_APP[String(src||"").toLowerCase()]||"";}
+function wearOpen(src){const u=wearScheme(src);if(!u)return;
+  document.addEventListener("visibilitychange",async function back(){if(document.hidden)return;document.removeEventListener("visibilitychange",back);
+    try{await post(`/api/health/wearables/${String(src).toLowerCase()}/sync`,{});}catch{}loadHealth();});
+  location.href=u;}
 /* ---------- Shopping: say what you want → top 6 products and what each store charges → pick → Yolkee buys
    (you approve the total on your phone) → watch it arrive ---------- */
 let SHOP={};
@@ -7273,9 +7343,10 @@ async function loadFood(){
       <button class="nb-act" id="fdPlan"><span class="nb-ai" style="background:#5e5ce6">${I(AA_SPARK)}</span><span><b>Plan Meals</b></span></button></div>
     ${foodToday(d.meals)}
     ${(d.apps||[]).length?`<div class="section" id="fdApps">${secH("Order With")}<div class="list">${d.apps.map(a=>`<button class="row tap" data-fdapp="${esc(a.id)}">${siteBadge(a.site,30,a.name)}
-        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span>${CHEV}</button>`).join("")}</div></div>`:""}
+        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span><span class="row-more" role="button" aria-label="More">···</span></button>`).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
-  el.querySelectorAll("[data-fdapp]").forEach(b=>b.onclick=()=>foodAppSheet((d.apps||[]).find(a=>a.id===b.dataset.fdapp)));
+  el.querySelectorAll("[data-fdapp]").forEach(b=>b.onclick=e=>{const ap=(d.apps||[]).find(a=>a.id===b.dataset.fdapp);
+    if(e.target.closest(".row-more"))foodAppSheet(ap);else appChat(ap,"food");});
   bindPrefs(el,"food",P,{},()=>loadFood());
   $("#fqGo").onclick=()=>foodQuiz();
   $("#fdLog").onclick=()=>quickMeal();
@@ -7580,7 +7651,7 @@ async function loadShopping(){
     ${US.length?`<div class="section">${secH("Order Again")}<div class="us-list">${US.slice(0,6).map(usCard).join("")}</div></div>`:""}
     ${srch.length?`<div class="section">${secH("Picks")}<div class="list">${srch.map(srRow).join("")}</div></div>`:""}
     <div class="section" id="shStores">${secH("Stores")}<div class="list">${(SH_ALL?SH_STORES:SH_STORES.slice(0,SH_FEW)).map(s=>`<button class="row tap" data-store="${esc(s.id)}">${siteBadge(s.site,30,s.name)}
-        <span class="txt"><b>${esc(s.name)}</b><small>${esc([s.site,s.can.includes("cart")?"Search and cart":"Search"].join(" · "))}</small></span>${CHEV}</button>`).join("")}
+        <span class="txt"><b>${esc(s.name)}</b><small>${esc([s.site,s.can.includes("cart")?"Search and cart":"Search"].join(" · "))}</small></span><span class="row-more" data-storemore="${esc(s.id)}" role="button" aria-label="More">···</span></button>`).join("")}
       ${!SH_ALL&&SH_STORES.length>SH_FEW?`<button class="row tap" id="shAllStores"><span class="txt"><b style="color:var(--tint)">Show All</b></span><span class="val">${SH_STORES.length}</span>${CHEV}</button>`:""}
       <button class="row tap add-row" id="shAddStore"><span class="txt"><b style="color:var(--tint)">Add a Store…</b></span>${CHEV}</button></div></div>
     ${pk.length||live.length?`<div class="section">${secH("Orders")}<div class="sh-cards">${live.map(o=>shSwipe(odCard(o),"o",o.id)).join("")}${pk.map(x=>shSwipe(pkCard(x),"p",x.id,x.status)).join("")}</div>
@@ -7589,7 +7660,8 @@ async function loadShopping(){
   $("#shQuiz").onclick=()=>shopQuiz(d);
   $("#shAddStore").onclick=()=>addStoreSheet();
   const all=$("#shAllStores");if(all)all.onclick=()=>{SH_ALL=true;loadShopping();};
-  el.querySelectorAll("[data-store]").forEach(b=>b.onclick=()=>storeSheet(SH_STORES.find(s=>s.id===b.dataset.store)));
+  el.querySelectorAll("[data-store]").forEach(b=>b.onclick=e=>{const st=SH_STORES.find(s=>s.id===b.dataset.store);
+    if(e.target.closest("[data-storemore]"))storeSheet(st);else appChat(st,"store");});
   bindPrefs(el,"shopping",d.prefs,d.suggest,()=>loadShopping());
   el.querySelectorAll("[data-srch]").forEach(r=>r.onclick=e=>{if(e.target.closest("[data-srm]"))return;const x=srch.find(y=>y.id===r.dataset.srch);if(!x)return;
     if(r.dataset.st==="ready")picksSheet(x.id);else if(r.dataset.st==="empty")shopGuide(x.q);});
@@ -9734,12 +9806,13 @@ function pplBdayText(p){if(!p)return;   // they matter: a happy-birthday text in
 function pplGift(p){shopGuide(`a gift for ${p.name}${(p.likes||[]).length?` (likes ${p.likes.slice(0,3).join(", ")})`:""}`);}
 /* your people: partner, children, parents… with what helps Yolkee book and plan for them; their private details
    (passport, date of birth…) go to the Keychain under their name, like yours, and the AI only sees they're saved */
-const CI_PRIV=["Date of birth","Passport number","Passport expiry","Known Traveler Number","Frequent flyer number"];
+const CI_PRIV=["Date of birth","Passport number","Passport expiry","Driver's license number","Known Traveler Number","Frequent flyer number"];
+const CI_READ=["Name on passport","Nationality","ID number","ID expiry","Name on ID","Driver's license expiry","Driver's license state","Name on driver's license"];   // what a scan can add, in order
 /* private details (yours or one of your people's): saved ones show only their last two characters; a tap shows
    the whole thing (Face ID first where it's on), with Copy, and it hides again after 30 seconds. Not saved: Add. */
-function privHTML(list,who,first){const by=Object.fromEntries((list||[]).map(x=>[x.what,x]));
-  const kinds=[...new Set([...CI_PRIV,"Name on passport","Nationality",...(list||[]).map(x=>x.what)])].filter(k=>by[k]||CI_PRIV.includes(k));
-  return `<div class="list ci-priv"><button type="button" class="row tap" data-pscan><span class="g-ic" style="background:#5e5ce6">${I(PASS_I)}</span><span class="txt"><b style="color:var(--tint)">Scan ${esc(first)} Passport</b></span></button>
+function privHTML(list){const by=Object.fromEntries((list||[]).map(x=>[x.what,x]));
+  const kinds=[...new Set([...CI_PRIV,...CI_READ,...(list||[]).map(x=>x.what)])].filter(k=>by[k]||CI_PRIV.includes(k));
+  return `<div class="list ci-priv">${scanRow("data-pscan")}
     ${kinds.map(k=>by[k]?`<div class="row pv-row" data-pvkey="${esc(by[k].key)}"><button type="button" class="txt pv-show" data-pvshow><b style="font-weight:400">${esc(k)}</b><small class="pv-val">${esc(by[k].hint)}</small></button>
         <button type="button" class="pill-btn pv-copy" hidden>Copy</button><button type="button" class="vc-try pv-more" data-pvmore aria-label="More">${I('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}</button></div>`
       :`<button type="button" class="row tap" data-pvadd="${esc(k)}"><span class="txt"><b style="font-weight:400">${esc(k)}</b></span><span class="val" style="color:var(--tint)">Add</span></button>`).join("")}</div>`;}
@@ -9762,25 +9835,27 @@ function privEdit(what,lab,after){sheet({title:what,right:"Save",body:`<div clas
     <input class="me-in" id="pvV" ${/date|expiry/i.test(what)?'type="date"':'autocomplete="off"'}></div>`,
   onOpen:e2=>setTimeout(()=>e2.querySelector("#pvV").focus(),150),
   onRight:async e2=>{const v=e2.querySelector("#pvV").value.trim();if(!v)return false;await post("/api/vault",{label:lab,value:v});toast("Saved to your Keychain",true);after?.();}});}
-function youSheet(Y,CI){sheet({title:Y?.name||"You",left:"Done",body:`<div class="me-box"><div class="me-sec">Your private details</div>${privHTML(Y?.private,"","Your")}</div>`,
-  onOpen:(el,close)=>{privBind(el,"",()=>{close();loadFriends();});el.querySelector("[data-pscan]").onclick=()=>{close();passportScan(CI,"me");};}});}
+function youSheet(Y,CI){sheet({title:Y?.name||"You",left:"Done",body:`<div class="me-box"><div class="me-sec">Your private details</div>${privHTML(Y?.private)}</div>`,
+  onOpen:(el,close)=>{privBind(el,"",()=>{close();loadFriends();});el.querySelector("[data-pscan]").onclick=()=>{close();idScan(CI,"me");};}});}
 const PASS_I='<rect x="5" y="3" width="14" height="18" rx="2.2"/><circle cx="12" cy="10" r="3.2"/><path d="M8.5 16.5h7"/>';
-/* a passport: one photo; the Mac reads the two lines at the bottom (every detail checked by its check digit),
-   guesses whose it is, and one tap saves it to the Keychain under that person. Nothing to type. */
-function passportScan(CI,forId){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";
-  inp.onchange=async()=>{const f=inp.files?.[0];if(!f)return;toast("Reading the passport…",true);
-    const fd=new FormData();fd.append("file",f,f.name||"passport.jpg");
+const scanRow=attr=>`<button type="button" class="row tap ci-scan" ${attr}><span class="g-ic" style="background:#5e5ce6">${I(PASS_I)}</span><span class="txt"><b style="color:var(--tint)">Scan an ID</b></span></button>`;
+/* an ID: one photo; the Mac reads it by code (a passport's or ID card's lines, every detail checked by its check
+   digit, or a driver's license's barcode), guesses whose it is, and one tap saves it to the Keychain under that
+   person. Nothing to type, and no AI sees it. */
+function idScan(CI,forId){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";
+  inp.onchange=async()=>{const f=inp.files?.[0];if(!f)return;toast("Reading the ID…",true);
+    const fd=new FormData();fd.append("file",f,f.name||"id.jpg");
     let j;try{const r=await fetch("/api/passport/read",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1"},body:fd});j=await r.json();if(!r.ok)throw new Error(j.error||"Couldn't read it");}
     catch(e){toast(e.message);return;}
-    passportConfirm(j.passport,forId==="me"?{kind:"me"}:forId?{kind:"person",id:forId}:j.whose,CI);};
+    idConfirm(j.passport,forId==="me"?{kind:"me"}:forId?{kind:"person",id:forId}:j.whose,CI);};
   inp.click();}
-function passportConfirm(p,whose,CI){const ppl=CI?.people||[];let to=whose.kind==="me"?"me":whose.kind==="person"?whose.id:"new",rel="";
+function idConfirm(p,whose,CI){const doc=p.doc||"Passport";const ppl=CI?.people||[];let to=whose.kind==="me"?"me":whose.kind==="person"?whose.id:"new",rel="";
   const R=(CI?.relations||["Partner","Spouse","Child","Mom","Dad","Parent","Sibling","Friend","Other"]);
   const kv=(k,v)=>v?`<div class="row"><span class="txt"><small>${esc(k)}</small><b style="font-weight:500">${esc(v)}</b></span></div>`:"";
   const fmt=d=>d?new Date(d+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
-  sheet({title:"Passport",right:"Save",body:`<div class="section" style="margin-top:12px"><div class="list">
-      ${kv("Name",p.name)}${kv("Passport number",p.number)}${kv("Nationality",p.nationality)}${kv("Date of birth",fmt(p.birth))}${kv("Expires",fmt(p.expiry))}</div>
-      ${p.complete?"":`<p class="foot">Some lines didn't read clearly. What's shown is what checked out.</p>`}</div>
+  sheet({title:doc,right:"Save",body:`<div class="section" style="margin-top:12px"><div class="list">
+      ${kv("Name",p.name)}${kv(doc==="ID card"?"ID number":doc+" number",p.number)}${kv("Nationality",p.nationality)}${kv("State",p.state)}${kv("Date of birth",fmt(p.birth))}${kv("Expires",fmt(p.expiry))}</div>
+      ${p.complete?"":`<p class="foot">Some details didn't read clearly. What's shown is what checked out.</p>`}</div>
     <div class="section"><h3>Whose</h3><div class="ci-rel" style="margin:0 16px">
       <button type="button" class="chip ${to==="me"?"on":""}" data-to="me">You</button>
       ${ppl.map(x=>`<button type="button" class="chip ${to===x.id?"on":""}" data-to="${esc(x.id)}">${esc(x.name.split(" ")[0])}</button>`).join("")}
@@ -9790,20 +9865,21 @@ function passportConfirm(p,whose,CI){const ppl=CI?.people||[];let to=whose.kind=
       el.querySelectorAll("[data-prel]").forEach(b=>b.onclick=()=>{rel=b.dataset.prel;el.querySelectorAll("[data-prel]").forEach(x=>x.classList.toggle("on",x===b));});},
     onRight:async()=>{const j=await post("/api/passport/save",{passport:p,to,relation:rel});
       toast(`Saved to your Keychain${j.who&&j.who!=="you"?` for ${j.who}`:""}`,true);if(tab()==="friends")loadFriends();}});}
-function circleSheet(c,rels){const o=c||{},R=rels||["Partner","Spouse","Child","Mom","Dad","Parent","Sibling","Friend","Other"];let rel=o.relation||"";
+function circleSheet(c,rels,CI){const o=c||{},R=rels||["Partner","Spouse","Child","Mom","Dad","Parent","Sibling","Friend","Other"];let rel=o.relation||"";
   const has=new Set(o.private||[]);
   sheet({title:c?o.name:"Add Someone",right:c?"Save":"Add",body:`<div class="me-box">
+      ${c?"":`<div class="list ci-scan-add">${scanRow('id="ciScan"')}</div>`}
       <div class="me-sec">Name</div><input class="me-in" id="ciN" value="${esc(o.name||"")}" placeholder="Their name" autocomplete="off">
       <div class="me-sec">They're your</div><div class="ci-rel">${R.map(r=>`<button type="button" class="chip ${r===rel?"on":""}" data-rel="${esc(r)}">${esc(r)}</button>`).join("")}</div>
-      ${c?`<div class="me-sec">Private details</div>${privHTML(o.private,o.name,esc(o.name.split(" ")[0])+"'s")}`:""}
+      ${c?`<div class="me-sec">Private details</div>${privHTML(o.private)}`:""}
       <div class="me-sec">Birthday</div><input class="me-in" id="ciB" type="date" value="${esc(/^\d{4}-/.test(o.birthday||"")?o.birthday:"")}">
       <div class="me-sec">Phone</div><input class="me-in" id="ciP" type="tel" value="${esc(o.phone||"")}" autocomplete="off">
       <div class="me-sec">Email</div><input class="me-in" id="ciE" type="email" value="${esc(o.email||"")}" autocomplete="off">
       <div class="me-sec">About them</div><textarea class="me-in" id="ciA" style="min-height:84px;font-family:var(--font)" placeholder="Allergic to shellfish. Aisle seat. Shoe size 8.">${esc(o.about||"")}</textarea>
       ${c?`<button type="button" class="row tap ci-del" id="ciDel"><span class="txt"><b style="color:var(--red)">Remove ${esc(o.name)}</b></span></button>`:""}</div>`,
     onOpen:(el,close)=>{el.querySelectorAll("[data-rel]").forEach(b=>b.onclick=()=>{rel=rel===b.dataset.rel?"":b.dataset.rel;el.querySelectorAll("[data-rel]").forEach(x=>x.classList.toggle("on",x.dataset.rel===rel));});
-      if(!c)setTimeout(()=>el.querySelector("#ciN").focus(),150);
-      if(c){privBind(el,o.name,()=>{close();loadFriends();});el.querySelector("[data-pscan]").onclick=()=>{close();passportScan({people:[o]},o.id);};}
+      if(!c){el.querySelector("#ciScan").onclick=()=>{close();idScan(CI);};setTimeout(()=>el.querySelector("#ciN").focus(),150);}
+      if(c){privBind(el,o.name,()=>{close();loadFriends();});el.querySelector("[data-pscan]").onclick=()=>{close();idScan({people:[o]},o.id);};}
       const dl=el.querySelector("#ciDel");if(dl)dl.onclick=()=>actionSheet({message:`Remove ${o.name}? Their private details are deleted too.`,actions:[
         {label:"Remove",style:"destructive",fn:async()=>{await del("/api/circle/"+o.id);close();loadFriends();}},{label:"Cancel",style:"cancel"}]});},
     onRight:async el=>{const v=k=>el.querySelector(k).value.trim();
@@ -9829,11 +9905,10 @@ async function loadFriends(){   // your people, right away: everyone you text, n
       ${!S.pplBdOpen?"":soon.map(p=>`<div class="row pp-row"><button class="txt pp-open" data-pb="${esc(p.key)}">${pplAv(p,40)}<span><b>${esc(p.name)}</b><small>${esc(bd(p))} · ${esc(bdayDate(p.birthday))}</small></span></button>
         <button class="pill-btn" data-pbtext="${esc(p.key)}">Text</button></div>`).join("")}</div></div>`:""}
     <div class="section" id="pplCircle">${secH("Important People")}<div class="list">
-      <button class="row tap" id="ciYou">${pplAv({name:CI.you?.name||"You"},40)}<span class="txt"><b>You</b><small>${esc(CI.you?.private?.length?`${CI.you.private.length} private detail${CI.you.private.length>1?"s":""} saved`:"Your passport and more")}</small></span>${CHEV}</button>
+      <button class="row tap" id="ciYou">${pplAv({name:CI.you?.name||"You"},40)}<span class="txt"><b>You</b><small>${esc(CI.you?.private?.length?`${CI.you.private.length} private detail${CI.you.private.length>1?"s":""} saved`:"Your IDs and more")}</small></span>${CHEV}</button>
       ${(CI.people||[]).map((c,i)=>`<button class="row tap" data-ci="${i}">${pplAv({name:c.name},40)}<span class="txt"><b>${esc(c.name)}</b>
         <small>${esc([c.relation,c.private?.length?`${c.private.length} private detail${c.private.length>1?"s":""} saved`:""].filter(Boolean).join(" · "))}</small></span>${CHEV}</button>`).join("")}
-      <button class="row tap" id="ciAdd"><span class="g-ic" style="background:var(--tint)">${I('<path d="M12 5v14M5 12h14"/>')}</span><span class="txt"><b style="color:var(--tint)">Add Someone</b></span></button>
-      <button class="row tap" id="ciPass"><span class="g-ic" style="background:#5e5ce6">${I(PASS_I)}</span><span class="txt"><b style="color:var(--tint)">Add from a Passport</b><small>Read on your Mac, the photo isn't kept</small></span></button></div></div>
+      <button class="row tap" id="ciAdd"><span class="g-ic" style="background:var(--tint)">${I('<path d="M12 5v14M5 12h14"/>')}</span><span class="txt"><b style="color:var(--tint)">Add Someone</b></span></button></div></div>
     <div class="section">${secH("Groups")}<div class="list">
       ${(P.groups||[]).map(g=>`<button class="row tap gp-row" data-gp="${esc(g.id)}">${gpAv(g)}<span class="txt"><b>${esc(g.name)}</b><small>${esc(g.members.map(m=>m.name.split(" ")[0]).join(", "))}</small></span>${CHEV}</button>`).join("")}
       <button class="row tap gp-row" id="pplGroup"><span class="g-ic" style="background:#34c759">${I('<circle cx="9" cy="9" r="3.2"/><circle cx="16.5" cy="10" r="2.6"/><path d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6M14.5 14.6c2.6-.3 4.9 1.2 5.6 4.4"/>')}</span><span class="txt"><b style="color:var(--tint)">New Group</b></span></button>
@@ -9861,8 +9936,7 @@ async function loadFriends(){   // your people, right away: everyone you text, n
   const cl=$("#pplClose");if(cl)cl.onclick=()=>{S.pplCloseOpen=!S.pplCloseOpen;loadFriends();};   // the people you text most: folded too
   const bk=$("#pplBook");if(bk)bk.onclick=()=>{S.pplBookOpen=!S.pplBookOpen;loadFriends();};   // everyone else in your Contacts: folded until you want them
   el.querySelectorAll("[data-ci]").forEach(b=>b.onclick=()=>circleSheet(CI.people[+b.dataset.ci],CI.relations));
-  {const a=$("#ciAdd");if(a)a.onclick=()=>circleSheet(null,CI.relations);}
-  {const pb=$("#ciPass");if(pb)pb.onclick=()=>passportScan(CI);}
+  {const a=$("#ciAdd");if(a)a.onclick=()=>circleSheet(null,CI.relations,CI);}
   {const yb=$("#ciYou");if(yb)yb.onclick=()=>youSheet(CI.you,CI);}
   {const gb=$("#pplGroup"),box=$("#gpInline");if(gb&&box)gb.onclick=()=>{const open=box.hidden;box.hidden=!open;gb.classList.toggle("on",open);
     if(open){const done=j=>{box.hidden=true;gb.classList.remove("on");if(j){toast(`✓ ${j.name} is ready`,true);nav("#/group/"+j.id);}};done.inline=true;
@@ -10603,11 +10677,6 @@ const SW=(id,on,dis)=>`<label class="switch" onclick="event.stopPropagation()"><
 function stepHead(n,title,done,sub){
   return `<div class="ed-h"><h3>${esc(title)}</h3></div>`;
 }
-function subRow(i){   // a subscription in the list: a switch once it works, a Sign In button until then
-  const p=i.actions.find(a=>a.primary);
-  const right=i.status==="ok"?SW("ai:"+i.id,i.on):p?`<button class="pill-btn fill" data-action="${p.action}" data-item="${i.id}">${esc(p.label)}</button>`:"";
-  return `<div class="row tap" data-sub="${i.id}">${ico(i.id)}<span class="txt"><b>${esc(i.title)}</b><small>${esc(i.detail)}</small><span class="use-mini" data-use="${i.id}"></span><div class="out" id="out-${i.id}"></div></span>${right}</div>`;
-}
 function macRow(i){
   const id=i.id==="power"?"keep_awake":i.id;
   return `<div class="row">${ico(i.id)}<span class="txt"><b>${esc(i.title)}</b>${i.detail?`<small>${esc(i.detail)}</small>`:""}<div class="out" id="out-${i.id}"></div></span>${SW(id,i.status==="ok")}</div>`;
@@ -10669,6 +10738,8 @@ const SIC={   // [tile colour, icon]
   claude:["#d97757",'<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>'],
   codex:["#111",'<path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 6.5l-3 11"/>'],
   apple:["linear-gradient(135deg,#ff7a59,#c45cf0 55%,#4f8cff)",'<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z"/>'],
+  cloud:["#0a84ff",'<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.2 9.5 4.3 4.3 0 0 0 7 18z"/>'],
+  local:["#34c759",'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9zM9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/>'],
   api:["#8e8e93",'<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>'],
   fast:["#ffb400",'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'],
   mail:["#1a8cff",'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>'],
@@ -10709,14 +10780,54 @@ function guide(o){   // {tile:[bg,svg,fg], title, sub, chips, steps:[[title,smal
     ${o.more?`<div class="hs-more">${o.more.map(([id,l])=>`<button id="${id}">${l}</button>`).join("<span>·</span>")}</div>`:""}</div>`;
 }
 const SIRI_I='<path d="M3 12c1.6-4 3.2-4 4.5 0s2.9 4 4.5 0 2.9-4 4.5 0 2.9 4 4.5 0"/>', SPARK_I='<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>';
+/* One cloud AI and at most one on this Mac (whichai.py): two rows, each opens a picker with one checkmark.
+   Everything goes to the cloud AI; nothing switches by itself. */
+const aiPick=()=>S.st?.ai_choice||{cloud:"",local:"",found:[]};
+const aiName=id=>(aiPick().found.find(f=>f.id===id)||{}).name||aiShort(id);
+const aiWhere=id=>(aiPick().found.find(f=>f.id===id)||{}).where||"cloud";
+function aiRows(){const c=aiPick();
+  return `<button class="row tap ai-one" id="cloudAi">${ico("cloud")}<span class="txt"><b>Cloud AI</b></span><span class="val">${esc(c.cloud?aiName(c.cloud):"None")}</span>${CHEV}</button>
+    <button class="row tap ai-one" id="localAi">${ico("local")}<span class="txt"><b>Local AI</b></span><span class="val">${esc(c.local?aiName(c.local):"Off")}</span>${CHEV}</button>`;}
+// the AI it'll use from now on: the server puts it in the cloud or the local slot by where it runs
+async function aiUse(id){await post("/api/settings",{default_ai:id});await loadState();}
+function aiPicker(kind){
+  const c=aiPick(), cur=c[kind], mine=c.found.filter(f=>f.where===kind), it=id=>(S.setup?.items||[]).find(i=>i.id===id);
+  const step=id=>{const i=it(id);return i&&i.status!=="ok"?(i.actions||[]).find(a=>a.primary):null;};   // still needs Sign In
+  // a plan you added that isn't on this Mac yet: listed with its next step (Install, Sign In)
+  const added=kind==="cloud"?["claude","codex"].map(it).filter(i=>i&&i.listed&&!mine.some(f=>f.id===i.id)):[];
+  const CK=`<span class="ai-ck">${I('<path d="M5 12.5l4.2 4.2L19 7"/>')}</span>`;
+  const icon=id=>ico(SIC[id]?id:kind==="local"?"local":"api");
+  const row=(id,nm,fact,right)=>`<button class="row tap ai-opt" data-pick="${esc(id)}">${icon(id)}<span class="txt"><b>${esc(nm)}</b>${fact?`<small>${esc(fact)}</small>`:""}</span>${right}</button>`;
+  const pill=(a,id)=>`<span class="pill-btn fill" data-step="${esc(a.action)}" data-item="${esc(id)}">${esc(a.label)}</span>`;
+  const rows=mine.map(f=>{const a=step(f.id);return row(f.id,f.name,f.fact,f.id===cur?CK:a?pill(a,f.id):"");})
+    .concat(added.map(i=>{const a=(i.actions||[]).find(x=>x.primary);return row(i.id,i.title,i.detail,a?pill(a,i.id):"");}))
+    .concat(kind==="local"?[row("off","Off","",cur?"":CK)]:[]);
+  sheet({title:kind==="cloud"?"Cloud AI":"Local AI",left:"Done",body:`
+    ${mine.length?`<p class="ai-found">Found on this Mac: ${esc(mine.map(f=>f.name).join(", "))}</p>`:""}
+    <div class="section"><div class="list">${rows.join("")}
+      <button class="row tap add-row" id="aiAdd"><span class="txt"><b style="color:var(--tint)">Add AI…</b></span></button></div></div>`,
+    onOpen:(sh,close)=>{
+      sh.querySelectorAll("[data-step]").forEach(b=>b.onclick=e=>{e.stopPropagation();close();runAction(b.dataset.step,"",b.dataset.item);});
+      sh.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{const id=b.dataset.pick;
+        if(id===cur&&id!=="off"){close();return aiDetail(id);}                 // the one in use: its usage, model, Remove
+        if(id==="off"&&!cur)return close();
+        const a=step(id)||(added.some(i=>i.id===id)?(it(id).actions||[]).find(x=>x.primary):null);if(a){close();return runAction(a.action,"",id);}
+        try{await post("/api/settings",id==="off"?{local_ai:""}:{[kind+"_ai"]:id});await loadState();close();renderSettings();
+          toast(id==="off"?"Local AI off":`Using ${aiName(id)}`,true);}catch(e){toast(e.message);}});
+      sh.querySelector("#aiAdd").onclick=()=>{close();setTimeout(()=>kind==="local"?localAiSheet((S.ai?.providers||[]).filter(p=>!p.configured)):addAiSheet(),320);};
+    }});
+}
+function aiDetail(id){
+  if(/^api:/.test(id)){const p=(S.ai?.providers||[]).find(x=>"api:"+x.id===id);return p&&providerSheet(p);}
+  const i=(S.setup?.items||[]).find(x=>x.id===id)||{actions:[],title:aiName(id)},sw=(i.actions||[]).find(a=>!a.primary);
+  actionSheet({title:i.title,actions:[{label:"Usage",fn:()=>usageSheet(id,i.title)}].concat(sw?[{label:sw.label,fn:()=>runAction(sw.action,"",id)}]:[]).concat(id==="claude"&&S.here?[{label:"Sign In with Terminal",fn:()=>runAction("login_claude_terminal","",id)}]:[]).concat([{label:"Remove",style:"destructive",fn:()=>flip("remove:"+id,false)},{label:"Cancel",style:"cancel"}])});
+}
 function renderSettings(){
   const D=S.dev||{};
   const s=S.setup, el=$("#setBox"), it=id=>s.items.find(i=>i.id===id); if(!el)return;
   // the last render's sections live in Profile's panels: clear them first, so every button below is wired to the new copy
   ["ai","devices","macset","thisdev","routines","help-upd"].forEach(k=>{const t=$("#pf-"+k);if(t&&t.querySelector("[data-pf]"))t.innerHTML="";});
-  const provs=S.ai.providers, apis=provs.filter(p=>p.configured);
-  const subs=["claude","codex","apple"].map(it).filter(Boolean), listed=subs.filter(i=>i.listed||S.adding===i.id);
-  const off=new Set(S.setup.ai_off||[]);
+  const provs=S.ai.providers;
   const live=S.st?.ais||[];
   const aiDone=live.length>0, link=it("tailscale")||{status:"",actions:[],detail:""}, linkDone=link.status==="ok";   // a setup list without one: no crash
   const mail=it("mail")||{status:""};
@@ -10725,13 +10836,10 @@ function renderSettings(){
 
     <div class="section step" data-pf="ai">${stepHead(1,"AI",aiDone,null)}
       <div class="list">
-        ${listed.map(i=>`<div class="swipe" data-swsub="${i.id}"><div class="front">${subRow(i)}</div><button class="del">Remove</button></div>`).join("")}
-        ${apis.map(p=>`<div class="swipe" data-swprov="${p.id}"><div class="front"><div class="row tap" data-prov="${p.id}">${ico("api")}<span class="txt"><b>${esc(p.name)}</b><small>${esc(p.model||"")}</small></span>${SW("ai:api:"+p.id,!off.has("api:"+p.id))}</div></div><button class="del">Remove</button></div>`).join("")}
-        <button class="row tap add-row" id="addAi"><span class="txt"><b style="color:var(--tint)">Add AI…</b></span></button>
+        ${aiRows()}
         ${live.length?`<div class="row">${ico("fast")}<span class="txt"><b>Quick Replies</b></span>${SW("fast_ai",S.st?.fast!==false)}</div>`:""}
         ${live.length?`<div class="row">${ico("mail")}<span class="txt"><b>Watch My Inbox</b></span>${SW("watch_mail",S.st?.watch_mail!==false)}</div>`:""}
         ${live.length?`<div class="row">${ico("keep")}<span class="txt"><b>Keep Mail Open</b></span>${SW("keep_mail",S.st?.keep_mail!==false)}</div>`:""}
-        ${live.length>1?`<button class="row tap" id="defAi">${ico("def")}<span class="txt"><b>Default</b></span><span class="val">${esc(S.st?.default_ai&&S.st.default_ai!=="auto"?aiShort(S.st.default_ai):"Automatic")}</span>${CHEV}</button>`:""}
       </div></div>
 
     <div class="section step" data-pf="devices">${stepHead(2,"Devices",linkDone,null)}
@@ -10769,11 +10877,7 @@ function renderSettings(){
     </div></div>`;
   el.querySelectorAll("[data-action]").forEach(b=>b.onclick=e=>{e.stopPropagation();runAction(b.dataset.action,b.dataset.arg,b.dataset.item,b);});
   el.querySelectorAll("[data-sw]").forEach(c=>c.onchange=()=>flip(c.dataset.sw,c.checked,c));
-  el.querySelectorAll("[data-prov]").forEach(b=>b.onclick=()=>providerSheet(provs.find(p=>p.id===b.dataset.prov)));
-  // swipe left on an AI to remove it; it goes back under Add AI (works for one you added but never signed in to)
-  el.querySelectorAll("[data-swsub]").forEach(w=>swipeable(w,async()=>{const id=w.dataset.swsub;if(S.adding===id){S.adding=null;S.signinStarted=false;}
-    await flip("remove:"+id,true);toast("Removed");}));
-  el.querySelectorAll("[data-swprov]").forEach(w=>swipeable(w,async()=>{try{await del("/api/ai/"+w.dataset.swprov);toast("Removed");S.setup=null;loadSettings();}catch(e){toast(e.message);}}));
+  $("#cloudAi").onclick=()=>aiPicker("cloud");$("#localAi").onclick=()=>aiPicker("local");
   const groups=devGroups(D);
   el.querySelectorAll("[data-devg]").forEach(b=>b.onclick=()=>deviceSheet(groups[+b.dataset.devg]));
   $("#macRow").onclick=()=>hostSheet({title:D.mac||"Your Mac",panels:["pf-macset"],
@@ -10782,11 +10886,6 @@ function renderSettings(){
       <p class="foot">Yolkee as before its first setup: everything it keeps on this Mac is removed.</p>`:"",
     onOpen:(el2,close)=>{el2.querySelector("#mdScreen").onclick=()=>{close();setTimeout(screenSheet,300);};
       const ov=el2.querySelector("#mdOver");if(ov)ov.onclick=()=>startOver(close);}});
-  fillUsage(el);
-  el.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>{const i=it(b.dataset.sub),sw=i.actions.find(a=>!a.primary);
-    actionSheet({title:i.title,actions:[{label:"Usage",fn:()=>usageSheet(i.id,i.title)}].concat(sw?[{label:sw.label,fn:()=>runAction(sw.action,"",i.id)}]:[]).concat(i.id==="claude"&&S.here?[{label:"Sign In with Terminal",fn:()=>runAction("login_claude_terminal","",i.id)}]:[]).concat([{label:"Remove",style:"destructive",fn:()=>flip("remove:"+i.id,false)},{label:"Cancel",style:"cancel"}])});});
-  $("#addAi").onclick=()=>addAiSheet(subs.filter(i=>!listed.includes(i)),provs.filter(p=>!p.configured));
-  const da=$("#defAi"); if(da) da.onclick=()=>actionSheet({title:"Default AI",actions:[{label:(S.st.default_ai==="auto"?"✓ ":"")+"Automatic",fn:()=>setDef("auto")}].concat(live.map(a=>({label:(S.st.default_ai===a?"✓ ":"")+aiLabel(a),fn:()=>setDef(a)}))).concat([{label:"Cancel",style:"cancel"}])});
   const ad=$("#addDevice"); if(ad) ad.onclick=addDeviceSheet;
   el.querySelectorAll("[data-node]").forEach(b=>b.onclick=()=>{const n=(S.nodes||[]).find(x=>x.id===b.dataset.node);
     if(n)nodeSheet(n,()=>{S.nodes=S.nodes.filter(x=>x.id!==n.id);renderSettings();});});
@@ -10930,7 +11029,7 @@ async function aiSetupFlow(id){
   for(let step=0;step<4&&alive;step++){
     let i;try{S.setup=await api("/api/setup");i=S.setup.items.find(x=>x.id===id);}catch(e){return set(`Couldn't reach your Mac`,e.message,"fail");}
     if(!i)return set(`${nm} isn't available here`,"","fail");
-    if(i.status==="ok"){set(`${nm} is ready`,"You can talk to it now.","done");try{await loadState();if(typeof loadSettings==="function"){S.setup=null;loadSettings();}}catch{}setTimeout(()=>{if(alive)closeIt();},1400);return;}
+    if(i.status==="ok"){set(`${nm} is ready`,"You can talk to it now.","done");try{await aiUse(id);if(typeof loadSettings==="function"){S.setup=null;loadSettings();}}catch{}setTimeout(()=>{if(alive)closeIt();},1400);return;}
     const a=(i.actions||[]).find(x=>x.primary)||(i.actions||[])[0];
     if(id==="apple"){closeIt();return appleAiSheet();}
     if(!a)return set(`${nm} needs a step on your Mac`,i.detail||"","fail");
@@ -10974,7 +11073,7 @@ async function localAiSheet(keys){
         try{let j=await post("/api/setup/action",{action:"local_ai",arg:tag});
           while(j.status==="running"){if(o){o.className="out warn";o.textContent=j.message||"Working…";}await new Promise(r=>setTimeout(r,1000));j=await api("/api/setup/jobs/"+j.id);}
           if(o){o.className="out "+(j.status==="done"?"ok":"bad");o.textContent=j.message||"";}
-          if(j.status==="done"){toast(`${tag} is ready`,true);S.setup=null;loadSettings();}
+          if(j.status==="done"){toast(`${tag} is ready`,true);await aiUse("api:ollama").catch(()=>{});S.setup=null;loadSettings();}
         }catch(e){if(o){o.className="out bad";o.textContent=e.message;}}
         btn&&(btn.disabled=false);};
       sh.querySelectorAll("[data-lainst]").forEach(b=>b.onclick=()=>install(b.dataset.lainst,"out-la-"+b.dataset.lainst.replace(/[^a-z0-9]/g,"")+(b.closest(".la-hero")?"x":""),b));
@@ -11020,7 +11119,6 @@ function jobSheet(j,item,retry){
     else{el.querySelector("#aifT").textContent=`Couldn't set up ${nm}`;el.querySelector("#aifS").textContent=j.message||"Something went wrong.";
       const g=el.querySelector("#aifGo");g.hidden=false;g.onclick=()=>{closeIt();if(retry)setTimeout(retry,300);};}})();
 }
-async function setDef(a){await post("/api/settings",{default_ai:a});await loadState();renderSettings();}
 async function runAction(action,arg,item,btn){
   if(action==="login_claude"||action==="login_codex") return signInSheet(action,item);
   if(action==="apple_guide") return appleAiSheet();

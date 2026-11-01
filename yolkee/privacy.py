@@ -79,8 +79,10 @@ def minimal(lines: list[str], reason: str) -> str:
     if not lines:
         return ""
     try:
-        from . import models, providers
-        pid = next((p for p in providers.configured() if models.is_local(providers.base_url(p))), None)
+        from . import models, providers, whichai
+        pid = whichai.local_model()                        # the Local AI you picked; with it Off, any model on this
+        if not pid:                                        # Mac still trims private notes (nothing leaves the Mac for it)
+            pid = next((p for p in providers.configured() if models.is_local(providers.base_url(p))), None)
         if not pid:
             return raw
         body = {"model": providers.model(pid), "max_tokens": 120, "messages": [
