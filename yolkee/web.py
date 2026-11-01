@@ -806,7 +806,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         import gzip
         import hashlib
         f = STATIC / "index.html"
-        color = (self.core.identity.fields().get("color") or "rainbow")
+        color = (self.core.identity.fields().get("color") or "yellow")
         mt = (f.stat().st_mtime, color)
         if self._page["mtime"] != mt:
             raw = f.read_bytes()
@@ -836,7 +836,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
     def warm_icons(self) -> None:
         """Make the Home Screen icons ahead of time, so adding Yolkee to the Home Screen shows Yolkee at once."""
         from . import icons
-        color = (self.core.identity.fields().get("color") or "rainbow")
+        color = (self.core.identity.fields().get("color") or "yellow")
         for name in ("apple-touch-icon.png", "icon-192.png", "icon-512.png"):
             try:
                 icons.recolor(name, color)
@@ -867,7 +867,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         """The Home Screen icon in the colour you picked (re-add Yolkee to the Home Screen to see a new colour)."""
         async def h(request: web.Request) -> web.Response:
             from . import icons
-            data = await asyncio.to_thread(icons.recolor, name, (self.core.identity.fields().get("color") or "rainbow"))
+            data = await asyncio.to_thread(icons.recolor, name, (self.core.identity.fields().get("color") or "yellow"))
             return web.Response(body=data, content_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
         return h
 

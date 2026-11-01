@@ -215,7 +215,7 @@ async function inviteAny(){   // the invite, already written: you pick who in Me
     try{await navigator.share(d);}catch{}return;}
   const a=document.createElement("a");a.href="sms:&body="+encodeURIComponent(j.text);a.rel="noopener";document.body.append(a);a.click();a.remove();}
 async function inviteImage(){   // a square card: your Yolkee (in its color) on a soft background
-  const im=await mascotImg(S.st?.agent?.color||"rainbow");if(!im)return null;
+  const im=await mascotImg(S.st?.agent?.color||"yellow");if(!im)return null;
   const c=document.createElement("canvas");c.width=c.height=900;const g=c.getContext("2d");
   g.fillStyle="#f4f6fb";g.fillRect(0,0,900,900);g.drawImage(im,210,120,480,480);
   g.fillStyle="#1d1d1f";g.textAlign="center";g.font="700 64px -apple-system, system-ui, sans-serif";g.fillText("Join me on Yolkee",450,700);

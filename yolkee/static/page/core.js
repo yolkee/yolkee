@@ -15,18 +15,18 @@ const PERSONAS={   // personality → colour and voice (rate, pitch)
   thoughtful:{name:"Thoughtful",c:["#e1e4ea","#9aa2b0","#69727f","#525a66"],sh:"80,90,105",v:[.92,.95]},
 };
 const COLORS={   // how it looks, picked by you; the icon, bubbles and header all follow it
+  yellow:{name:"Yellow",c:["#fff0b8","#ffd84d","#ffc21b","#f2a800"],sh:"230,165,0"},
   blue:{name:"Blue",c:["#9fd0ff","#4c94ff","#2a68f2","#2258e0"],sh:"34,88,224"},
   purple:{name:"Purple",c:["#e7d4ff","#b085ff","#8352ff","#6a35ea"],sh:"110,60,230"},
   pink:{name:"Pink",c:["#ffd6e5","#ff94b8","#f45d92","#de4479"],sh:"220,70,120"},
   orange:{name:"Orange",c:["#ffe0bf","#ffab5c","#ff8a1f","#ef6f00"],sh:"240,120,20"},
-  yellow:{name:"Yellow",c:["#fff0b8","#ffd84d","#ffc21b","#f2a800"],sh:"230,165,0"},
   green:{name:"Green",c:["#d4f7c9","#6fdc7a","#34c759","#239a43"],sh:"40,160,70"},
   rainbow:{name:"Rainbow",c:["#ffd1dc","#ffb86b","#7ed6a0","#7b8cff"],sh:"10,132,255",rainbow:["#ff6f8e","#ffa45e","#ffd54f","#72d39a","#5eaefc","#a283ff"]},
   gray:{name:"Gray",c:["#e1e4ea","#9aa2b0","#69727f","#525a66"],sh:"80,90,105"},
 };
 function persona(){return PERSONAS[S.st?.agent?.persona]||PERSONAS.calm;}
 function look(){let k=S.st?.agent?.color;if(!k)try{k=localStorage.getItem("yolkee.color")||"";}catch{}   // your color everywhere, even before the Mac answers
-  return COLORS[k==="teal"?"green":k]||COLORS.rainbow;}   // teal retired; rainbow is the default (it colors only Yolkee; everything else is one calm blue) (too close to green)
+  return COLORS[k==="teal"?"green":k]||COLORS.yellow;}   // teal retired (too close to green); yellow, a yolk, is the default
 const ACCENT={blue:"#2a68f2",purple:"#7a45f0",pink:"#e8457f",orange:"#f07a12",yellow:"#e39400",green:"#2aa84b",teal:"#2aa84b",rainbow:"#0a84ff",gray:"#5f6875"};
 function applyAccent(){   // your color is the app's color: buttons, links and your own messages (Rainbow keeps the calm blue)
   let k=S.st?.agent?.color;if(!k)try{k=localStorage.getItem("yolkee.color")||"";}catch{}
@@ -35,7 +35,7 @@ function applyAccent(){   // your color is the app's color: buttons, links and y
     R.setProperty("--tint-soft",`color-mix(in srgb, ${c} ${dark?26:12}%, ${dark?"#000":"#fff"})`);}
   else["--tint","--me","--me-ink","--tint-soft"].forEach(v=>R.removeProperty(v));   // the stylesheet's blue
   const m=document.querySelector('meta[name="theme-color"]');if(m&&!dark)m.setAttribute("content","#f6f6f3");   // the paper, same as the bottom
-  dockIcon(k||"rainbow");}
+  dockIcon(k||"yellow");}
 function dockIcon(k){   // on the Mac app: the Dock shows Yolkee in your color too (the window app swaps its icon)
   const h=window.webkit?.messageHandlers?.yolkeeMac;if(!h||S.dockColor===k)return;S.dockColor=k;
   fetch("/mac-icon.png?c="+encodeURIComponent(k),{credentials:"same-origin"}).then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;
@@ -352,7 +352,7 @@ async function ping(){const was=S.online,t0=Date.now();try{const ac=new AbortCon
 const TINTS={yellow:["#e07b00","#ff9f2e"],orange:["#ea6a00","#ff8c2e"],blue:["#2a68f2","#4c91ff"],purple:["#7a4af0","#a585ff"],
   pink:["#d93f74","#ff7aa5"],green:["#23964a","#4cc76a"],teal:["#23964a","#4cc76a"],rainbow:["#0a7aff","#409cff"],gray:["#5d6573","#a7aebb"]};
 function applyLook(){   // only when you chose an accent in Profile; otherwise the calm system blue
-  try{if(S.st?.agent)window.YOLKEE_NATIVE?.icon?.(S.st.agent.color||"rainbow");}catch{}   // iPhone app: the Home Screen icon follows
+  try{if(S.st?.agent)window.YOLKEE_NATIVE?.icon?.(S.st.agent.color||"yellow");}catch{}   // iPhone app: the Home Screen icon follows
   const k=S.st?.agent?.accent||""; if(!TINTS[k]){["--tint","--me","--tint-soft","--me-ink"].forEach(v=>document.documentElement.style.removeProperty(v));return;}
   const t=TINTS[k], dark=THEME.dark(), c=dark?t[1]:t[0];
   const r=document.documentElement.style, sh=(COLORS[k]||COLORS.yellow).sh;

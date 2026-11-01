@@ -189,7 +189,7 @@ function heart(g,x,y,sz,c){g.save();g.translate(x,y);g.scale(sz/30,sz/30);g.fill
 function sparkle(g,x,y,r,c){g.fillStyle=c;g.beginPath();g.moveTo(x,y-r);g.quadraticCurveTo(x,y,x+r,y);g.quadraticCurveTo(x,y,x,y+r);g.quadraticCurveTo(x,y,x-r,y);g.quadraticCurveTo(x,y,x,y-r);g.fill();}
 async function shareCard(f,i=0,story=false){   // 1080×1350 for posts and Moments; 1080×1920 for stories
   const W=1080,H=story?1920:1350,dy=story?285:0,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
-  const K=CARDS[i%CARDS.length], agent=f.name||"Yolkee", you=S.youName||"", col=f.color||"rainbow", body=(COLORS[col]||look()).c;
+  const K=CARDS[i%CARDS.length], agent=f.name||"Yolkee", you=S.youName||"", col=f.color||"yellow", body=(COLORS[col]||look()).c;
   const font=(w,sz)=>`${w} ${sz}px ui-rounded, "SF Pro Rounded", -apple-system, "Helvetica Neue", Arial, sans-serif`;
   let bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,K.bg[0]);bg.addColorStop(1,K.bg[1]);g.fillStyle=bg;g.fillRect(0,0,W,H);
   g.translate(0,dy);
@@ -326,7 +326,7 @@ async function loadYolkee(){
     $("#memTop").onclick=()=>memorySheet();
     $("#editName").onclick=renameSheet;
     $("#editPersona").onclick=()=>personaSheet(f.persona||"calm");
-    $("#editColor").onclick=()=>colorSheet(f.color||"rainbow");
+    $("#editColor").onclick=()=>colorSheet(f.color||"yellow");
     api("/api/voice/settings").then(v=>{S.voiceCfg=v;const e=$("#voiceVal");if(e)e.textContent=SND.set==="off"?"Sounds off":SND.sets[SND.set];}).catch(()=>{});
     $("#editVoice").onclick=()=>voiceSheet();
   }catch(e){el.innerHTML=`${failHTML(e)}`;failBind(el,()=>loadYolkee());}

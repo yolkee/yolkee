@@ -247,7 +247,7 @@ class Identity:
 
     # ---- identity fields ----
     def fields(self) -> dict:
-        out = {"name": "Yolkee", "vibe": "", "tagline": "", "hat": "beanie", "persona": "calm", "color": "rainbow"}
+        out = {"name": "Yolkee", "vibe": "", "tagline": "", "hat": "beanie", "persona": "calm", "color": "yellow"}
         for line in self.read("identity").splitlines():
             if ":" in line:
                 k, v = line.split(":", 1)

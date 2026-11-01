@@ -22,7 +22,7 @@ async function shareReport({eyebrow,headline=[],hero,stats=[],svg,advice,color="
   // Editorial, Apple-keynote style: a two-tone headline that says what happened, one hero number, a quiet chart, a few
   // facts, then a note from YOUR personal agent. Yolkee (the app) only signs it small at the bottom. 4:5, ready to post.
   const ag=S.st?.agent||{}, agName=ag.name&&ag.name!=="Yolkee"?ag.name:"", 
-    [pic,me,egg]=await Promise.all([svgImage(svg),mascotImg(ag.color||"rainbow").catch(()=>null),mascotImg("yellow").catch(()=>null)]);
+    [pic,me,egg]=await Promise.all([svgImage(svg),mascotImg(ag.color||"yellow").catch(()=>null),mascotImg("yellow").catch(()=>null)]);
   const K=2, W=540, P=40, SF='-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif', RD='ui-rounded,"SF Pro Rounded",'+SF;
   const INK="#111114", GREY="#86868b", BODY="#3a3a3c", LINE="rgba(0,0,0,.08)";
   const tr=(x,v)=>{try{x.letterSpacing=v;}catch{}};

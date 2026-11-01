@@ -78,7 +78,7 @@ def feed_url() -> str:
         return ""
     from . import icons                                    # a pink Yolkee updates to a pink Yolkee (latest-pink.json)
     c = icons.bundle_color()
-    return url.replace("latest.json", f"latest-{c}.json") if c != "rainbow" and url.endswith("latest.json") else url
+    return url.replace("latest.json", f"latest-{c}.json") if c != "yellow" and url.endswith("latest.json") else url
 
 
 def _v(s: str) -> tuple:

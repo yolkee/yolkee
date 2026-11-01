@@ -24,7 +24,7 @@ def test_identity_files(tmp_path):
     assert (tmp_path / "identity" / "SOUL.md").exists()
     assert idt.fields()["name"] == "Yolkee"
     idt.set_fields(name="Jarvis", vibe="dry humour")
-    assert idt.fields() == {"name": "Jarvis", "vibe": "dry humour", "tagline": "Your Mac does the work.", "hat": "beanie", "persona": "calm", "color": "rainbow"}
+    assert idt.fields() == {"name": "Jarvis", "vibe": "dry humour", "tagline": "Your Mac does the work.", "hat": "beanie", "persona": "calm", "color": "yellow"}
     assert idt.remember("Prefers hotels with free cancellation")[0]
     assert not idt.remember("prefers hotels with free cancellation")[0]       # no duplicates
     idt.remember("Lives in Boston")

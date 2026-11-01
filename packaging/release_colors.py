@@ -4,7 +4,7 @@
     python3 packaging/release_colors.py                 every colour
     python3 packaging/release_colors.py pink green      just these
 
-Each colour gets its own app icon, disk image (Yolkee-pink.dmg; Rainbow is plain Yolkee.dmg), update package
+Each colour gets its own app icon, disk image (Yolkee-pink.dmg; Yellow, the default, is plain Yolkee.dmg), update package
 (Yolkee-mac-pink.zip) and update feed (latest-pink.json), so a pink Yolkee also updates to a pink Yolkee. With a
 Developer ID set up (packaging/notarize.py), every image is signed and notarized. Upload everything in dist/.
 """
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-COLORS = ["rainbow", "blue", "purple", "pink", "orange", "yellow", "green", "gray"]   # Profile → Color, in its order
+COLORS = ["yellow", "blue", "purple", "pink", "orange", "green", "rainbow", "gray"]   # Profile → Color, in its order
 
 
 def main(picked: list[str]) -> int:

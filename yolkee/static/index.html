@@ -2593,7 +2593,7 @@ button.sh-card .sh-when small{white-space:normal;display:-webkit-box;-webkit-lin
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp"><svg class="yolkee idle" width="112" height="112" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="spb" cx=".36" cy=".28" r=".9"><stop offset="0" stop-color="#fff0b8"/><stop offset=".42" stop-color="#ffd84d"/><stop offset=".85" stop-color="#ffc21b"/><stop offset="1" stop-color="#f2a800"/></radialGradient></defs><ellipse class="shadow" cx="60" cy="109" rx="34" ry="3.6" fill="rgba(230,165,0,.18)"/><g class="whole"><g class="body"><path d="M60 20 C89 20 107 43 107 69 C107 93 87 105 60 105 C33 105 13 93 13 69 C13 43 31 20 60 20 Z" fill="url(#spb)"/><g class="eyes"><ellipse class="eye l" cx="48.5" cy="62" rx="4.6" ry="7.2" fill="#0e1424"/><ellipse class="eye r" cx="71.5" cy="62" rx="4.6" ry="7.2" fill="#0e1424"/></g></g></g></svg><div class="sp-bar"><i id="spBar"></i></div><div class="sp-txt" id="spTxt">Waking up…</div></div></div>
-<script>try{var yc=localStorage.getItem("yolkee.color")||"rainbow";if(yc!=="yellow"){var ye=document.querySelector("#splash svg.yolkee");if(ye)ye.style.visibility="hidden";
+<script>try{var yc=localStorage.getItem("yolkee.color")||"yellow";if(yc!=="yellow"){var ye=document.querySelector("#splash svg.yolkee");if(ye)ye.style.visibility="hidden";
   var ys={blue:"34,88,224",purple:"110,60,230",pink:"220,70,120",orange:"240,120,20",green:"40,160,70",rainbow:"10,132,255",gray:"80,90,105"}[yc];if(ys)document.documentElement.style.setProperty("--p-rgb",ys);}}catch(e){}</script>
 <script>
 // The loading screen never blocks the app: it goes when the app is ready, on any script error, and after 8 s at most.
@@ -2761,18 +2761,18 @@ const PERSONAS={   // personality → colour and voice (rate, pitch)
   thoughtful:{name:"Thoughtful",c:["#e1e4ea","#9aa2b0","#69727f","#525a66"],sh:"80,90,105",v:[.92,.95]},
 };
 const COLORS={   // how it looks, picked by you; the icon, bubbles and header all follow it
+  yellow:{name:"Yellow",c:["#fff0b8","#ffd84d","#ffc21b","#f2a800"],sh:"230,165,0"},
   blue:{name:"Blue",c:["#9fd0ff","#4c94ff","#2a68f2","#2258e0"],sh:"34,88,224"},
   purple:{name:"Purple",c:["#e7d4ff","#b085ff","#8352ff","#6a35ea"],sh:"110,60,230"},
   pink:{name:"Pink",c:["#ffd6e5","#ff94b8","#f45d92","#de4479"],sh:"220,70,120"},
   orange:{name:"Orange",c:["#ffe0bf","#ffab5c","#ff8a1f","#ef6f00"],sh:"240,120,20"},
-  yellow:{name:"Yellow",c:["#fff0b8","#ffd84d","#ffc21b","#f2a800"],sh:"230,165,0"},
   green:{name:"Green",c:["#d4f7c9","#6fdc7a","#34c759","#239a43"],sh:"40,160,70"},
   rainbow:{name:"Rainbow",c:["#ffd1dc","#ffb86b","#7ed6a0","#7b8cff"],sh:"10,132,255",rainbow:["#ff6f8e","#ffa45e","#ffd54f","#72d39a","#5eaefc","#a283ff"]},
   gray:{name:"Gray",c:["#e1e4ea","#9aa2b0","#69727f","#525a66"],sh:"80,90,105"},
 };
 function persona(){return PERSONAS[S.st?.agent?.persona]||PERSONAS.calm;}
 function look(){let k=S.st?.agent?.color;if(!k)try{k=localStorage.getItem("yolkee.color")||"";}catch{}   // your color everywhere, even before the Mac answers
-  return COLORS[k==="teal"?"green":k]||COLORS.rainbow;}   // teal retired; rainbow is the default (it colors only Yolkee; everything else is one calm blue) (too close to green)
+  return COLORS[k==="teal"?"green":k]||COLORS.yellow;}   // teal retired (too close to green); yellow, a yolk, is the default
 const ACCENT={blue:"#2a68f2",purple:"#7a45f0",pink:"#e8457f",orange:"#f07a12",yellow:"#e39400",green:"#2aa84b",teal:"#2aa84b",rainbow:"#0a84ff",gray:"#5f6875"};
 function applyAccent(){   // your color is the app's color: buttons, links and your own messages (Rainbow keeps the calm blue)
   let k=S.st?.agent?.color;if(!k)try{k=localStorage.getItem("yolkee.color")||"";}catch{}
@@ -2781,7 +2781,7 @@ function applyAccent(){   // your color is the app's color: buttons, links and y
     R.setProperty("--tint-soft",`color-mix(in srgb, ${c} ${dark?26:12}%, ${dark?"#000":"#fff"})`);}
   else["--tint","--me","--me-ink","--tint-soft"].forEach(v=>R.removeProperty(v));   // the stylesheet's blue
   const m=document.querySelector('meta[name="theme-color"]');if(m&&!dark)m.setAttribute("content","#f6f6f3");   // the paper, same as the bottom
-  dockIcon(k||"rainbow");}
+  dockIcon(k||"yellow");}
 function dockIcon(k){   // on the Mac app: the Dock shows Yolkee in your color too (the window app swaps its icon)
   const h=window.webkit?.messageHandlers?.yolkeeMac;if(!h||S.dockColor===k)return;S.dockColor=k;
   fetch("/mac-icon.png?c="+encodeURIComponent(k),{credentials:"same-origin"}).then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;
@@ -3098,7 +3098,7 @@ async function ping(){const was=S.online,t0=Date.now();try{const ac=new AbortCon
 const TINTS={yellow:["#e07b00","#ff9f2e"],orange:["#ea6a00","#ff8c2e"],blue:["#2a68f2","#4c91ff"],purple:["#7a4af0","#a585ff"],
   pink:["#d93f74","#ff7aa5"],green:["#23964a","#4cc76a"],teal:["#23964a","#4cc76a"],rainbow:["#0a7aff","#409cff"],gray:["#5d6573","#a7aebb"]};
 function applyLook(){   // only when you chose an accent in Profile; otherwise the calm system blue
-  try{if(S.st?.agent)window.YOLKEE_NATIVE?.icon?.(S.st.agent.color||"rainbow");}catch{}   // iPhone app: the Home Screen icon follows
+  try{if(S.st?.agent)window.YOLKEE_NATIVE?.icon?.(S.st.agent.color||"yellow");}catch{}   // iPhone app: the Home Screen icon follows
   const k=S.st?.agent?.accent||""; if(!TINTS[k]){["--tint","--me","--tint-soft","--me-ink"].forEach(v=>document.documentElement.style.removeProperty(v));return;}
   const t=TINTS[k], dark=THEME.dark(), c=dark?t[1]:t[0];
   const r=document.documentElement.style, sh=(COLORS[k]||COLORS.yellow).sh;
@@ -8171,7 +8171,7 @@ async function shareReport({eyebrow,headline=[],hero,stats=[],svg,advice,color="
   // Editorial, Apple-keynote style: a two-tone headline that says what happened, one hero number, a quiet chart, a few
   // facts, then a note from YOUR personal agent. Yolkee (the app) only signs it small at the bottom. 4:5, ready to post.
   const ag=S.st?.agent||{}, agName=ag.name&&ag.name!=="Yolkee"?ag.name:"", 
-    [pic,me,egg]=await Promise.all([svgImage(svg),mascotImg(ag.color||"rainbow").catch(()=>null),mascotImg("yellow").catch(()=>null)]);
+    [pic,me,egg]=await Promise.all([svgImage(svg),mascotImg(ag.color||"yellow").catch(()=>null),mascotImg("yellow").catch(()=>null)]);
   const K=2, W=540, P=40, SF='-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif', RD='ui-rounded,"SF Pro Rounded",'+SF;
   const INK="#111114", GREY="#86868b", BODY="#3a3a3c", LINE="rgba(0,0,0,.08)";
   const tr=(x,v)=>{try{x.letterSpacing=v;}catch{}};
@@ -9073,7 +9073,7 @@ function heart(g,x,y,sz,c){g.save();g.translate(x,y);g.scale(sz/30,sz/30);g.fill
 function sparkle(g,x,y,r,c){g.fillStyle=c;g.beginPath();g.moveTo(x,y-r);g.quadraticCurveTo(x,y,x+r,y);g.quadraticCurveTo(x,y,x,y+r);g.quadraticCurveTo(x,y,x-r,y);g.quadraticCurveTo(x,y,x,y-r);g.fill();}
 async function shareCard(f,i=0,story=false){   // 1080×1350 for posts and Moments; 1080×1920 for stories
   const W=1080,H=story?1920:1350,dy=story?285:0,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
-  const K=CARDS[i%CARDS.length], agent=f.name||"Yolkee", you=S.youName||"", col=f.color||"rainbow", body=(COLORS[col]||look()).c;
+  const K=CARDS[i%CARDS.length], agent=f.name||"Yolkee", you=S.youName||"", col=f.color||"yellow", body=(COLORS[col]||look()).c;
   const font=(w,sz)=>`${w} ${sz}px ui-rounded, "SF Pro Rounded", -apple-system, "Helvetica Neue", Arial, sans-serif`;
   let bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,K.bg[0]);bg.addColorStop(1,K.bg[1]);g.fillStyle=bg;g.fillRect(0,0,W,H);
   g.translate(0,dy);
@@ -9210,7 +9210,7 @@ async function loadYolkee(){
     $("#memTop").onclick=()=>memorySheet();
     $("#editName").onclick=renameSheet;
     $("#editPersona").onclick=()=>personaSheet(f.persona||"calm");
-    $("#editColor").onclick=()=>colorSheet(f.color||"rainbow");
+    $("#editColor").onclick=()=>colorSheet(f.color||"yellow");
     api("/api/voice/settings").then(v=>{S.voiceCfg=v;const e=$("#voiceVal");if(e)e.textContent=SND.set==="off"?"Sounds off":SND.sets[SND.set];}).catch(()=>{});
     $("#editVoice").onclick=()=>voiceSheet();
   }catch(e){el.innerHTML=`${failHTML(e)}`;failBind(el,()=>loadYolkee());}
@@ -9898,7 +9898,7 @@ async function inviteAny(){   // the invite, already written: you pick who in Me
     try{await navigator.share(d);}catch{}return;}
   const a=document.createElement("a");a.href="sms:&body="+encodeURIComponent(j.text);a.rel="noopener";document.body.append(a);a.click();a.remove();}
 async function inviteImage(){   // a square card: your Yolkee (in its color) on a soft background
-  const im=await mascotImg(S.st?.agent?.color||"rainbow");if(!im)return null;
+  const im=await mascotImg(S.st?.agent?.color||"yellow");if(!im)return null;
   const c=document.createElement("canvas");c.width=c.height=900;const g=c.getContext("2d");
   g.fillStyle="#f4f6fb";g.fillRect(0,0,900,900);g.drawImage(im,210,120,480,480);
   g.fillStyle="#1d1d1f";g.textAlign="center";g.font="700 64px -apple-system, system-ui, sans-serif";g.fillText("Join me on Yolkee",450,700);

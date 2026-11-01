@@ -97,13 +97,13 @@ def test_yolkee_keeps_the_colour_it_was_downloaded_in(tmp_path, monkeypatch):
     app = tmp_path / "Yolkee.app"
     (app / "Contents" / "Resources").mkdir(parents=True)
     monkeypatch.setenv("YOLKEE_APP", str(app))
-    assert icons.bundle_color() == "rainbow"                                      # no colour file: rainbow
+    assert icons.bundle_color() == "yellow"                                       # no colour file: yellow
     (app / "Contents" / "Resources" / "color").write_text("pink\n")
     assert icons.bundle_color() == "pink"
     monkeypatch.setenv("YOLKEE_UPDATE_FEED", "https://example.org/yolkee/latest.json")
     assert updater.feed_url() == "https://example.org/yolkee/latest-pink.json"    # a pink Yolkee updates to pink
     (app / "Contents" / "Resources" / "color").write_text("not-a-colour")
-    assert icons.bundle_color() == "rainbow" and updater.feed_url().endswith("/latest.json")
+    assert icons.bundle_color() == "yellow" and updater.feed_url().endswith("/latest.json")
 
 
 def test_a_meeting_link_in_the_title_becomes_the_join_button():

@@ -121,7 +121,7 @@ def build() -> Path:
     from make_icons import draw_yolkee, png_bytes
     sys.path.insert(0, str(ROOT))
     from yolkee.icons import TARGET, recolor_bytes
-    color = os.environ.get("YOLKEE_COLOR", "rainbow")      # the colour picked on the website (one download each)
+    color = os.environ.get("YOLKEE_COLOR", "yellow")      # the colour picked on the website (one download each)
     if color not in TARGET:
         raise SystemExit(f"YOLKEE_COLOR must be one of: {', '.join(TARGET)}")
     make_icns(recolor_bytes(png_bytes(draw_yolkee(1024, "mac", 1.0)), color), res / "AppIcon.icns")
@@ -150,7 +150,7 @@ def build() -> Path:
         "3. The Setup screen opens. Tap the buttons from top to bottom.\n\n"
         "Yolkee keeps running in the background. Open the app any time to see your chats.\n")
     print("3/3 zip")
-    out = DIST / ("Yolkee-mac.zip" if color == "rainbow" else f"Yolkee-mac-{color}.zip")
+    out = DIST / ("Yolkee-mac.zip" if color == "yellow" else f"Yolkee-mac-{color}.zip")
     out.unlink(missing_ok=True)
     if sys.platform == "darwin":                         # ditto keeps the signatures (a script's lives in its attributes)
         stage = DIST / ".zip"
@@ -174,7 +174,7 @@ def build() -> Path:
         sys.path.insert(0, str(ROOT))
         from yolkee.updater import payload_bytes
         info["sig"] = base64.b64encode(key.sign(payload_bytes(info))).decode()
-    (DIST / ("latest.json" if color == "rainbow" else f"latest-{color}.json")).write_text(json.dumps(info, indent=1) + "\n")
+    (DIST / ("latest.json" if color == "yellow" else f"latest-{color}.json")).write_text(json.dumps(info, indent=1) + "\n")
     return out
 
 

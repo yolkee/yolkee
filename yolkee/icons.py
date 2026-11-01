@@ -80,10 +80,10 @@ def recolor_bytes(raw: bytes, color: str) -> bytes:
 
 def bundle_color() -> str:
     """The colour this copy of Yolkee was downloaded in (picked on the website; written into the app when it's
-    built). Rainbow when there's no app (running from source)."""
+    built). Yellow, Yolkee's own colour, when there's no app (running from source)."""
     app = os.environ.get("YOLKEE_APP", "/Applications/Yolkee.app")
     try:
         c = (Path(app) / "Contents" / "Resources" / "color").read_text().strip()
-        return c if c in TARGET else "rainbow"
+        return c if c in TARGET else "yellow"
     except OSError:
-        return "rainbow"
+        return "yellow"

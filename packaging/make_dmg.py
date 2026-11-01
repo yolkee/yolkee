@@ -163,10 +163,10 @@ def tool(env: str, name: str) -> str:
 
 def build() -> Path:
     try:                                                 # one disk image per colour picked on the website
-        color = (DIST / "Yolkee.app" / "Contents" / "Resources" / "color").read_text().strip() or "rainbow"
+        color = (DIST / "Yolkee.app" / "Contents" / "Resources" / "color").read_text().strip() or "yellow"
     except OSError:
-        color = "rainbow"
-    out = DIST / ("Yolkee.dmg" if color == "rainbow" else f"Yolkee-{color}.dmg")
+        color = "yellow"
+    out = DIST / ("Yolkee.dmg" if color == "yellow" else f"Yolkee-{color}.dmg")
     out.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
