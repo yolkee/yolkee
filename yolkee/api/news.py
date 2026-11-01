@@ -176,7 +176,11 @@ class NewsRoutes:
                 if "pages" in request.query:
                     return web.json_response({"pages": await asyncio.to_thread(pdfpages.count, str(path)), "name": path.name})
                 png = await asyncio.to_thread(pdfpages.page_png, str(path), int(request.query["page"]), path.stat().st_mtime)
-            except (ValueError, ImportError, OSError):
+            except pdfpages.Unreadable as e:
+                log.info("pdf %s: %s", path.suffix, e)
+                return web.json_response({"pages": 0, "why": str(e)})
+            except (ValueError, ImportError, OSError) as e:
+                log.info("pdf page: %s", type(e).__name__)
                 png = b""
             if not png:
                 return web.Response(status=404, text="No such page.")

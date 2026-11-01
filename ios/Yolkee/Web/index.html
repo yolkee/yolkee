@@ -2650,6 +2650,11 @@ button.ib-num,.ib-split button{background:none;border:0;padding:0;font:inherit;c
 .ib-split button.ib-k{color:var(--tint)}
 /* Spending: look into a charge */
 .tx-look{margin-top:14px}
+/* Routines form: "When" in two roomy rows instead of five squeezed into one */
+#tkE{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:none;padding:0;box-shadow:none}
+#tkE button{background:var(--fill2);border-radius:12px;padding:11px 6px;box-shadow:none;white-space:nowrap}
+#tkE button[data-ev="meeting"]{grid-column:span 2}
+#tkE button.on{background:var(--cell);box-shadow:inset 0 0 0 2px var(--tint);font-weight:600}
 </style>
 </head>
 <body>
@@ -5930,9 +5935,9 @@ async function loadDrive(){
 }
 /* a PDF opens inside Yolkee: its pages drawn on the Mac, one picture each, with Done to go back (a phone's
    Home Screen app can't show a PDF itself: the screen just goes white) */
-async function pdfView(link,title){let n=0;
-  try{n=(await api(link+"?pages=1")).pages||0;}catch(e){toast(e.message);return;}
-  if(!n){toast("Couldn't open this PDF.");return;}
+async function pdfView(link,title){let n=0,why="";
+  try{const j=await api(link+"?pages=1");n=j.pages||0;why=j.why||"";}catch(e){toast(e.message);return;}
+  if(!n){toast(why||"Couldn't open this PDF.");return;}
   sheet({title,left:"Done",body:`<div class="pdf-pages">${Array.from({length:n},(_,i)=>`<img loading="lazy" alt="Page ${i+1}" src="${esc(link)}?page=${i+1}">`).join("")}</div>`});}
 /* ---------- Routines: what Yolkee does again on its own (jobs.py), the morning letter, and pages it watches ---------- */
 // Starters: one tap fills the form; nothing tied to one country's apps
@@ -5952,7 +5957,7 @@ function eventsPrompt(){const c=myCity()||"my city";
     `Only events that are new since you last told me; leave out ones already past or sold out. End with one line offering to register me for any of them.`;}
 const TK_DAY={mon:"Monday",tue:"Tuesday",wed:"Wednesday",thu:"Thursday",fri:"Friday",sat:"Saturday",sun:"Sunday"};
 const RT_NOTIFY=[["always","Always"],["important","If Important"],["never","Never"]], RT_ACT=[["ask","Ask First"],["do","Just Do It"]];
-const RT_EVERY=[["daily","Daily"],["weekdays","Weekdays"],["weekly","Weekly"],["hours","Hourly"],["meeting","Meetings"]];
+const RT_EVERY=[["daily","Daily"],["weekdays","Weekdays"],["weekly","Weekly"],["hours","Hourly"],["meeting","Before Meetings"]];
 const RT_IC='<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>';
 const SUN_IC='<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
 const tkTime=at=>{const [h,m]=(at||"09:00").split(":").map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}).replace(":00 "," ");};

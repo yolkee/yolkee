@@ -16,7 +16,7 @@ function eventsPrompt(){const c=myCity()||"my city";
     `Only events that are new since you last told me; leave out ones already past or sold out. End with one line offering to register me for any of them.`;}
 const TK_DAY={mon:"Monday",tue:"Tuesday",wed:"Wednesday",thu:"Thursday",fri:"Friday",sat:"Saturday",sun:"Sunday"};
 const RT_NOTIFY=[["always","Always"],["important","If Important"],["never","Never"]], RT_ACT=[["ask","Ask First"],["do","Just Do It"]];
-const RT_EVERY=[["daily","Daily"],["weekdays","Weekdays"],["weekly","Weekly"],["hours","Hourly"],["meeting","Meetings"]];
+const RT_EVERY=[["daily","Daily"],["weekdays","Weekdays"],["weekly","Weekly"],["hours","Hourly"],["meeting","Before Meetings"]];
 const RT_IC='<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>';
 const SUN_IC='<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
 const tkTime=at=>{const [h,m]=(at||"09:00").split(":").map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}).replace(":00 "," ");};

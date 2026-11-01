@@ -55,7 +55,7 @@ async function loadDrive(){
 }
 /* a PDF opens inside Yolkee: its pages drawn on the Mac, one picture each, with Done to go back (a phone's
    Home Screen app can't show a PDF itself: the screen just goes white) */
-async function pdfView(link,title){let n=0;
-  try{n=(await api(link+"?pages=1")).pages||0;}catch(e){toast(e.message);return;}
-  if(!n){toast("Couldn't open this PDF.");return;}
+async function pdfView(link,title){let n=0,why="";
+  try{const j=await api(link+"?pages=1");n=j.pages||0;why=j.why||"";}catch(e){toast(e.message);return;}
+  if(!n){toast(why||"Couldn't open this PDF.");return;}
   sheet({title,left:"Done",body:`<div class="pdf-pages">${Array.from({length:n},(_,i)=>`<img loading="lazy" alt="Page ${i+1}" src="${esc(link)}?page=${i+1}">`).join("")}</div>`});}

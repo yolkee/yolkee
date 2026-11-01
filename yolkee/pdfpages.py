@@ -8,16 +8,36 @@ from pathlib import Path
 MAX_W = 1400                                               # sharp on a phone, small enough to travel
 
 
+class Unreadable(Exception):
+    """macOS wouldn't let Yolkee read the file (an iCloud file not downloaded, or no permission): the reason, plain."""
+
+
 def count(path: str) -> int:
     import Quartz
-    doc = _doc(path)
-    return int(Quartz.CGPDFDocumentGetNumberOfPages(doc)) if doc else 0
+    return int(Quartz.CGPDFDocumentGetNumberOfPages(_doc(path)))
 
 
 def _doc(path: str):
+    """The PDF, from its file; if Quartz can't open it by name (iCloud, permissions), from its bytes read here, so a
+    refusal comes back as a reason instead of a blank."""
     import Quartz
-    from Foundation import NSURL
-    return Quartz.CGPDFDocumentCreateWithURL(NSURL.fileURLWithPath_(str(path)))
+    from Foundation import NSURL, NSData
+    doc = Quartz.CGPDFDocumentCreateWithURL(NSURL.fileURLWithPath_(str(path)))
+    if doc:
+        return doc
+    try:
+        raw = Path(path).read_bytes()
+    except PermissionError as e:
+        raise Unreadable("macOS isn't letting Yolkee read this file. Allow it in System Settings → Privacy & Security → "
+                         "Files and Folders → Yolkee (iCloud Drive), or Full Disk Access.") from e
+    except OSError as e:
+        raise Unreadable(f"Couldn't read this file on your Mac ({e.strerror or e}).") from e
+    if not raw.startswith(b"%PDF"):
+        raise Unreadable("This file isn't a PDF Yolkee can read.")
+    doc = Quartz.CGPDFDocumentCreateWithProvider(Quartz.CGDataProviderCreateWithCFData(NSData.dataWithBytes_length_(raw, len(raw))))
+    if not doc:
+        raise Unreadable("This PDF looks damaged or locked with a password.")
+    return doc
 
 
 @lru_cache(maxsize=24)
@@ -26,7 +46,7 @@ def page_png(path: str, n: int, mtime: float = 0.0) -> bytes:
     import Quartz
     from Foundation import NSMutableData
     doc = _doc(path)
-    if not doc or not 1 <= n <= Quartz.CGPDFDocumentGetNumberOfPages(doc):
+    if not 1 <= n <= Quartz.CGPDFDocumentGetNumberOfPages(doc):
         return b""
     page = Quartz.CGPDFDocumentGetPage(doc, n)
     box = Quartz.CGPDFPageGetBoxRect(page, Quartz.kCGPDFCropBox)
