@@ -3235,7 +3235,8 @@ const VIEWS={ok:new Set(["calendar","health","news","shopping","food","travel","
     const a=this.all();a[t]=h;try{store.set("yolkee.views",JSON.stringify(a));}catch{}},
   show(t){if(!this.ok.has(t)||DEV.off())return;const el=$("#v-"+t);if(!el||el.children.length)return;
     const h=this.all()[t];if(!h)return;el.innerHTML=h;el.classList.add("snap");
-    const mo=new MutationObserver(()=>{el.classList.remove("snap");mo.disconnect();});mo.observe(el,{childList:true});}};
+    const live=()=>{el.classList.remove("snap");mo.disconnect();clearTimeout(tm);};   // the last look shows at once but can't be
+    const mo=new MutationObserver(live);mo.observe(el,{childList:true,subtree:true});const tm=setTimeout(live,4000);}};   // tapped: until any part is fresh (or 4 s)
 addEventListener("pagehide",()=>{try{VIEWS.keep(tab());}catch{}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)try{VIEWS.keep(tab());}catch{}});   // a Home Screen app leaving
 function route(){
@@ -4611,7 +4612,7 @@ function reportRow(){const r=homeNow().report; if(!r||store.get("yolkee.repSeen"
 async function loadInbox(){
   const el=$("#v-inbox");
   if(!$("#needsYou")&&!S.watchStats) await loadImportant();
-  if(!$("#needsYou")){el.innerHTML=`<div class="large">Inbox</div><div id="inboxLive">${liveHTML()}</div><div id="needsYou">${needsYouHTML()}</div><div id="worthLook"></div><div id="mailRec"></div><div id="sendFrom"></div>`;bindNeedsYou($("#needsYou"));paintWorth();}
+  if(!$("#needsYou")||el.classList.contains("snap")){el.innerHTML=`<div class="large">Inbox</div><div id="inboxLive">${liveHTML()}</div><div id="needsYou">${needsYouHTML()}</div><div id="worthLook"></div><div id="mailRec"></div><div id="sendFrom"></div>`;bindNeedsYou($("#needsYou"));paintWorth();}
   await Promise.all([loadImportant(),loadHome(),loadMailRec()]);
 }
 // Where today's messages came from. App icons are the real ones from your Mac; email services use their own site icon.
@@ -4893,7 +4894,7 @@ const BROWSE_SITES=[["LinkedIn","https://www.linkedin.com/feed/","linkedin.com"]
 let NEWS={rss:{items:[],sources:[],suggested:[]},top:[]};
 async function loadNews(force){   // News = Yolkee's own research on the topics you pick (no feeds that can't open)
   const el=$("#v-news");
-  if(!el.querySelector("#brBox")){el.innerHTML=`<div class="large">News</div><div id="nwTop"></div><div id="podBox"></div><div id="brBox"></div><div style="height:28px"></div>`;}
+  if(!el.querySelector("#brBox")||el.classList.contains("snap")){el.innerHTML=`<div class="large">News</div><div id="nwTop"></div><div id="podBox"></div><div id="brBox"></div><div style="height:28px"></div>`;}
   loadBriefing();   // the stories come at once; your picks fill in beside them (never waiting on every feed)
   const r=await api("/api/news?only=prefs").catch(()=>({prefs:{}}));
   const top=el.querySelector("#nwTop"); if(tab()!=="news"||!top)return;

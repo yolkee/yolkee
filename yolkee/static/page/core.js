@@ -389,7 +389,8 @@ const VIEWS={ok:new Set(["calendar","health","news","shopping","food","travel","
     const a=this.all();a[t]=h;try{store.set("yolkee.views",JSON.stringify(a));}catch{}},
   show(t){if(!this.ok.has(t)||DEV.off())return;const el=$("#v-"+t);if(!el||el.children.length)return;
     const h=this.all()[t];if(!h)return;el.innerHTML=h;el.classList.add("snap");
-    const mo=new MutationObserver(()=>{el.classList.remove("snap");mo.disconnect();});mo.observe(el,{childList:true});}};
+    const live=()=>{el.classList.remove("snap");mo.disconnect();clearTimeout(tm);};   // the last look shows at once but can't be
+    const mo=new MutationObserver(live);mo.observe(el,{childList:true,subtree:true});const tm=setTimeout(live,4000);}};   // tapped: until any part is fresh (or 4 s)
 addEventListener("pagehide",()=>{try{VIEWS.keep(tab());}catch{}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)try{VIEWS.keep(tab());}catch{}});   // a Home Screen app leaving
 function route(){

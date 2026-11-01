@@ -387,7 +387,7 @@ function reportRow(){const r=homeNow().report; if(!r||store.get("yolkee.repSeen"
 async function loadInbox(){
   const el=$("#v-inbox");
   if(!$("#needsYou")&&!S.watchStats) await loadImportant();
-  if(!$("#needsYou")){el.innerHTML=`<div class="large">Inbox</div><div id="inboxLive">${liveHTML()}</div><div id="needsYou">${needsYouHTML()}</div><div id="worthLook"></div><div id="mailRec"></div><div id="sendFrom"></div>`;bindNeedsYou($("#needsYou"));paintWorth();}
+  if(!$("#needsYou")||el.classList.contains("snap")){el.innerHTML=`<div class="large">Inbox</div><div id="inboxLive">${liveHTML()}</div><div id="needsYou">${needsYouHTML()}</div><div id="worthLook"></div><div id="mailRec"></div><div id="sendFrom"></div>`;bindNeedsYou($("#needsYou"));paintWorth();}
   await Promise.all([loadImportant(),loadHome(),loadMailRec()]);
 }
 // Where today's messages came from. App icons are the real ones from your Mac; email services use their own site icon.

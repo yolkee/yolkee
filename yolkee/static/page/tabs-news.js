@@ -187,7 +187,7 @@ const BROWSE_SITES=[["LinkedIn","https://www.linkedin.com/feed/","linkedin.com"]
 let NEWS={rss:{items:[],sources:[],suggested:[]},top:[]};
 async function loadNews(force){   // News = Yolkee's own research on the topics you pick (no feeds that can't open)
   const el=$("#v-news");
-  if(!el.querySelector("#brBox")){el.innerHTML=`<div class="large">News</div><div id="nwTop"></div><div id="podBox"></div><div id="brBox"></div><div style="height:28px"></div>`;}
+  if(!el.querySelector("#brBox")||el.classList.contains("snap")){el.innerHTML=`<div class="large">News</div><div id="nwTop"></div><div id="podBox"></div><div id="brBox"></div><div style="height:28px"></div>`;}
   loadBriefing();   // the stories come at once; your picks fill in beside them (never waiting on every feed)
   const r=await api("/api/news?only=prefs").catch(()=>({prefs:{}}));
   const top=el.querySelector("#nwTop"); if(tab()!=="news"||!top)return;
