@@ -68,7 +68,6 @@ async function renderCal(){
     $("#calToday").onclick=()=>{CAL.month=null;CAL.sel=null;renderCal();};
     $("#calAdd").onclick=()=>newEventSheet(CAL.sel||ymd(new Date()));       // add to the day you're looking at
     const sh=$("#calShare"); if(sh) sh.onclick=()=>freeTimesSheet();
-    eventsRow(box);
     findTimeRows(box);
     const al=$("#calAllow"); if(al) al.onclick=()=>allowAllSheet();
   };
@@ -76,14 +75,6 @@ async function renderCal(){
   if(!d){try{d=await api(`/api/calendar?start=${ymd(first)}T00:00&end=${ymd(last)}T00:00`);}catch(e){d={events:[],allowed:true};}
     if(d.allowed!==false)CAL.cache[key]=d; if(ymd(CAL.month)===key)draw();}
 }
-/* events near you: a task that keeps going (jobs.py) checks Luma, Eventbrite and local calendars each morning and
-   tells you only what's new; until you have one, Calendar offers it in one tap */
-async function eventsRow(box){let J;try{J=(await api("/api/jobs")).jobs||[];}catch{return;}
-  if(!box.isConnected||box.querySelector("#calEvents"))return;
-  const have=J.find(j=>/^Events near me$/i.test(j.title));
-  box.insertAdjacentHTML("beforeend",`<div class="section" id="calEvents"><div class="list"><button class="row tap" id="calEv"><span class="txt"><b><span class="ny-ic">${I('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')}</span>Events Near ${esc(myCity()||"You")}</b>
-    <small>${have?esc(have.on?have.when:"Paused"):"New ones each morning"}</small></span>${CHEV}</button></div></div>`);
-  box.querySelector("#calEv").onclick=()=>have?nav("#/chat/"+have.chat_id):taskNew({...TASK_IDEAS.find(x=>x.p==="EVENTS"),p:eventsPrompt()});}
 /* group links: who replied and the time that suits the most people; Book asks Yolkee to put it on the calendar
    and email the invite (that still waits for your OK, like any email) */
 const gWhen=iso=>{const d=new Date(iso);return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})+", "+tm(d);};
@@ -442,7 +433,7 @@ async function loadAccounts(fresh){
   $("#gOpen").onclick=()=>googleSheet(d);
   $("#aConn").onclick=()=>connectionsSheet();
   $("#aChrome").onclick=()=>chromeSheet();chromeRow();
-  api("/api/connectors").then(j=>{const n=j.apps.filter(a=>a.connected).length,v=$("#aConnN");if(v)v.textContent=n?`${n} connected`:"";}).catch(()=>{});
+  api("/api/connectors").then(j=>{const n=j.apps.filter(a=>a.connected&&a.kind!=="store").length,v=$("#aConnN");if(v)v.textContent=n?`${n} connected`:"";}).catch(()=>{});
   if($("#lgImport"))$("#lgImport").onclick=importLoginsSheet;loadWallet();
   if($("#siteAdd"))$("#siteAdd").onclick=()=>sheet({title:"Add a Login",right:"Next",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
       <input class="inp" id="owU" type="url" inputmode="url" placeholder="e.g. chase.com" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div>`,

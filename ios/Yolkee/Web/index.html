@@ -2589,6 +2589,7 @@ a.lt.join-now{text-decoration:none;color:inherit}#homeMeeting:empty{display:none
 button.sh-card{display:block}button.sh-card>.sh-top{flex-wrap:wrap;align-items:center}
 button.sh-card .sh-when b{overflow-wrap:anywhere}
 button.sh-card .sh-when small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pod-play.pod-nudge{animation:podnudge .6s ease-in-out 3}@keyframes podnudge{50%{transform:scale(1.18)}}
 </style>
 </head>
 <body>
@@ -4490,7 +4491,8 @@ function srcIcon(k,sz){const m=(SRC_META[k]||SRC_META.mail)[1], f=SRC_FALL[k]||S
 
 /* ---------- the letter on Home: this morning's (until 2 PM) or tonight's, there to read when you open the app,
    with the morning show one tap away. Read it here; it's also in Chat ---------- */
-function meetingHTML(){const m=S.home?.meeting;if(!m||!m.join||(m.end&&new Date(m.end)<=Date.now()))return "";   // over: gone, a hard ruleconst st=new Date(m.start),mins=Math.round((st-Date.now())/6e4);
+function meetingHTML(){const m=S.home?.meeting;if(!m||!m.join||(m.end&&new Date(m.end)<=Date.now()))return "";   // over: gone, a hard rule
+  const st=new Date(m.start),mins=Math.round((st-Date.now())/6e4);
   const when=mins>1?`in ${mins} min`:mins>=-1?"starting now":"on now";
   return `<a class="lt join-now" href="${esc(m.join.url)}" target="_blank" rel="noopener"><span class="lt-row"><span class="lt-i join-ic">${I(VIDEO_I)}</span><span class="lt-t"><b>${esc(m.title)}</b><small>${esc(when)} · ${esc(m.join.app)}</small></span></span><span class="join-pill big"${m.join.register?" data-reg":""}>${m.join.register?"Register":"Join"}</span></a>`;}
 function letterHTML(){const r=homeNow().report;if(!r||!r.letter)return "";
@@ -4811,7 +4813,10 @@ async function loadTravel(){
     ${nx?`<div class="tr-next"><small>${esc(when(nx))}</small><h2>${esc(nx.place||nx.title)}</h2><p>${esc([tripDates(nx),sum(nx)].filter(Boolean).join(" · "))}</p>
       <div class="tr-chips"><button data-tx="pack">🧳 Pack for me</button><button data-tx="weather">☀️ Weather</button><button data-tx="todo">📍 Things to do</button><button data-tx="eat">🍜 Where to eat</button><button data-tx="open">Details</button></div></div>`:""}
     ${up.length?`<div class="section">${secH("Coming Up")}<div class="list">${up.map(t=>edRow(`trip|${t.id}|${esc(t.title||t.place)}`,row(t))).join("")}</div></div>`:""}
+    ${(T.apps||[]).length?`<div class="section" id="trApps">${secH("Book With")}<div class="list">${T.apps.map(a=>`<button class="row tap" data-trapp="${esc(a.id)}">${siteBadge(a.site,30,a.name)}
+        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span>${CHEV}</button>`).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
+  el.querySelectorAll("[data-trapp]").forEach(b=>b.onclick=()=>travelAppSheet((T.apps||[]).find(a=>a.id===b.dataset.trapp)));
   $("#trQuiz").onclick=()=>travelQuiz(L);
   bindPrefs(el,"travel",L.prefs,L.suggest,()=>loadTravel());
   el.querySelectorAll("[data-trip]").forEach(b=>b.onclick=()=>tripSheet(b.dataset.trip));
@@ -4821,6 +4826,13 @@ async function loadTravel(){
     askChat({weather:`What will the weather be like in ${pl} for my trip (${dt})? What should I wear?`,
       todo:`What are the best things to do in ${pl} during my trip (${dt})? Fit them to my travel preferences and what's already booked; a short list, with where each one is.`,
       eat:`Where should I eat in ${pl} (${dt})? Fit my food preferences and allergies; a few places near where I'm staying, with what to order.`}[k],b.textContent.replace(/^\S+\s/,"")+" · "+pl);});
+}
+// a travel app your AI searches directly (preset.py): what it does, use it, or remove it (it won't come back by itself)
+function travelAppSheet(a){if(!a)return;
+  actionSheet({message:`${a.name} · ${a.about}`,actions:[
+    {label:`Search ${a.name}`,fn:()=>{S.compOpen=true;compSync();input.value=`With ${a.name}, find `;setTimeout(()=>{input.focus();input.setSelectionRange(input.value.length,input.value.length);},30);}},
+    {label:"Remove",style:"destructive",fn:async()=>{try{await post(`/api/connectors/${encodeURIComponent(a.id)}/disconnect`,{});memDrop("/api/connectors");loadTravel();}catch(e){toast(e.message);}}},
+    {label:"Cancel",style:"cancel"}]});
 }
 async function packAI(id,btn){   // ✨ Yolkee writes the packing list; then the trip opens on it
   const was=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="Packing…";}
@@ -5452,8 +5464,9 @@ async function otherApps({load,redraw,connect,apps}){
 }
 async function connectionsSheet(){
   let apps=[], sh=null;
-  const load=async(fast)=>{try{const j=fast?await apiFast("/api/connectors",n=>{apps=n.apps||[];redraw();}):await api("/api/connectors");
-      if(!fast)MEM["/api/connectors"]={v:j,js:JSON.stringify(j),t:Date.now()};apps=j.apps||[];apps.forEach(a=>APP_COLORS[a.id]=a.color);}catch(e){toast(e.message);}};
+  const mine=L=>(L||[]).filter(a=>a.kind!=="store");   // stores live in Shopping → Stores
+  const load=async(fast)=>{try{const j=fast?await apiFast("/api/connectors",n=>{apps=mine(n.apps);redraw();}):await api("/api/connectors");
+      if(!fast)MEM["/api/connectors"]={v:j,js:JSON.stringify(j),t:Date.now()};apps=mine(j.apps);apps.forEach(a=>APP_COLORS[a.id]=a.color);}catch(e){toast(e.message);}};
   await load(true);
   const tile=a=>`<button class="app-tile" data-conn="${esc(a.id)}">${appBadge(a.id,a.name,58,a.color)}${a.connected&&!a.needs_sign_in?'<i class="app-on">✓</i>':a.needs_sign_in?'<i class="app-on warn">!</i>':""}<b>${esc(a.name)}</b></button>`;
   const body=()=>{const here=apps.filter(a=>a.auth==="local"), on=apps.filter(a=>a.auth!=="local"&&(a.connected||a.needs_sign_in)), off=apps.filter(a=>a.auth!=="local"&&!a.connected&&!a.needs_sign_in);
@@ -5782,7 +5795,7 @@ const DRV_IC={folder:['#0a84ff','<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1
   zip:['#8e8e93','<path d="M7 3h10v18H7z"/><path d="M12 5v2M12 9v2M12 13v2"/>'],file:['#8e8e93','<path d="M7 3h7l4 4v14H7z"/>']};
 function drvIcon(k){const [c,p]=DRV_IC[k]||DRV_IC.file;return `<span class="drv-ic" style="background:${c}">${I(p)}</span>`;}
 function drvSize(n){return !n?"":n<1024?`${n} B`:n<1048576?`${Math.round(n/1024)} KB`:n<1073741824?`${(n/1048576).toFixed(1)} MB`:`${(n/1073741824).toFixed(1)} GB`;}
-function drvWhen(t){const d=new Date(t*1000),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})
+function drvWhen(t){if(!t)return "";const d=new Date(t*1000),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})
   :d.getFullYear()===n.getFullYear()?d.toLocaleDateString("en-US",{month:"short",day:"numeric"}):d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});}
 function drvRow(it,where){const sub=it.dir?"Folder":[drvWhen(it.mtime),it.cloud?"In iCloud, not downloaded":drvSize(it.size),where&&it.path.includes("/")?it.path.split("/").slice(0,-1).join(" › "):""].filter(Boolean).join(" · ");
   return `<div class="row tap drv-row" data-drv="${esc(it.path)}" data-dir="${it.dir?1:""}" data-link="${esc(it.link||"")}" role="button" tabindex="0">${drvIcon(it.kind)}
@@ -7330,8 +7343,10 @@ const AA_PAGES={
 // a line Yolkee noticed, under a page's title (with one tap to ask about it)
 function pageNote(line,act){if(!line)return "";AA_REG.pgNote=act;return `<p class="aa-note pg-note">${line}${act?`<button type="button" data-pgn>${esc(act.label)}</button>`:""}</p>`;}
 document.addEventListener("click",e=>{if(e.target.closest?.("[data-pgn]"))AA_REG.pgNote?.fn();});
-/* stores that answer AI assistants (a Shopify store's catalog and cart): added by their website (stores.py) */
-let SH_STORES=[];
+/* stores that answer AI assistants (a Shopify store's catalog and cart): many come connected (preset.py), others are
+   added by their website (stores.py) */
+let SH_STORES=[], SH_ALL=false;
+const SH_FEW=5;                                          // the first few; Show All for the rest
 function addStoreSheet(){
   sheet({title:"Add a Store",left:"Cancel",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
       <input class="inp" id="stSite" type="url" placeholder="shop.example.com" autocomplete="off" autocapitalize="off"></div>
@@ -7377,14 +7392,16 @@ async function loadShopping(){
     ${prefsCard("shopping",d.prefs,d.learned,d.suggest)}
     ${US.length?`<div class="section">${secH("Order Again")}<div class="us-list">${US.slice(0,6).map(usCard).join("")}</div></div>`:""}
     ${srch.length?`<div class="section">${secH("Picks")}<div class="list">${srch.map(srRow).join("")}</div></div>`:""}
-    <div class="section" id="shStores">${secH("Stores")}<div class="list">${(SH_STORES||[]).map(s=>`<button class="row tap" data-store="${esc(s.id)}">${siteBadge(s.site,30)}
+    <div class="section" id="shStores">${secH("Stores")}<div class="list">${(SH_ALL?SH_STORES:SH_STORES.slice(0,SH_FEW)).map(s=>`<button class="row tap" data-store="${esc(s.id)}">${siteBadge(s.site,30,s.name)}
         <span class="txt"><b>${esc(s.name)}</b><small>${esc([s.site,s.can.includes("cart")?"Search and cart":"Search"].join(" · "))}</small></span>${CHEV}</button>`).join("")}
-      <button class="row tap add-row" id="shAddStore"><span class="txt"><b style="color:var(--tint)">Add a Store…</b><small>${SH_STORES.length?"":`Shops that answer AI assistants: ${esc(name())} searches them directly`}</small></span>${CHEV}</button></div></div>
+      ${!SH_ALL&&SH_STORES.length>SH_FEW?`<button class="row tap" id="shAllStores"><span class="txt"><b style="color:var(--tint)">Show All</b></span><span class="val">${SH_STORES.length}</span>${CHEV}</button>`:""}
+      <button class="row tap add-row" id="shAddStore"><span class="txt"><b style="color:var(--tint)">Add a Store…</b></span>${CHEV}</button></div></div>
     ${pk.length||live.length?`<div class="section">${secH("Orders")}<div class="sh-cards">${live.map(o=>shSwipe(odCard(o),"o",o.id)).join("")}${pk.map(x=>shSwipe(pkCard(x),"p",x.id,x.status)).join("")}</div>
       <p class="sh-hint">${IS_PHONE?"Swipe right when it's here, left if it isn't":"Right-click an order when it's here, or if it isn't"}</p></div>`:""}
     <div style="height:28px"></div>`;
   $("#shQuiz").onclick=()=>shopQuiz(d);
   $("#shAddStore").onclick=()=>addStoreSheet();
+  const all=$("#shAllStores");if(all)all.onclick=()=>{SH_ALL=true;loadShopping();};
   el.querySelectorAll("[data-store]").forEach(b=>b.onclick=()=>storeSheet(SH_STORES.find(s=>s.id===b.dataset.store)));
   bindPrefs(el,"shopping",d.prefs,d.suggest,()=>loadShopping());
   el.querySelectorAll("[data-srch]").forEach(r=>r.onclick=e=>{if(e.target.closest("[data-srm]"))return;const x=srch.find(y=>y.id===r.dataset.srch);if(!x)return;
@@ -8857,18 +8874,21 @@ async function loadPodcast(){
   const pb=box.querySelector("#podPlay");if(pb&&ep)pb.onclick=()=>podToggle(ep);
   const bar=box.querySelector(".pod-bar");if(bar&&ep)bar.onclick=e=>{const a=POD.audio;if(!a||a.dataset.date!==ep.date||!a.duration)return;const r=bar.getBoundingClientRect();a.currentTime=a.duration*(e.clientX-r.left)/r.width;};
   clearTimeout(POD.t);if(d.making)POD.t=setTimeout(()=>{if(["news","feed"].includes(tab()))loadPodcast();},15000);
-  if(ep&&/[?&]play=1/.test(location.hash)&&!POD.auto){POD.auto=1;podToggle(ep);}
+  if(ep&&/[?&]play=1/.test(location.hash)&&!POD.auto){POD.auto=1;podToggle(ep,true);}
 }
 function podWait(on){POD.wait=on;document.querySelectorAll("#podPlay,#ltShow,#lsShow").forEach(b=>b.classList.toggle("pod-wait",on));}   // tapped: loading, so a second tap doesn't look like nothing
-function podFail(why){podWait(false);clientLog("morning show: "+why);toast("Couldn't play the show. Try again in a moment.");}
-function podToggle(ep){let a=POD.audio;
+function podFail(why,auto){podWait(false);clientLog("morning show: "+why);
+  if(auto&&/NotAllowed/.test(why)){const b=$("#podPlay");if(b){b.classList.add("pod-nudge");setTimeout(()=>b.classList.remove("pod-nudge"),2400);}toast("Tap ▶ to listen",true);return;}   // the iPhone won't start sound without a tap
+  toast("Couldn't play the show. Try again in a moment.");}
+function podToggle(ep,auto){let a=POD.audio;
   if(!a){a=POD.audio=new Audio();a.preload="auto";a.addEventListener("timeupdate",()=>{const b=$("#podBar");if(b&&a.duration)b.style.width=100*a.currentTime/a.duration+"%";});
     for(const ev of ["ended","pause","play"])a.addEventListener(ev,()=>{loadPodcast();try{podIcons();}catch{}});
     a.addEventListener("playing",()=>podWait(false));
     a.addEventListener("error",()=>{const e=a.error;if(a.dataset.date)podFail(`audio error ${e?.code||"?"} ${e?.message||""} (network ${a.networkState}, ready ${a.readyState})`);});}
   if(a.dataset.date!==ep.date){a.src=ep.url;a.dataset.date=ep.date;
     try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:ep.title,artist:"Morning Show",album:name()});}catch{}}
-  if(a.paused){try{stopVoice();}catch{}podWait(true);a.play().catch(e=>podFail(`play ${e.name}: ${e.message}`));}else{podWait(false);a.pause();}}   // the show stops a reply being read
+  if(!auto)clientLog(`morning show: tap (${a.paused?"play":"pause"}, ready ${a.readyState}, network ${a.networkState}, muted ${a.muted}, volume ${a.volume})`);   // which step a tap gets to
+  if(a.paused){try{stopVoice();}catch{}podWait(true);a.play().catch(e=>podFail(`play ${e.name}: ${e.message}`,auto));}else{podWait(false);a.pause();}}   // the show stops a reply being read
 function podSettings(){const d=POD.d||{settings:{minutes:10,on:true,at:"05:30"},lengths:[5,10,15,20]};let m=d.settings.minutes;
   sheet({title:"Morning Show",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Length</h3><div class="seg" style="margin:0 16px" id="podLen">${d.lengths.map(n=>`<button data-len="${n}" class="${n===m?"on":""}">${n} min</button>`).join("")}</div></div>
     <div class="section"><div class="list"><div class="row"><span class="txt"><b>Every Morning</b><small>Made on your Mac before you wake</small></span><label class="switch"><input type="checkbox" id="podOn" ${d.settings.on?"checked":""}><span></span></label></div>
@@ -8952,7 +8972,6 @@ async function renderCal(){
     $("#calToday").onclick=()=>{CAL.month=null;CAL.sel=null;renderCal();};
     $("#calAdd").onclick=()=>newEventSheet(CAL.sel||ymd(new Date()));       // add to the day you're looking at
     const sh=$("#calShare"); if(sh) sh.onclick=()=>freeTimesSheet();
-    eventsRow(box);
     findTimeRows(box);
     const al=$("#calAllow"); if(al) al.onclick=()=>allowAllSheet();
   };
@@ -8960,14 +8979,6 @@ async function renderCal(){
   if(!d){try{d=await api(`/api/calendar?start=${ymd(first)}T00:00&end=${ymd(last)}T00:00`);}catch(e){d={events:[],allowed:true};}
     if(d.allowed!==false)CAL.cache[key]=d; if(ymd(CAL.month)===key)draw();}
 }
-/* events near you: a task that keeps going (jobs.py) checks Luma, Eventbrite and local calendars each morning and
-   tells you only what's new; until you have one, Calendar offers it in one tap */
-async function eventsRow(box){let J;try{J=(await api("/api/jobs")).jobs||[];}catch{return;}
-  if(!box.isConnected||box.querySelector("#calEvents"))return;
-  const have=J.find(j=>/^Events near me$/i.test(j.title));
-  box.insertAdjacentHTML("beforeend",`<div class="section" id="calEvents"><div class="list"><button class="row tap" id="calEv"><span class="txt"><b><span class="ny-ic">${I('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')}</span>Events Near ${esc(myCity()||"You")}</b>
-    <small>${have?esc(have.on?have.when:"Paused"):"New ones each morning"}</small></span>${CHEV}</button></div></div>`);
-  box.querySelector("#calEv").onclick=()=>have?nav("#/chat/"+have.chat_id):taskNew({...TASK_IDEAS.find(x=>x.p==="EVENTS"),p:eventsPrompt()});}
 /* group links: who replied and the time that suits the most people; Book asks Yolkee to put it on the calendar
    and email the invite (that still waits for your OK, like any email) */
 const gWhen=iso=>{const d=new Date(iso);return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})+", "+tm(d);};
@@ -9326,7 +9337,7 @@ async function loadAccounts(fresh){
   $("#gOpen").onclick=()=>googleSheet(d);
   $("#aConn").onclick=()=>connectionsSheet();
   $("#aChrome").onclick=()=>chromeSheet();chromeRow();
-  api("/api/connectors").then(j=>{const n=j.apps.filter(a=>a.connected).length,v=$("#aConnN");if(v)v.textContent=n?`${n} connected`:"";}).catch(()=>{});
+  api("/api/connectors").then(j=>{const n=j.apps.filter(a=>a.connected&&a.kind!=="store").length,v=$("#aConnN");if(v)v.textContent=n?`${n} connected`:"";}).catch(()=>{});
   if($("#lgImport"))$("#lgImport").onclick=importLoginsSheet;loadWallet();
   if($("#siteAdd"))$("#siteAdd").onclick=()=>sheet({title:"Add a Login",right:"Next",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
       <input class="inp" id="owU" type="url" inputmode="url" placeholder="e.g. chase.com" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div>`,
@@ -9734,25 +9745,24 @@ async function skillsSheet(){let d;try{d=await api("/api/skills");}catch(e){toas
       <p class="foot">Add your own in ${esc(d.folder)}</p></div>`;
   sheet({title:"Skills",left:"Done",body:body(),onOpen:sh=>{
     sh.querySelectorAll("[data-skon]").forEach(c=>c.onchange=async()=>{try{d=await post("/api/skills",{name:c.dataset.skon,on:c.checked});}catch(e){toast(e.message);c.checked=!c.checked;}});}});}
-/* ---- Computers: your other computers as nodes (python -m yolkee.node). Each one decides what it allows ---- */
-async function computersSheet(){let d;try{d=await api("/api/nodes");}catch(e){toast(e.message);return;}
-  const can=n=>n.can.includes("sandbox")?"Sandbox":n.can.includes("run")?"Files and commands":n.can.includes("fs.read")?"Files":"Nothing shared";
-  const row=n=>`<button class="row tap" data-node="${esc(n.id)}">${ico("mac")}<span class="txt"><b>${esc(n.name)}</b><small>${n.online?"Online":"Offline"}${n.os?" · "+esc(n.os.split(" ")[0]):""} · ${can(n)}</small></span>${CHEV}</button>`;
-  const body=()=>`${d.nodes.length?`<div class="section" style="margin-top:8px"><div class="list">${d.nodes.map(row).join("")}</div></div>`:""}
-    <div class="section"${d.nodes.length?"":' style="margin-top:8px"'}><div class="list"><button class="row tap add-row" id="nodeAdd"><span class="txt"><b style="color:var(--tint)">Add a Computer…</b></span>${CHEV}</button></div></div>`;
-  sheet({title:"Computers",left:"Done",body:body(),onOpen:sh=>{const redraw=async()=>{try{d=await api("/api/nodes");}catch{}sh.querySelector(".sheet-body").innerHTML=body();bind();};
-    const bind=()=>{
-      sh.querySelectorAll("[data-node]").forEach(b=>b.onclick=()=>{const n=d.nodes.find(x=>x.id===b.dataset.node);if(!n)return;
-        actionSheet({title:n.name,message:n.shares.length?n.shares.join("\n"):"",actions:[{label:"Remove",style:"destructive",fn:async()=>{try{await del("/api/nodes/"+n.id);redraw();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});});
-      sh.querySelector("#nodeAdd").onclick=()=>sheet({title:"Add a Computer",right:"Next",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
-          <input class="inp" id="ndName" placeholder="Name, like Office PC" maxlength="40"></div></div>`,onOpen:s2=>setTimeout(()=>s2.querySelector("#ndName").focus(),100),
-        onRight:async s2=>{const nm=s2.querySelector("#ndName").value.trim()||"Computer";let j;
-          try{j=await withFace(f=>post("/api/nodes/invite",{name:nm,...f}));}catch(e){toast(e.message);return false;}
-          const cmd=`python -m yolkee.node join ${location.origin} ${j.code} --share ~/Documents`;
-          sheet({title:nm,left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">
-              <div class="row"><span class="txt"><b style="font:600 var(--t-title2)/1.2 var(--mono);letter-spacing:.02em">${esc(j.code)}</b><small>Works once, for ${j.minutes} minutes</small></span></div>
-              <div class="row"><span class="txt"><small style="font-family:var(--mono);user-select:all;word-break:break-all">${esc(cmd)}</small></span><button class="pill-btn" id="ndCopy">Copy</button></div></div></div>`,
-            onOpen:s3=>{s3.querySelector("#ndCopy").onclick=async()=>{try{await navigator.clipboard.writeText(cmd);toast("Copied",true);}catch{toast("Couldn't copy");}};}});}});};bind();}});}
+/* ---- Computers that share files with Yolkee (python -m yolkee.node). Each one decides what it allows; they're listed under Devices ---- */
+function nodeFact(n){   // what it is, in a few words: "Shares Documents · Online"
+  const sh=n.shares||[], base=x=>String(x).replace(/\/+$/,"").split("/").pop()||x;
+  const what=n.can.includes("sandbox")?"Runs a sandbox":n.can.includes("run")?"Files and commands"
+    :!n.can.includes("fs.read")?"Nothing shared":sh.length===1?"Shares "+base(sh[0]):sh.length?`Shares ${sh.length} folders`:"Shares files";
+  return what+" · "+(n.online?"Online":"Offline");}
+function nodeSheet(n,after){   // tap a computer: what it shares, and Remove
+  actionSheet({title:n.name,message:(n.shares||[]).join("\n"),actions:[{label:"Remove",style:"destructive",fn:async()=>{try{await del("/api/nodes/"+n.id);after?.();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});}
+function nodeInviteSheet(){   // a one-time code (Face ID first if it's on) and the one command to run on that computer
+  sheet({title:"Share a Computer",right:"Next",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
+      <input class="inp" id="ndName" placeholder="Name, like Office PC" maxlength="40"></div></div>`,onOpen:s2=>setTimeout(()=>s2.querySelector("#ndName").focus(),100),
+    onRight:async s2=>{const nm=s2.querySelector("#ndName").value.trim()||"Computer";let j;
+      try{j=await withFace(f=>post("/api/nodes/invite",{name:nm,...f}));}catch(e){toast(e.message);return false;}
+      const cmd=`python -m yolkee.node join ${location.origin} ${j.code} --share ~/Documents`;
+      sheet({title:nm,left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">
+          <div class="row"><span class="txt"><b style="font:600 var(--t-title2)/1.2 var(--mono);letter-spacing:.02em">${esc(j.code)}</b><small>Works once, for ${j.minutes} minutes</small></span></div>
+          <div class="row"><span class="txt"><small style="font-family:var(--mono);user-select:all;word-break:break-all">${esc(cmd)}</small></span><button class="pill-btn" id="ndCopy">Copy</button></div></div></div>`,
+        onOpen:s3=>{s3.querySelector("#ndCopy").onclick=async()=>{try{await navigator.clipboard.writeText(cmd);toast("Copied",true);}catch{toast("Couldn't copy");}};}});}});}
 /* ---- People search: one list (people, then groups), each person once, all your contacts, and Yolkee one tap away ---- */
 function pplSearch(v,top,q){
   const words=aaNorm(q).trim().split(" ").filter(Boolean);let box=v.querySelector("#pplRes");
@@ -10359,7 +10369,18 @@ function verifySheet(kind,current,opts={}){   // standard flow: enter it → get
 }
 /* ---------- Settings ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none"/></svg>';
-// From the iPhone: a code another Mac of yours types in, to open Yolkee here (it keeps nothing; this Mac stays the main one)
+// One way to add anything, the same on the Mac and the phone: an iPhone or iPad (a QR code), another Mac (a code it
+// types in, to open Yolkee as a window), or a computer that shares its files with Yolkee (last: few people need it)
+function addDeviceSheet(){
+  const opt=(id,icon,title,sub,quiet)=>`<button class="row tap" id="${id}">${ico(icon)}<span class="txt"><b${quiet?' style="font-weight:400"':""}>${title}</b><small>${sub}</small></span>${CHEV}</button>`;
+  sheet({title:"Add a Device",body:`<div class="section" style="margin-top:14px"><div class="list">
+      ${opt("adPhone","phone","iPhone or iPad","Scan a code with its camera")}
+      ${opt("adMac","mac","Another Mac","Type a code to open Yolkee there")}</div></div>
+    <div class="section"><div class="list">${opt("adShare","folder","Share a computer's files","Yolkee can use its files",true)}</div></div>`,
+    onOpen:(sh,close)=>{const go=fn=>()=>{close();fn();};
+      sh.querySelector("#adPhone").onclick=go(showQr);sh.querySelector("#adMac").onclick=go(addMacSheet);sh.querySelector("#adShare").onclick=go(nodeInviteSheet);}});
+}
+// Another Mac of yours types this code in to open Yolkee as a window (it keeps nothing; this Mac stays the main one)
 async function addMacSheet(){
   try{const j=await api("/api/setup/qr"),code=new URL(j.url).searchParams.get("code")||"";
     sheet({title:"Add a Mac",left:"Done",body:`<div class="section" style="margin-top:14px"><div class="list" style="padding:22px 16px;text-align:center">
@@ -10377,7 +10398,8 @@ async function loadSettings(){
   else el.innerHTML=`<div class="empty" style="padding:30px 0">Checking your Mac…</div>`;
   try{ [S.setup,S.ai,S.dev,S.perms]=await Promise.all([api("/api/setup"),api("/api/ai"),api("/api/devices"),api("/api/perms").catch(()=>null),PUSH.refresh()]); S.here=S.dev.here;
     store.set("yolkee.settings",JSON.stringify([S.setup,S.ai,S.dev,S.perms])); if($("#setBox"))renderSettings(); loadState();
-    api("/api/macs").then(m=>{const had=(S.macs?.mains||[]).length;S.macs=m;if((m.mains||[]).length!==had&&$("#setBox"))renderSettings();}).catch(()=>{}); }   // another main Mac? say so
+    api("/api/macs").then(m=>{const had=(S.macs?.mains||[]).length;S.macs=m;if((m.mains||[]).length!==had&&$("#setBox"))renderSettings();}).catch(()=>{});   // another main Mac? say so
+    api("/api/nodes").then(n=>{const was=JSON.stringify(S.nodes||[]);S.nodes=n.nodes||[];if(JSON.stringify(S.nodes)!==was&&$("#setBox"))renderSettings();}).catch(()=>{}); }   // computers that share files: listed under Devices
   catch(e){el.innerHTML=`${failHTML(e)}`;failBind(el,()=>loadSettings());}
 }
 const SW=(id,on,dis)=>`<label class="switch" onclick="event.stopPropagation()"><input type="checkbox" data-sw="${id}" ${on?"checked":""} ${dis?"disabled":""}><span></span></label>`;
@@ -10459,6 +10481,7 @@ const SIC={   // [tile colour, icon]
   mac:["#636366",'<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M2 19.5h20"/>'],
   phone:["#007aff",'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'],
   add:["#007aff",'<path d="M12 5v14M5 12h14"/>'],
+  folder:["#8e8e93",'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
   allow:["#30b566",'<path d="M12 3l7 3v6c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/>'],
   loc:["#007aff",'<path d="M3 11l18-8-8 18-2-8z"/>'],
   browser:["#5ac8fa",'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'],
@@ -10522,9 +10545,8 @@ function renderSettings(){
         ${(S.macs?.mains||[]).map(m=>`<div class="row">${ico("mac")}<span class="txt"><b style="color:var(--orange,#ff9500)">${esc(m.mac!=="Mac"?m.mac:m.name)} has its own Yolkee too</b><small>Keep one main Mac, so nothing is done twice: on ${esc(m.name)}, choose Start Over, then Use ${esc(D.mac||"this Mac")}.</small></span></div>`).join("")}
         ${devGroups(D).map((g,i)=>{const win=g.sessions.some(x=>/ · window$/.test(x.name||""));
           return `<button class="row tap devrow" data-devg="${i}">${ico(/Mac|Browser/.test(g.kind)?"mac":"phone")}<span class="txt"><b>${esc(g.kind)}</b><small>${[win?"Opens Yolkee here · its files aren't read":"",g.current?"This device":"Last used "+when(g.last_seen)].filter(Boolean).join(" · ")}</small></span>${CHEV}</button>`;}).join("")}
-        ${linkDone?`<button class="row tap devrow" id="nodeRow">${ico("mac")}<span class="txt"><b>Computers</b><small>Your other computers</small></span>${CHEV}</button>`:""}
-        ${linkDone?(D.here?`<button class="row tap add-row" id="showQr"><span class="txt"><b style="color:var(--tint)">Add a Device…</b></span>${CHEV}</button>`
-          :`<button class="row tap add-row" id="addMac"><span class="txt"><b style="color:var(--tint)">Add a Mac…</b><small>Another Mac of yours opens Yolkee here</small></span>${CHEV}</button>`):""}
+        ${(S.nodes||[]).map(n=>`<button class="row tap devrow" data-node="${esc(n.id)}">${ico("mac")}<span class="txt"><b>${esc(n.name)}</b><small>${esc(nodeFact(n))}</small></span>${CHEV}</button>`).join("")}
+        ${linkDone?`<button class="row tap add-row" id="addDevice"><span class="txt"><b style="color:var(--tint)">Add a Device…</b></span>${CHEV}</button>`:""}
       </div></div>
 
     <div class="section" data-pf="macset">${stepHead(3,"Mac",mail.status==="ok",null)}
@@ -10566,11 +10588,11 @@ function renderSettings(){
     actionSheet({title:i.title,actions:[{label:"Usage",fn:()=>usageSheet(i.id,i.title)}].concat(sw?[{label:sw.label,fn:()=>runAction(sw.action,"",i.id)}]:[]).concat(i.id==="claude"&&S.here?[{label:"Sign In with Terminal",fn:()=>runAction("login_claude_terminal","",i.id)}]:[]).concat([{label:"Remove",style:"destructive",fn:()=>flip("remove:"+i.id,false)},{label:"Cancel",style:"cancel"}])});});
   $("#addAi").onclick=()=>addAiSheet(subs.filter(i=>!listed.includes(i)),provs.filter(p=>!p.configured));
   const da=$("#defAi"); if(da) da.onclick=()=>actionSheet({title:"Default AI",actions:[{label:(S.st.default_ai==="auto"?"✓ ":"")+"Automatic",fn:()=>setDef("auto")}].concat(live.map(a=>({label:(S.st.default_ai===a?"✓ ":"")+aiLabel(a),fn:()=>setDef(a)}))).concat([{label:"Cancel",style:"cancel"}])});
-  const q=$("#showQr"); if(q) q.onclick=showQr;
-  const am=$("#addMac"); if(am) am.onclick=addMacSheet;
+  const ad=$("#addDevice"); if(ad) ad.onclick=addDeviceSheet;
+  el.querySelectorAll("[data-node]").forEach(b=>b.onclick=()=>{const n=(S.nodes||[]).find(x=>x.id===b.dataset.node);
+    if(n)nodeSheet(n,()=>{S.nodes=S.nodes.filter(x=>x.id!==n.id);renderSettings();});});
   const pa=$("#allowAll"); if(pa) pa.onclick=allowAllSheet;
-  {const a=$("#actRow");if(a)a.onclick=()=>activitySheet();const pl=$("#plugRow");if(pl)pl.onclick=()=>pluginsSheet();const sk=$("#skillRow");if(sk)sk.onclick=()=>skillsSheet();
-   const nc=$("#nodeRow");if(nc)nc.onclick=()=>computersSheet();}
+  {const a=$("#actRow");if(a)a.onclick=()=>activitySheet();const pl=$("#plugRow");if(pl)pl.onclick=()=>pluginsSheet();const sk=$("#skillRow");if(sk)sk.onclick=()=>skillsSheet();}
   $("#devRow").onclick=()=>devSheet();
   pfDistribute();
   $("#dailyRow").onclick=dailySheet;

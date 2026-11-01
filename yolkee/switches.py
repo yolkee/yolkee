@@ -9,6 +9,7 @@ Every switch works the same way: flip it once, it stays that way until you flip 
   keep_awake  stop the Mac from sleeping while Yolkee runs (on by default; needs power)
   learn       get to know you from Calendar, Mail subjects and chats, about once a week
   drive       let tasks read your Google Drive folder (when the Google Drive app is installed)
+  preset_off  stores and travel apps that came connected and you removed (they never come back by themselves)
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ DEFAULTS = {"meal_photos": False, "ai_off": [], "ai_added": [], "ai_hidden": [],
             "perm_mail": False, "perm_messages": False, "voice_engine": "mac", "browser": False,
             "perm_contacts": False, "perm_calendar": False, "mail_from": "", "text_from": "", "perm_reminders": False, "learn": True, "drive": True, "perm_notes": False, "cal_tidy": True, "auto_cal_add": True, "auto_cal_dedupe": True, "auto_cal_links": True, "auto_world": True, "night_tidy": True, "on_you": True, "text_me": False, "memory_private_cloud": False, "auto_api": False, "mask_ids": True, "context": True, "learn_examples": True, "private_share": {}, "cal_main": "", "browser_window": False, "use_chrome": True, "chrome_seen": False, "health_ai": False, "window_sites": [], "health_folder": "", "fast_ai": True, "watch_mail": True, "home_brief": True,
             "weather_city": "", "brief_morning": "08:00", "brief_evening": "21:00", "weekly_money": True, "leave_alerts": True,
-            "travel_mode": "driving", "followups": True, "packages": True, "speak_up": "normal", "meet_place": "", "meet_links": {}, "temp_unit": "auto", "briefing": True, "meeting_prep": True, "my_style": True, "friends": False, "pay_prefer": "applepay", "bg_apple": True, "bg_api": False, "keep_audio": True, "keep_mail": True, "book_email": "", "book_page": "", "repo_url": "", "voice_name": "", "voice_zh": "", "voice_natural": True, "skills_off": []}
+            "travel_mode": "driving", "followups": True, "packages": True, "speak_up": "normal", "meet_place": "", "meet_links": {}, "temp_unit": "auto", "briefing": True, "meeting_prep": True, "my_style": True, "friends": False, "pay_prefer": "applepay", "bg_apple": True, "bg_api": False, "keep_audio": True, "keep_mail": True, "book_email": "", "book_page": "", "repo_url": "", "voice_name": "", "voice_zh": "", "voice_natural": True, "skills_off": [], "preset_off": [], "preset_done": []}
 MAIL_OFF = "Mail is turned off in Yolkee's Settings. Tell the user they can turn on Mail in Settings → Permissions."
 
 

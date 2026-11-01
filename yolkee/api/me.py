@@ -16,6 +16,8 @@ class MeRoutes:
         body = await request.json()
         f = self.core.identity.set_fields(body.get("name"), body.get("vibe"), body.get("tagline"), body.get("hat"),
                                           body.get("persona"), body.get("color"))
+        if body.get("color"):                    # Chrome's Yolkee icon and tab group follow the colour
+            asyncio.ensure_future(self.chrome.recolor(self.cfg.web_port))
         return web.json_response({"ok": True, "fields": f})
 
     async def onboard(self, request: web.Request) -> web.Response:

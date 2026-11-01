@@ -693,6 +693,9 @@ class NewsRoutes:
         except Exception:
             b = {}
         clean = lambda v, n: " ".join(str(v or "").split())[:n]
+        if str(b.get("m", "")).startswith("morning show: tap"):    # not an error: a play tap, to see how far it gets
+            log.info("%s on %s", clean(b.get("m"), 300), "Mac" if self.on_mac(request) else "phone")
+            return web.json_response({"ok": True})
         log.warning("page error on %s %s: %s (%s)", "Mac" if self.on_mac(request) else "phone", clean(b.get("h"), 40),
                     clean(b.get("m"), 300), clean(b.get("w"), 200))
         return web.json_response({"ok": True})

@@ -502,6 +502,8 @@ class HealthRoutes:
         v["leave"] = travel.next_leave()
         from .. import lifestyle
         v["life"] = await asyncio.to_thread(lifestyle.travel_history)
+        from .. import preset
+        v["apps"] = await asyncio.to_thread(preset.travel)   # flights and hotels your AI searches directly
         return web.json_response(v)
 
     async def purchases_view(self, request: web.Request) -> web.Response:

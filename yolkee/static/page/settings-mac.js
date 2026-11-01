@@ -1,6 +1,17 @@
 /* ---------- Settings ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none"/></svg>';
-// From the iPhone: a code another Mac of yours types in, to open Yolkee here (it keeps nothing; this Mac stays the main one)
+// One way to add anything, the same on the Mac and the phone: an iPhone or iPad (a QR code), another Mac (a code it
+// types in, to open Yolkee as a window), or a computer that shares its files with Yolkee (last: few people need it)
+function addDeviceSheet(){
+  const opt=(id,icon,title,sub,quiet)=>`<button class="row tap" id="${id}">${ico(icon)}<span class="txt"><b${quiet?' style="font-weight:400"':""}>${title}</b><small>${sub}</small></span>${CHEV}</button>`;
+  sheet({title:"Add a Device",body:`<div class="section" style="margin-top:14px"><div class="list">
+      ${opt("adPhone","phone","iPhone or iPad","Scan a code with its camera")}
+      ${opt("adMac","mac","Another Mac","Type a code to open Yolkee there")}</div></div>
+    <div class="section"><div class="list">${opt("adShare","folder","Share a computer's files","Yolkee can use its files",true)}</div></div>`,
+    onOpen:(sh,close)=>{const go=fn=>()=>{close();fn();};
+      sh.querySelector("#adPhone").onclick=go(showQr);sh.querySelector("#adMac").onclick=go(addMacSheet);sh.querySelector("#adShare").onclick=go(nodeInviteSheet);}});
+}
+// Another Mac of yours types this code in to open Yolkee as a window (it keeps nothing; this Mac stays the main one)
 async function addMacSheet(){
   try{const j=await api("/api/setup/qr"),code=new URL(j.url).searchParams.get("code")||"";
     sheet({title:"Add a Mac",left:"Done",body:`<div class="section" style="margin-top:14px"><div class="list" style="padding:22px 16px;text-align:center">
@@ -18,7 +29,8 @@ async function loadSettings(){
   else el.innerHTML=`<div class="empty" style="padding:30px 0">Checking your Mac…</div>`;
   try{ [S.setup,S.ai,S.dev,S.perms]=await Promise.all([api("/api/setup"),api("/api/ai"),api("/api/devices"),api("/api/perms").catch(()=>null),PUSH.refresh()]); S.here=S.dev.here;
     store.set("yolkee.settings",JSON.stringify([S.setup,S.ai,S.dev,S.perms])); if($("#setBox"))renderSettings(); loadState();
-    api("/api/macs").then(m=>{const had=(S.macs?.mains||[]).length;S.macs=m;if((m.mains||[]).length!==had&&$("#setBox"))renderSettings();}).catch(()=>{}); }   // another main Mac? say so
+    api("/api/macs").then(m=>{const had=(S.macs?.mains||[]).length;S.macs=m;if((m.mains||[]).length!==had&&$("#setBox"))renderSettings();}).catch(()=>{});   // another main Mac? say so
+    api("/api/nodes").then(n=>{const was=JSON.stringify(S.nodes||[]);S.nodes=n.nodes||[];if(JSON.stringify(S.nodes)!==was&&$("#setBox"))renderSettings();}).catch(()=>{}); }   // computers that share files: listed under Devices
   catch(e){el.innerHTML=`${failHTML(e)}`;failBind(el,()=>loadSettings());}
 }
 const SW=(id,on,dis)=>`<label class="switch" onclick="event.stopPropagation()"><input type="checkbox" data-sw="${id}" ${on?"checked":""} ${dis?"disabled":""}><span></span></label>`;
@@ -100,6 +112,7 @@ const SIC={   // [tile colour, icon]
   mac:["#636366",'<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M2 19.5h20"/>'],
   phone:["#007aff",'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'],
   add:["#007aff",'<path d="M12 5v14M5 12h14"/>'],
+  folder:["#8e8e93",'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
   allow:["#30b566",'<path d="M12 3l7 3v6c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/>'],
   loc:["#007aff",'<path d="M3 11l18-8-8 18-2-8z"/>'],
   browser:["#5ac8fa",'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'],
@@ -163,9 +176,8 @@ function renderSettings(){
         ${(S.macs?.mains||[]).map(m=>`<div class="row">${ico("mac")}<span class="txt"><b style="color:var(--orange,#ff9500)">${esc(m.mac!=="Mac"?m.mac:m.name)} has its own Yolkee too</b><small>Keep one main Mac, so nothing is done twice: on ${esc(m.name)}, choose Start Over, then Use ${esc(D.mac||"this Mac")}.</small></span></div>`).join("")}
         ${devGroups(D).map((g,i)=>{const win=g.sessions.some(x=>/ · window$/.test(x.name||""));
           return `<button class="row tap devrow" data-devg="${i}">${ico(/Mac|Browser/.test(g.kind)?"mac":"phone")}<span class="txt"><b>${esc(g.kind)}</b><small>${[win?"Opens Yolkee here · its files aren't read":"",g.current?"This device":"Last used "+when(g.last_seen)].filter(Boolean).join(" · ")}</small></span>${CHEV}</button>`;}).join("")}
-        ${linkDone?`<button class="row tap devrow" id="nodeRow">${ico("mac")}<span class="txt"><b>Computers</b><small>Your other computers</small></span>${CHEV}</button>`:""}
-        ${linkDone?(D.here?`<button class="row tap add-row" id="showQr"><span class="txt"><b style="color:var(--tint)">Add a Device…</b></span>${CHEV}</button>`
-          :`<button class="row tap add-row" id="addMac"><span class="txt"><b style="color:var(--tint)">Add a Mac…</b><small>Another Mac of yours opens Yolkee here</small></span>${CHEV}</button>`):""}
+        ${(S.nodes||[]).map(n=>`<button class="row tap devrow" data-node="${esc(n.id)}">${ico("mac")}<span class="txt"><b>${esc(n.name)}</b><small>${esc(nodeFact(n))}</small></span>${CHEV}</button>`).join("")}
+        ${linkDone?`<button class="row tap add-row" id="addDevice"><span class="txt"><b style="color:var(--tint)">Add a Device…</b></span>${CHEV}</button>`:""}
       </div></div>
 
     <div class="section" data-pf="macset">${stepHead(3,"Mac",mail.status==="ok",null)}
@@ -207,11 +219,11 @@ function renderSettings(){
     actionSheet({title:i.title,actions:[{label:"Usage",fn:()=>usageSheet(i.id,i.title)}].concat(sw?[{label:sw.label,fn:()=>runAction(sw.action,"",i.id)}]:[]).concat(i.id==="claude"&&S.here?[{label:"Sign In with Terminal",fn:()=>runAction("login_claude_terminal","",i.id)}]:[]).concat([{label:"Remove",style:"destructive",fn:()=>flip("remove:"+i.id,false)},{label:"Cancel",style:"cancel"}])});});
   $("#addAi").onclick=()=>addAiSheet(subs.filter(i=>!listed.includes(i)),provs.filter(p=>!p.configured));
   const da=$("#defAi"); if(da) da.onclick=()=>actionSheet({title:"Default AI",actions:[{label:(S.st.default_ai==="auto"?"✓ ":"")+"Automatic",fn:()=>setDef("auto")}].concat(live.map(a=>({label:(S.st.default_ai===a?"✓ ":"")+aiLabel(a),fn:()=>setDef(a)}))).concat([{label:"Cancel",style:"cancel"}])});
-  const q=$("#showQr"); if(q) q.onclick=showQr;
-  const am=$("#addMac"); if(am) am.onclick=addMacSheet;
+  const ad=$("#addDevice"); if(ad) ad.onclick=addDeviceSheet;
+  el.querySelectorAll("[data-node]").forEach(b=>b.onclick=()=>{const n=(S.nodes||[]).find(x=>x.id===b.dataset.node);
+    if(n)nodeSheet(n,()=>{S.nodes=S.nodes.filter(x=>x.id!==n.id);renderSettings();});});
   const pa=$("#allowAll"); if(pa) pa.onclick=allowAllSheet;
-  {const a=$("#actRow");if(a)a.onclick=()=>activitySheet();const pl=$("#plugRow");if(pl)pl.onclick=()=>pluginsSheet();const sk=$("#skillRow");if(sk)sk.onclick=()=>skillsSheet();
-   const nc=$("#nodeRow");if(nc)nc.onclick=()=>computersSheet();}
+  {const a=$("#actRow");if(a)a.onclick=()=>activitySheet();const pl=$("#plugRow");if(pl)pl.onclick=()=>pluginsSheet();const sk=$("#skillRow");if(sk)sk.onclick=()=>skillsSheet();}
   $("#devRow").onclick=()=>devSheet();
   pfDistribute();
   $("#dailyRow").onclick=dailySheet;

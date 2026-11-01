@@ -11,7 +11,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
  const top=()=>[...d.querySelectorAll(".sheet")].pop(), closeAll=async()=>{while(d.querySelector(".sheet")){d.querySelector(".scrim")?.click();await W(80);}};
  for(let round=1;round<=3;round++){
    if(round>1){w.eval("renderSettings()");await W(200);}
-   const ids=["addAi","defAi","macRow","showQr","allowAll","devRow","dailyRow","siriRow"];const res=[];
+   const ids=["addAi","defAi","macRow","addDevice","allowAll","devRow","dailyRow","siriRow"];const res=[];
    for(const id of ids){const els=d.querySelectorAll("#"+id);res.push(id+(els.length!==1?"(x"+els.length+")":"")+":"+(els.length?(els[0].onclick?"wired":"DEAD"):"missing"));}
    const pv=[...d.querySelectorAll("[data-prov]")];res.push("providers:"+pv.map(x=>x.onclick?"wired":"DEAD").join(","));
    const sw=[...d.querySelectorAll("[data-sw]")];res.push("switches:"+sw.filter(x=>x.onchange).length+"/"+sw.length);

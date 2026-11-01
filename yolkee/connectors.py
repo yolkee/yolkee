@@ -238,9 +238,10 @@ def entry(cid: str) -> dict | None:
         s = _load().get(cid, {})                           # the tools seen last time
         return {**c, "tools": s.get("tools", []), "tools_at": s.get("tools_at", 0), "connected": True}
     d = _load()
-    if cid in d:
-        return d[cid]
-    return next((dict(c) for c in CATALOG if c["id"] == cid), None)
+    cat = next((dict(c) for c in CATALOG if c["id"] == cid), None)
+    if cid in d:                                           # what's kept, over the catalog's own fields: a disconnected
+        return {**(cat or {}), **d[cid]}                   # app keeps only its registration, but still has its link
+    return cat
 
 
 def listing() -> list[dict]:
@@ -253,7 +254,7 @@ def listing() -> list[dict]:
         s = d.get(c["id"], {})
         if c["id"] in local:
             s = {**s, "connected": True}
-        out.append({"id": c["id"], "name": c["name"], "color": c.get("color", "#8e8e93"), "auth": c.get("auth", "oauth"),
+        out.append({"id": c["id"], "name": c["name"], "color": c.get("color", "#8e8e93"), "auth": c.get("auth", "oauth"), "kind": c.get("kind", ""),
                     "what": c.get("what", ""), "about": s.get("about") or c.get("about", ""), "token_page": c.get("token_page", ""), "help_page": c.get("help_page", ""),
                     "connected": bool(s.get("connected")), "needs_sign_in": bool(s.get("needs_sign_in")),
                     "account": s.get("account", ""), "tools": len(s.get("tools", [])),
@@ -673,14 +674,15 @@ def _session(cid: str, method: str, params: dict) -> dict:
     return r.get("result") or {}
 
 
-def _is_read(t: dict) -> bool:
+def _is_read(t: dict, reads: tuple | list = ()) -> bool:
     """Runs without asking only when its own name says it reads (get_…, list_…, search) and nothing in the name
-    writes. The app's own "read-only" hint can only make it stricter, never looser."""
+    writes. The app's own "read-only" hint can only make it stricter, never looser. `reads`: tool names its catalog
+    entry lists as only reading (reviewed in extensions/connectors.json; for names like trivago-accommodation-search)."""
     ann = t.get("annotations") or {}
     if ann.get("readOnlyHint") is False or ann.get("destructiveHint") is True:
         return False
     name = str(t.get("name", ""))
-    return bool(READ_WORDS.match(name)) and not WRITE_WORDS.search(name[1:])
+    return (bool(READ_WORDS.match(name)) or name in reads) and not WRITE_WORDS.search(name[1:])
 
 
 def refresh_tools(cid: str) -> list[dict]:
@@ -709,8 +711,9 @@ def _list_tools(cid: str) -> list[dict]:
         cursor = r.get("nextCursor")
         if not cursor:
             break
+    reads = next((c.get("reads") or [] for c in CATALOG if c["id"] == cid), [])
     slim = [{"name": t["name"], "description": " ".join(str(t.get("description", "")).split())[:300],
-             "read": _is_read(t), "schema": t.get("inputSchema") or {}} for t in tools if t.get("name")]
+             "read": _is_read(t, reads), "schema": t.get("inputSchema") or {}} for t in tools if t.get("name")]
     _update(cid, tools=slim, tools_at=time.time())
     return slim
 
@@ -757,11 +760,17 @@ def describe(cid: str, name: str, arguments: dict) -> dict:
 
 def ai_catalog() -> list[dict]:
     """What the AI sees: connected apps and their tools (no secrets)."""
-    out = []
+    out, seen = [], {}
     for c in listing():
         if not c["connected"]:
             continue
         e = entry(c["id"]) or {}
+        if e.get("kind") == "store":                       # stores mostly share one set of tools (Shopify's): list it once
+            names = tuple(sorted(t["name"] for t in e.get("tools", [])))
+            if names in seen:
+                out.append({"app": c["id"], "name": c["name"], "tools": f"the same tools as {seen[names]}"})
+                continue
+            seen[names] = c["id"]
         if e.get("auth") == "local" and time.time() - (e.get("tools_at") or 0) > 86400:
             try:                                           # a server on this Mac: see its tools (daily)
                 refresh_tools(c["id"])

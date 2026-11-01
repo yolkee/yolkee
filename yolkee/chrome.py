@@ -250,6 +250,19 @@ def pagefns_js() -> str:
             "self.PAGEFNS = {\n" + body + "\n};\n")
 
 
+# Chrome's tab-group colours closest to each of Yolkee's (Rainbow has no match: yellow, Yolkee's own)
+GROUP_COLOR = {"yellow": "yellow", "blue": "blue", "purple": "purple", "pink": "pink", "orange": "orange",
+               "green": "green", "teal": "green", "gray": "grey", "rainbow": "yellow"}
+
+
+def color() -> str:
+    from .identity import Identity
+    try:
+        return Identity(switches.home()).fields().get("color") or "yellow"
+    except Exception:
+        return "yellow"
+
+
 def make_folder(port: int) -> Path:
     """The extension, ready to add to Chrome: Yolkee's files plus this Mac's key and port."""
     out = folder()
@@ -257,6 +270,11 @@ def make_folder(port: int) -> Path:
     for f in SRC.iterdir():
         if f.is_file():
             shutil.copy2(f, out / f.name)
+    try:                                         # the icon in your colour (it ships blue, like the app icons)
+        from . import icons
+        (out / "icon.png").write_bytes(icons.recolor_bytes((SRC / "icon.png").read_bytes(), color()))
+    except Exception as e:
+        log.info("extension icon left blue: %s", e)
     (out / "pagefns.js").write_text(pagefns_js())
     cfg = out / "config.js"
     cfg.write_text("// Made for this Mac by Yolkee. Keep it private.\n"
@@ -337,7 +355,8 @@ class ChromeLink:
         log.info("chrome: connected%s", " (signed in)" if self.email else "")
         try:                                     # the extension names its tab group after your assistant
             from .identity import Identity
-            await ws.send_json({"agent": Identity(switches.home()).fields().get("name") or "Yolkee"})
+            await ws.send_json({"agent": Identity(switches.home()).fields().get("name") or "Yolkee",
+                                "color": GROUP_COLOR.get(color(), "yellow")})
         except Exception:
             pass
         pinger = asyncio.create_task(self._ping(ws))
@@ -362,6 +381,13 @@ class ChromeLink:
                         f.set_exception(Blocked("Chrome disconnected."))
                 self._wait.clear()
             log.info("chrome: disconnected")
+
+    async def recolor(self, port: int) -> None:
+        """You picked another colour: the icon file is rewritten and the extension reloads to show it (its tab
+        group takes the new colour when it reconnects)."""
+        await asyncio.to_thread(make_folder, port)
+        if self.connected:
+            await self._reload(self.ws)
 
     async def _reload(self, ws) -> None:
         try:

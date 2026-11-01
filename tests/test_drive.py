@@ -42,6 +42,19 @@ def test_a_folder_lists_folders_first_and_hides_the_rest(my_drive):
     assert [i["name"] for i in lab["items"]] == ["2026", "protocol.pdf"] and lab["crumbs"] == [{"name": "Lab", "path": "Lab"}]
 
 
+def test_a_file_macos_wont_describe_is_still_listed(my_drive, monkeypatch):
+    real = drive._row
+
+    def picky(root, p, st=None):                    # macOS refuses a file's size and date (as it can for iCloud files)
+        if p.is_file():
+            raise PermissionError(1, "Operation not permitted")
+        return real(root, p, st)
+    monkeypatch.setattr(drive, "_row", picky)
+    items = drive.view()["items"]
+    assert {i["name"] for i in items} == {"Lab", "Budget.gsheet", "notes.txt"}          # files never vanish
+    assert next(i for i in items if i["name"] == "notes.txt")["mtime"] == 0
+
+
 def test_nothing_outside_your_drive(my_drive):
     for bad in ("..", "../..", "/etc", "Lab/../../.."):
         with pytest.raises(LookupError):

@@ -3,7 +3,7 @@
 // - It works only in tabs it opened itself (grouped under your assistant's name). Your own tabs are never read or touched.
 // - It never reads cookies or saved passwords. Yolkee itself refuses to type passwords or card numbers.
 importScripts("config.js");   // const YOLKEE = {port, key}
-let AGENT = "Yolkee";
+let AGENT = "Yolkee", COLOR = "yellow";   // your assistant's name and colour, for its tab group
 let ws = null, mine = new Set(), win = null, group = null, idle = {}, next = {}, yours = null;
 
 async function loadMine() {
@@ -42,7 +42,7 @@ function connect() {
       return;
     }
     if (m.ping) { ws.send(JSON.stringify({pong: 1})); return; }
-    if (m.agent) { AGENT = String(m.agent).slice(0, 30); return; }   // your assistant's name, for its tab group
+    if (m.agent) { AGENT = String(m.agent).slice(0, 30); if (m.color) COLOR = String(m.color); recolorGroups(); return; }
     try { ws.send(JSON.stringify({id: m.id, ok: true, result: await run(m)})); }
     catch (e) { try { ws.send(JSON.stringify({id: m.id, ok: false, error: String(e && e.message || e)})); } catch {} }
   };
@@ -94,6 +94,10 @@ async function window_() {
   return win;
 }
 
+async function recolorGroups() {   // groups made before (or in another colour) follow along
+  for (const g of await ourGroups()) { try { await chrome.tabGroups.update(g.id, {title: AGENT || "Yolkee", color: COLOR}); } catch {} }
+}
+
 async function grouped(tabId) {
   try {
     if (group != null) { await chrome.tabs.group({groupId: group, tabIds: [tabId]}); return; }
@@ -101,7 +105,7 @@ async function grouped(tabId) {
   const gs = (await ourGroups()).filter(g => g.windowId === win);
   if (gs.length) { try { group = gs[0].id; await chrome.tabs.group({groupId: group, tabIds: [tabId]}); await tidy(gs); saveMine(); return; } catch { group = null; } }
   try { group = await chrome.tabs.group({tabIds: [tabId], createProperties: {windowId: win}});
-        await chrome.tabGroups.update(group, {title: AGENT || "Yolkee", color: "orange"}); saveMine(); } catch {}
+        await chrome.tabGroups.update(group, {title: AGENT || "Yolkee", color: COLOR}); saveMine(); } catch {}
 }
 
 async function attach(tabId) {

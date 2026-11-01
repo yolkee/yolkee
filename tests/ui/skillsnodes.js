@@ -1,4 +1,4 @@
-// Skills (a switch each), Computers (online, what each allows, Add a Computer with Face ID), and MCP servers On This Mac.
+// Skills (a switch each), computers that share files (what each shares, Share a Computer with Face ID), and MCP servers On This Mac.
 process.on("unhandledRejection",e=>{console.log("REJ",e&&e.message);});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2]||"yolkee/static/index.html","utf8");const errs=[];
@@ -25,10 +25,10 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  const sw=top().querySelector('[data-skon="my-way"]');sw.checked=true;sw.dispatchEvent(new w.Event("change"));await W(200);
  const sp=(w.__p||[]).find(p=>p[0]==="/api/skills");ok(sp&&JSON.parse(sp[1]).name==="my-way"&&JSON.parse(sp[1]).on===true,"the switch turns a skill on");
  top().querySelector(".navbtn.l").click();await W(200);
- w.eval("computersSheet()");await W(400);
- const nr=top().querySelector('[data-node="office-pc"]');ok(nr&&/Office PC/.test(nr.textContent)&&/Online · Linux · Files/.test(nr.textContent),"a computer: name, online, OS and what it allows");
- top().querySelector("#nodeAdd").click();await W(300);top().querySelector("#ndName").value="Lab box";top().querySelector(".navbtn.r").click();await W(500);
- const ip=(w.__p||[]).find(p=>p[0]==="/api/nodes/invite");ok(ip&&JSON.parse(ip[1]).name==="Lab box","Add a Computer asks the Mac for a join code");
+ const nf=w.eval("nodeFact")(JSON.parse(JSON.stringify(R["/api/nodes"].nodes[0])));ok(nf==="Shares Documents · Online","a computer in a few words: what it shares, online");
+ ok(w.eval("nodeFact")({can:["run","fs.read"],shares:[],online:false})==="Files and commands · Offline","…or that it runs commands, offline");
+ w.eval("nodeInviteSheet()");await W(300);top().querySelector("#ndName").value="Lab box";top().querySelector(".navbtn.r").click();await W(500);
+ const ip=(w.__p||[]).find(p=>p[0]==="/api/nodes/invite");ok(ip&&JSON.parse(ip[1]).name==="Lab box","Share a Computer asks the Mac for a join code");
  ok(/AbC123xyz/.test(top().textContent)&&/python -m yolkee\.node join http:\/\/127\.0\.0\.1:8787 AbC123xyz/.test(top().textContent),"the code and the one command to run there");
  d.querySelectorAll("#layer .navbtn.l").forEach(b=>b.click());await W(200);
  w.eval("connectionsSheet()");await W(500);

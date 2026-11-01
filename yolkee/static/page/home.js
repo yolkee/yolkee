@@ -405,7 +405,8 @@ function srcIcon(k,sz){const m=(SRC_META[k]||SRC_META.mail)[1], f=SRC_FALL[k]||S
 
 /* ---------- the letter on Home: this morning's (until 2 PM) or tonight's, there to read when you open the app,
    with the morning show one tap away. Read it here; it's also in Chat ---------- */
-function meetingHTML(){const m=S.home?.meeting;if(!m||!m.join||(m.end&&new Date(m.end)<=Date.now()))return "";   // over: gone, a hard ruleconst st=new Date(m.start),mins=Math.round((st-Date.now())/6e4);
+function meetingHTML(){const m=S.home?.meeting;if(!m||!m.join||(m.end&&new Date(m.end)<=Date.now()))return "";   // over: gone, a hard rule
+  const st=new Date(m.start),mins=Math.round((st-Date.now())/6e4);
   const when=mins>1?`in ${mins} min`:mins>=-1?"starting now":"on now";
   return `<a class="lt join-now" href="${esc(m.join.url)}" target="_blank" rel="noopener"><span class="lt-row"><span class="lt-i join-ic">${I(VIDEO_I)}</span><span class="lt-t"><b>${esc(m.title)}</b><small>${esc(when)} · ${esc(m.join.app)}</small></span></span><span class="join-pill big"${m.join.register?" data-reg":""}>${m.join.register?"Register":"Join"}</span></a>`;}
 function letterHTML(){const r=homeNow().report;if(!r||!r.letter)return "";

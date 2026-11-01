@@ -21,7 +21,7 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/shopping",runScripts:"dan
   w.EventSource=class{close(){}addEventListener(){}};}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(2800);const w=dom.window,d=w.document,v=()=>d.querySelector("#v-shopping");
-  ok(v().querySelector("#shStores")&&/Add a Store/.test(v().textContent)&&/answer AI assistants/.test(v().textContent),"Shopping has Stores, and says what they are");
+  ok(v().querySelector("#shStores")&&/Add a Store/.test(v().textContent),"Shopping has Stores (most come connected; presetapps.js), and Add a Store");
   v().querySelector("#shAddStore").click();await W(300);let sh=[...d.querySelectorAll(".sheet")].pop();
   sh.querySelector("#stSite").value="plain.example";sh.querySelector("#stGo").click();await W(400);
   ok(!sh.querySelector("#stErr").hidden&&/can still shop there in your browser/.test(sh.querySelector("#stErr").textContent),"a store without a connection: it says so, and what still works");

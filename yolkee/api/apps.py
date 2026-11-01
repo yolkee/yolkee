@@ -34,7 +34,7 @@ class AppRoutes:
         return f"{proto}://{request.host}/connect/callback"
 
     async def connectors_op(self, request: web.Request) -> web.Response:
-        from .. import connectors
+        from .. import connectors, preset
         cid, op = request.match_info["cid"], request.match_info["op"]
         body = await request.json() if request.can_read_body else {}
         if not connectors.entry(cid):
@@ -49,8 +49,10 @@ class AppRoutes:
                 await asyncio.to_thread(connectors.save_link, cid, str(body.get("url", "")))
             elif op == "open":
                 await asyncio.to_thread(connectors.connect_open, cid)
+                preset.keep(cid)                          # one you'd removed, connected again yourself
             elif op == "disconnect":
                 await asyncio.to_thread(connectors.disconnect, cid)
+                preset.forget(cid)                        # an app that came connected doesn't come back by itself
             else:
                 await asyncio.to_thread(connectors.refresh_tools, cid)
         except connectors.ConnectorError as e:

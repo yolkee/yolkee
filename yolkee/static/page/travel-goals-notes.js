@@ -24,7 +24,10 @@ async function loadTravel(){
     ${nx?`<div class="tr-next"><small>${esc(when(nx))}</small><h2>${esc(nx.place||nx.title)}</h2><p>${esc([tripDates(nx),sum(nx)].filter(Boolean).join(" · "))}</p>
       <div class="tr-chips"><button data-tx="pack">🧳 Pack for me</button><button data-tx="weather">☀️ Weather</button><button data-tx="todo">📍 Things to do</button><button data-tx="eat">🍜 Where to eat</button><button data-tx="open">Details</button></div></div>`:""}
     ${up.length?`<div class="section">${secH("Coming Up")}<div class="list">${up.map(t=>edRow(`trip|${t.id}|${esc(t.title||t.place)}`,row(t))).join("")}</div></div>`:""}
+    ${(T.apps||[]).length?`<div class="section" id="trApps">${secH("Book With")}<div class="list">${T.apps.map(a=>`<button class="row tap" data-trapp="${esc(a.id)}">${siteBadge(a.site,30,a.name)}
+        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span>${CHEV}</button>`).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
+  el.querySelectorAll("[data-trapp]").forEach(b=>b.onclick=()=>travelAppSheet((T.apps||[]).find(a=>a.id===b.dataset.trapp)));
   $("#trQuiz").onclick=()=>travelQuiz(L);
   bindPrefs(el,"travel",L.prefs,L.suggest,()=>loadTravel());
   el.querySelectorAll("[data-trip]").forEach(b=>b.onclick=()=>tripSheet(b.dataset.trip));
@@ -34,6 +37,13 @@ async function loadTravel(){
     askChat({weather:`What will the weather be like in ${pl} for my trip (${dt})? What should I wear?`,
       todo:`What are the best things to do in ${pl} during my trip (${dt})? Fit them to my travel preferences and what's already booked; a short list, with where each one is.`,
       eat:`Where should I eat in ${pl} (${dt})? Fit my food preferences and allergies; a few places near where I'm staying, with what to order.`}[k],b.textContent.replace(/^\S+\s/,"")+" · "+pl);});
+}
+// a travel app your AI searches directly (preset.py): what it does, use it, or remove it (it won't come back by itself)
+function travelAppSheet(a){if(!a)return;
+  actionSheet({message:`${a.name} · ${a.about}`,actions:[
+    {label:`Search ${a.name}`,fn:()=>{S.compOpen=true;compSync();input.value=`With ${a.name}, find `;setTimeout(()=>{input.focus();input.setSelectionRange(input.value.length,input.value.length);},30);}},
+    {label:"Remove",style:"destructive",fn:async()=>{try{await post(`/api/connectors/${encodeURIComponent(a.id)}/disconnect`,{});memDrop("/api/connectors");loadTravel();}catch(e){toast(e.message);}}},
+    {label:"Cancel",style:"cancel"}]});
 }
 async function packAI(id,btn){   // ✨ Yolkee writes the packing list; then the trip opens on it
   const was=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="Packing…";}
@@ -665,8 +675,9 @@ async function otherApps({load,redraw,connect,apps}){
 }
 async function connectionsSheet(){
   let apps=[], sh=null;
-  const load=async(fast)=>{try{const j=fast?await apiFast("/api/connectors",n=>{apps=n.apps||[];redraw();}):await api("/api/connectors");
-      if(!fast)MEM["/api/connectors"]={v:j,js:JSON.stringify(j),t:Date.now()};apps=j.apps||[];apps.forEach(a=>APP_COLORS[a.id]=a.color);}catch(e){toast(e.message);}};
+  const mine=L=>(L||[]).filter(a=>a.kind!=="store");   // stores live in Shopping → Stores
+  const load=async(fast)=>{try{const j=fast?await apiFast("/api/connectors",n=>{apps=mine(n.apps);redraw();}):await api("/api/connectors");
+      if(!fast)MEM["/api/connectors"]={v:j,js:JSON.stringify(j),t:Date.now()};apps=mine(j.apps);apps.forEach(a=>APP_COLORS[a.id]=a.color);}catch(e){toast(e.message);}};
   await load(true);
   const tile=a=>`<button class="app-tile" data-conn="${esc(a.id)}">${appBadge(a.id,a.name,58,a.color)}${a.connected&&!a.needs_sign_in?'<i class="app-on">✓</i>':a.needs_sign_in?'<i class="app-on warn">!</i>':""}<b>${esc(a.name)}</b></button>`;
   const body=()=>{const here=apps.filter(a=>a.auth==="local"), on=apps.filter(a=>a.auth!=="local"&&(a.connected||a.needs_sign_in)), off=apps.filter(a=>a.auth!=="local"&&!a.connected&&!a.needs_sign_in);

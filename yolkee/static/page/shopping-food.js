@@ -449,8 +449,10 @@ const AA_PAGES={
 // a line Yolkee noticed, under a page's title (with one tap to ask about it)
 function pageNote(line,act){if(!line)return "";AA_REG.pgNote=act;return `<p class="aa-note pg-note">${line}${act?`<button type="button" data-pgn>${esc(act.label)}</button>`:""}</p>`;}
 document.addEventListener("click",e=>{if(e.target.closest?.("[data-pgn]"))AA_REG.pgNote?.fn();});
-/* stores that answer AI assistants (a Shopify store's catalog and cart): added by their website (stores.py) */
-let SH_STORES=[];
+/* stores that answer AI assistants (a Shopify store's catalog and cart): many come connected (preset.py), others are
+   added by their website (stores.py) */
+let SH_STORES=[], SH_ALL=false;
+const SH_FEW=5;                                          // the first few; Show All for the rest
 function addStoreSheet(){
   sheet({title:"Add a Store",left:"Cancel",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
       <input class="inp" id="stSite" type="url" placeholder="shop.example.com" autocomplete="off" autocapitalize="off"></div>
@@ -496,14 +498,16 @@ async function loadShopping(){
     ${prefsCard("shopping",d.prefs,d.learned,d.suggest)}
     ${US.length?`<div class="section">${secH("Order Again")}<div class="us-list">${US.slice(0,6).map(usCard).join("")}</div></div>`:""}
     ${srch.length?`<div class="section">${secH("Picks")}<div class="list">${srch.map(srRow).join("")}</div></div>`:""}
-    <div class="section" id="shStores">${secH("Stores")}<div class="list">${(SH_STORES||[]).map(s=>`<button class="row tap" data-store="${esc(s.id)}">${siteBadge(s.site,30)}
+    <div class="section" id="shStores">${secH("Stores")}<div class="list">${(SH_ALL?SH_STORES:SH_STORES.slice(0,SH_FEW)).map(s=>`<button class="row tap" data-store="${esc(s.id)}">${siteBadge(s.site,30,s.name)}
         <span class="txt"><b>${esc(s.name)}</b><small>${esc([s.site,s.can.includes("cart")?"Search and cart":"Search"].join(" · "))}</small></span>${CHEV}</button>`).join("")}
-      <button class="row tap add-row" id="shAddStore"><span class="txt"><b style="color:var(--tint)">Add a Store…</b><small>${SH_STORES.length?"":`Shops that answer AI assistants: ${esc(name())} searches them directly`}</small></span>${CHEV}</button></div></div>
+      ${!SH_ALL&&SH_STORES.length>SH_FEW?`<button class="row tap" id="shAllStores"><span class="txt"><b style="color:var(--tint)">Show All</b></span><span class="val">${SH_STORES.length}</span>${CHEV}</button>`:""}
+      <button class="row tap add-row" id="shAddStore"><span class="txt"><b style="color:var(--tint)">Add a Store…</b></span>${CHEV}</button></div></div>
     ${pk.length||live.length?`<div class="section">${secH("Orders")}<div class="sh-cards">${live.map(o=>shSwipe(odCard(o),"o",o.id)).join("")}${pk.map(x=>shSwipe(pkCard(x),"p",x.id,x.status)).join("")}</div>
       <p class="sh-hint">${IS_PHONE?"Swipe right when it's here, left if it isn't":"Right-click an order when it's here, or if it isn't"}</p></div>`:""}
     <div style="height:28px"></div>`;
   $("#shQuiz").onclick=()=>shopQuiz(d);
   $("#shAddStore").onclick=()=>addStoreSheet();
+  const all=$("#shAllStores");if(all)all.onclick=()=>{SH_ALL=true;loadShopping();};
   el.querySelectorAll("[data-store]").forEach(b=>b.onclick=()=>storeSheet(SH_STORES.find(s=>s.id===b.dataset.store)));
   bindPrefs(el,"shopping",d.prefs,d.suggest,()=>loadShopping());
   el.querySelectorAll("[data-srch]").forEach(r=>r.onclick=e=>{if(e.target.closest("[data-srm]"))return;const x=srch.find(y=>y.id===r.dataset.srch);if(!x)return;

@@ -3,6 +3,7 @@
 
     python3 packaging/release_colors.py                 every colour
     python3 packaging/release_colors.py pink green      just these
+    python3 packaging/release_colors.py --unsigned      a local test build (never publish it)
 
 Each colour gets its own app icon, disk image (Yolkee-pink.dmg; Yellow, the default, is plain Yolkee.dmg), update package
 (Yolkee-mac-pink.zip) and update feed (latest-pink.json), so a pink Yolkee also updates to a pink Yolkee. With a
@@ -20,6 +21,12 @@ COLORS = ["yellow", "blue", "purple", "pink", "orange", "green", "rainbow", "gra
 
 
 def main(picked: list[str]) -> int:
+    if "--unsigned" in picked:
+        picked = [c for c in picked if c != "--unsigned"]
+    elif not os.environ.get("YOLKEE_SIGN_ID"):           # an unsigned download asks people for their Mac password again
+        print("A release must be signed: set YOLKEE_SIGN_ID to your Developer ID (packaging/notarize.py), "
+              "or pass --unsigned for a test build that won't be published.")
+        return 2
     bad = [c for c in picked if c not in COLORS]
     if bad:
         print(f"Unknown colour: {', '.join(bad)}. Pick from: {', '.join(COLORS)}")

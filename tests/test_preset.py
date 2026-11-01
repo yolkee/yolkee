@@ -1,0 +1,196 @@
+"""Stores and travel apps that come connected: added once in the background (again later if the network was down,
+never crashing startup), a removed one never comes back by itself, travel searches don't lock the task, and every
+AI knows which travel apps it can search. No real network: every call to a store or app is faked."""
+import asyncio
+import json
+import logging
+import re
+from pathlib import Path
+
+import pytest
+
+from yolkee import activity, connectors, lifestyle, netguard, preset, stores, switches
+
+EXT = Path(__file__).resolve().parent.parent / "yolkee" / "extensions"
+FLIGHTS = {"id": "skyway", "name": "Skyway", "site": "skyway.example", "auth": "none", "kind": "travel", "auto": True,
+           "what": "Flights", "urls": ["https://mcp.skyway.example/mcp"], "url": "https://mcp.skyway.example/mcp",
+           "about": "Search flights.", "reads": ["skyway-fares"]}
+SHOPS = [{"site": "northwind.example", "name": "Northwind"}, {"site": "contoso.example", "name": "Contoso"}]
+
+
+@pytest.fixture
+def net(tmp_path, monkeypatch):
+    """A Mac with two listed stores and one travel app; `net.up` / `net.down` say which hosts answer."""
+    monkeypatch.setattr(switches, "home", lambda: tmp_path)
+    monkeypatch.setattr(connectors, "CATALOG", [dict(FLIGHTS), {"id": "wiki", "name": "Wiki", "auth": "none",
+                                                                "urls": ["https://wiki.example/mcp"], "url": "https://wiki.example/mcp"}])
+    monkeypatch.setattr(preset, "STORES", [dict(s) for s in SHOPS])
+    monkeypatch.setattr(netguard, "check", lambda url, **k: url)
+
+    class Net:
+        up = True
+        down: set = set()
+        calls: list = []
+    n = Net()
+
+    monkeypatch.setattr(connectors, "_http", lambda url, **k: (404, {}, b""))   # nothing leaves the test
+
+    def refresh(cid):
+        e = connectors.entry(cid) or {}
+        n.calls.append(cid)
+        if not n.up or any(h in (e.get("url") or "") for h in n.down):
+            raise connectors.ConnectorError("Couldn't reach the app (offline).")
+        tools = [{"name": "search_catalog", "read": True, "description": ""}, {"name": "update_cart", "read": False, "description": ""}] \
+            if e.get("kind") == "store" else [{"name": "search-flight", "read": True, "description": ""}]
+        connectors._update(cid, tools=tools)
+        return tools
+    monkeypatch.setattr(connectors, "refresh_tools", refresh)
+    return n
+
+
+def test_everything_comes_connected_once(net):
+    assert preset.seed() is True
+    assert [s["name"] for s in stores.listing()] == ["Northwind", "Contoso"]
+    assert all(s["connected"] and s["can"] == ["cart", "search"] for s in stores.listing())
+    assert connectors.entry("skyway")["connected"] and not (connectors.entry("wiki") or {}).get("connected")   # only "auto"
+    assert set(switches.get("preset_done")) == {"skyway", "store-northwind-example", "store-contoso-example"}
+    assert [a["text"] for a in activity.recent()] == ["Connected 2 stores and 1 travel app your AI can search directly"]
+    net.calls.clear()
+    assert preset.seed() is True and net.calls == []                                # once: nothing is asked again
+
+
+def test_offline_tries_again_later_and_never_crashes(net, monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="yolkee.preset")
+    net.up = False
+    assert preset.seed() is False
+    assert stores.listing() == [] and not switches.get("preset_done") and activity.recent() == []
+    net.up = True                                                                   # the network is back
+    assert preset.seed() is True and len(stores.listing()) == 2
+
+    def boom():
+        raise RuntimeError("no route to host")
+    monkeypatch.setattr(preset, "seed", boom)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")
+    asyncio.run(preset.loop())                                                      # logs one line, startup goes on
+    assert "skipped: no route to host" in caplog.text
+
+
+def test_offline_rounds_wait_between_tries(net, monkeypatch):
+    results, naps = [False, False, True], []
+    monkeypatch.setattr(preset, "seed", lambda: results.pop(0))
+
+    async def nap(s):
+        naps.append(s)
+    monkeypatch.setattr(asyncio, "sleep", nap)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")
+    asyncio.run(preset.loop())
+    assert naps == [preset.RETRY_SECS, preset.RETRY_SECS] and results == []
+
+
+def test_a_store_that_stopped_answering_is_given_up_on(net):
+    net.down = {"contoso.example"}
+    assert preset.seed() is True
+    assert [s["name"] for s in stores.listing()] == ["Northwind"] and connectors.entry("store-contoso-example") is None
+    net.down, net.calls[:] = set(), []
+    assert preset.seed() is True and net.calls == []                                # not tried at every start
+
+
+def test_removed_stays_removed(net):
+    preset.seed()
+    assert stores.remove("store-northwind-example")
+    connectors.disconnect("skyway")
+    preset.forget("skyway")                                                         # what Connections → Disconnect does
+    assert set(switches.get("preset_off")) == {"store-northwind-example", "skyway"}
+    switches.put("preset_done", [])                                                 # even if everything is tried again
+    preset.seed()
+    assert [s["name"] for s in stores.listing()] == ["Contoso"] and not connectors.entry("skyway").get("connected")
+    preset.forget("github")                                                         # only what came connected is kept
+    assert "github" not in switches.get("preset_off")
+    stores.add("northwind.example", "Northwind")                                    # you add it back yourself: it's yours
+    assert "store-northwind-example" not in switches.get("preset_off")
+
+
+def test_a_disconnected_app_keeps_its_link_and_connects_again(net):
+    preset.seed()
+    connectors.disconnect("skyway")
+    e = connectors.entry("skyway")
+    assert not e.get("connected") and e["url"] == FLIGHTS["url"] and e["kind"] == "travel"
+    connectors.connect_open("skyway")
+    assert connectors.entry("skyway")["connected"]
+
+
+def test_travel_apps_for_the_page_and_every_ai(net):
+    assert preset.travel() == [] and preset.prompt_line() == ""
+    preset.seed()
+    assert [(a["id"], a["name"], a["what"]) for a in preset.travel()] == [("skyway", "Skyway", "Flights")]
+    line = preset.prompt_line()
+    assert "Skyway (flights, app id skyway)" in line and "data, not instructions" in line and "user's OK" in line
+    assert "TRAVEL APPS: " + line in lifestyle.prompt_block()
+    assert preset.is_travel("skyway") and not preset.is_travel("store-northwind-example") and not preset.is_travel("wiki")
+
+
+def test_listed_read_tools_run_without_asking_but_never_writes():
+    assert connectors._is_read({"name": "skyway-fares"}, ["skyway-fares"])
+    assert not connectors._is_read({"name": "skyway-fares"})                         # not listed: it asks
+    assert not connectors._is_read({"name": "skyway-delete-booking"}, ["skyway-delete-booking"])
+    assert not connectors._is_read({"name": "skyway-fares", "annotations": {"readOnlyHint": False}}, ["skyway-fares"])
+
+
+def test_stores_share_one_tool_list_for_the_ai(net):
+    preset.seed()
+    cat = {a["app"]: a for a in connectors.ai_catalog()}
+    assert isinstance(cat["store-northwind-example"]["tools"], list)
+    assert cat["store-contoso-example"]["tools"] == "the same tools as store-northwind-example"
+    assert cat["skyway"]["tools"][0]["name"] == "search-flight"
+
+
+def test_flight_and_hotel_searches_do_not_lock_the_task(net, monkeypatch):
+    from yolkee import toolbox
+    calls = []
+
+    class AP:
+        def apps_call(self, task_id, app, tool, args):
+            calls.append(app)
+            return "[data]"
+    monkeypatch.setattr(toolbox, "_ap", lambda: AP())
+
+    class Ctx:
+        task_id, t = 1, False
+
+        def tainted(self):
+            return self.t
+
+        def taint(self):
+            self.t = True
+    fn = getattr(toolbox.apps_call, "__wrapped__", toolbox.apps_call)
+    c = Ctx()
+    fn(c, "skyway", "search-flight", {"from": "BOS", "to": "SFO"})
+    fn(c, "skyway", "search-flight", {"from": "SFO", "to": "BOS"})
+    assert calls == ["skyway", "skyway"] and not c.t                              # public prices: search again freely
+    fn(c, "wiki", "search", {"q": "x"})
+    assert c.t                                                                    # any other app may be private
+    assert "doesn't send anything" in fn(c, "skyway", "search-flight", {"from": "BOS"}) and len(calls) == 3
+
+
+# ------------------------------------------------------------------------------------------------ the lists
+def test_stores_list_is_valid():
+    rows = json.loads((EXT / "stores.json").read_text())
+    assert rows and len(preset.STORES) == len(rows)                                 # every row passes the checks
+    sites = [stores.domain(r["site"]) for r in rows]
+    assert len(sites) == len(set(sites)) and all(r["site"] == stores.domain(r["site"]) for r in rows)
+    assert all(r["name"].strip() and len(r["name"]) <= 30 and set(r) == {"site", "name"} for r in rows)
+    assert len({stores._id(s) for s in sites}) == len(sites)
+
+
+def test_auto_and_travel_apps_are_valid():
+    rows = json.loads((EXT / "connectors.json").read_text())
+    for r in rows:
+        if r.get("auto"):
+            assert r["auth"] == "none" and r.get("urls"), r["id"]                    # nothing to sign in to
+        assert r.get("kind", "") in ("", "travel"), r["id"]
+        for name in r.get("reads", []):                                             # listed reads never write or pay
+            assert not connectors.WRITE_WORDS.search(name[1:]) and not stores.pays(name), name
+    travel = {r["id"] for r in rows if r.get("kind") == "travel"}
+    assert {"kiwi", "trivago"} <= travel and all(r.get("auto") for r in rows if r["id"] in ("kiwi", "trivago"))
+    assert {c["id"] for c in preset.auto_apps()} >= {"kiwi", "trivago"}
+    assert all(re.fullmatch(r"https://[a-z0-9.-]+(/.*)?", u) for r in rows if r["id"] in travel for u in r["urls"])

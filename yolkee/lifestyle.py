@@ -643,6 +643,13 @@ def prompt_block() -> str:
         out.append("SHOPPING PREFERENCES: " + (s or "") + (f" (shops most at {', '.join(lr['stores'])})" if lr["stores"] else ""))
     if t:
         out.append("TRAVEL PREFERENCES: " + t)
+    try:                                                    # flights and hotels it can search directly (preset.py)
+        from . import preset
+        apps = preset.prompt_line()
+        if apps:
+            out.append("TRAVEL APPS: " + apps)
+    except Exception:
+        pass
     try:                                                    # what they have tickets or a table for (plans.py)
         from . import plans
         up = plans.upcoming(14)

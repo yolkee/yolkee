@@ -19,7 +19,7 @@ const DRV_IC={folder:['#0a84ff','<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1
   zip:['#8e8e93','<path d="M7 3h10v18H7z"/><path d="M12 5v2M12 9v2M12 13v2"/>'],file:['#8e8e93','<path d="M7 3h7l4 4v14H7z"/>']};
 function drvIcon(k){const [c,p]=DRV_IC[k]||DRV_IC.file;return `<span class="drv-ic" style="background:${c}">${I(p)}</span>`;}
 function drvSize(n){return !n?"":n<1024?`${n} B`:n<1048576?`${Math.round(n/1024)} KB`:n<1073741824?`${(n/1048576).toFixed(1)} MB`:`${(n/1073741824).toFixed(1)} GB`;}
-function drvWhen(t){const d=new Date(t*1000),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})
+function drvWhen(t){if(!t)return "";const d=new Date(t*1000),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})
   :d.getFullYear()===n.getFullYear()?d.toLocaleDateString("en-US",{month:"short",day:"numeric"}):d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});}
 function drvRow(it,where){const sub=it.dir?"Folder":[drvWhen(it.mtime),it.cloud?"In iCloud, not downloaded":drvSize(it.size),where&&it.path.includes("/")?it.path.split("/").slice(0,-1).join(" › "):""].filter(Boolean).join(" · ");
   return `<div class="row tap drv-row" data-drv="${esc(it.path)}" data-dir="${it.dir?1:""}" data-link="${esc(it.link||"")}" role="button" tabindex="0">${drvIcon(it.kind)}

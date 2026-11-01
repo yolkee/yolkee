@@ -1,7 +1,8 @@
 """Stores your AI can shop at directly. Many shops now answer AI assistants themselves: a Shopify store has its own
 catalog and cart tools (MCP, the Universal Commerce Protocol, at /api/ucp/mcp), and a store can describe itself at
 /.well-known/ucp. Add a store by its website and Yolkee finds that connection; then a shopping request searches the
-store's catalog and builds the cart through it, instead of clicking around its pages.
+store's catalog and builds the cart through it, instead of clicking around its pages. The shops in
+extensions/stores.json come connected (preset.py); removing one is remembered.
 
 Paying never changes: a cart change is a card you allow, checkout happens on the store's own page in your browser,
 and the purchase still waits for your OK and your Agent Card's limits. A store's answers are data, not
@@ -100,6 +101,8 @@ def add(site: str, name: str = "") -> dict:
         raise StoreError(f"{host.removeprefix('www.')} doesn't offer a shopping connection yet. "
                          "Yolkee can still shop there in your browser.")
     connectors._update(cid, connected=True, needs_sign_in=False)
+    from . import preset
+    preset.keep(cid)                                      # one you'd removed, added again yourself
     return view_one(cid)
 
 
@@ -120,6 +123,8 @@ def remove(cid: str) -> bool:
     if (connectors.entry(cid) or {}).get("kind") != "store":
         return False
     connectors.disconnect(cid)
+    from . import preset
+    preset.forget(cid)                                    # a store that came with Yolkee doesn't come back by itself
     return True
 
 

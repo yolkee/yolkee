@@ -1317,8 +1317,9 @@ def apps_call(ctx: Ctx, app: str, tool: str, arguments: dict | None = None) -> s
         return ("Don't pay through the store's tools. Open the checkout page (get_checkout gives its link) in your "
                 "browser and use browser_request_purchase: the user approves the total there, with their card's limits.")
     out = _ap().apps_call(ctx.task_id, app, tool, arguments or {})
-    if not stores.is_store(app):                           # a store's catalog is public: searching it again is fine
-        ctx.taint()                                        # what came back from any other app may be private too
+    from . import preset
+    if not stores.is_store(app) and not preset.is_travel(app):   # a store's catalog, flight and hotel prices are
+        ctx.taint()                                       # public; what came back from any other app may be private
     return out
 
 

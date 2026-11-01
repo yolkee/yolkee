@@ -28,6 +28,10 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   w.eval("POD.audio.dispatchEvent(new Event(\"pause\"))");await W(400);
   d.querySelector("#podPlay").click();await W(200);
   ok(posts.some(p=>p[0]==="/api/client-log"&&/morning show: play NotSupportedError/.test(p[1]))&&/Couldn't play the show/.test(d.body.textContent),"can't play: it says so, and the Mac's log gets why");
+  ok(posts.some(p=>p[0]==="/api/client-log"&&/morning show: tap \(play, ready/.test(p[1])),"each tap is noted, with how far the audio got");
+  w.HTMLMediaElement.prototype.play=function(){return Promise.reject(Object.assign(new Error("needs a tap"),{name:"NotAllowedError"}));};
+  w.eval("podToggle(POD.d.episode,true)");await W(200);
+  ok(/Tap ▶ to listen/.test(d.body.textContent)&&d.querySelector("#podPlay")?.classList.contains("pod-nudge"),"opened from the notification and the iPhone wants a tap: it asks for one");
   d.querySelector("#podSet").click();await W(200);const sh=[...d.querySelectorAll(".sheet")].pop();
   ok(sh&&[...sh.querySelectorAll("[data-len]")].map(b=>b.textContent).join(",")==="5 min,10 min,15 min,20 min"&&/Read Along/.test(sh.textContent),"you set the length; read along");
   sh.querySelector('[data-len="15"]').click();await W(100);ok(posts.some(p=>p[0]==="/api/podcast"&&/"minutes":15/.test(p[1])),"15 minutes it is");

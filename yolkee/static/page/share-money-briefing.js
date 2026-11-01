@@ -708,18 +708,21 @@ async function loadPodcast(){
   const pb=box.querySelector("#podPlay");if(pb&&ep)pb.onclick=()=>podToggle(ep);
   const bar=box.querySelector(".pod-bar");if(bar&&ep)bar.onclick=e=>{const a=POD.audio;if(!a||a.dataset.date!==ep.date||!a.duration)return;const r=bar.getBoundingClientRect();a.currentTime=a.duration*(e.clientX-r.left)/r.width;};
   clearTimeout(POD.t);if(d.making)POD.t=setTimeout(()=>{if(["news","feed"].includes(tab()))loadPodcast();},15000);
-  if(ep&&/[?&]play=1/.test(location.hash)&&!POD.auto){POD.auto=1;podToggle(ep);}
+  if(ep&&/[?&]play=1/.test(location.hash)&&!POD.auto){POD.auto=1;podToggle(ep,true);}
 }
 function podWait(on){POD.wait=on;document.querySelectorAll("#podPlay,#ltShow,#lsShow").forEach(b=>b.classList.toggle("pod-wait",on));}   // tapped: loading, so a second tap doesn't look like nothing
-function podFail(why){podWait(false);clientLog("morning show: "+why);toast("Couldn't play the show. Try again in a moment.");}
-function podToggle(ep){let a=POD.audio;
+function podFail(why,auto){podWait(false);clientLog("morning show: "+why);
+  if(auto&&/NotAllowed/.test(why)){const b=$("#podPlay");if(b){b.classList.add("pod-nudge");setTimeout(()=>b.classList.remove("pod-nudge"),2400);}toast("Tap ▶ to listen",true);return;}   // the iPhone won't start sound without a tap
+  toast("Couldn't play the show. Try again in a moment.");}
+function podToggle(ep,auto){let a=POD.audio;
   if(!a){a=POD.audio=new Audio();a.preload="auto";a.addEventListener("timeupdate",()=>{const b=$("#podBar");if(b&&a.duration)b.style.width=100*a.currentTime/a.duration+"%";});
     for(const ev of ["ended","pause","play"])a.addEventListener(ev,()=>{loadPodcast();try{podIcons();}catch{}});
     a.addEventListener("playing",()=>podWait(false));
     a.addEventListener("error",()=>{const e=a.error;if(a.dataset.date)podFail(`audio error ${e?.code||"?"} ${e?.message||""} (network ${a.networkState}, ready ${a.readyState})`);});}
   if(a.dataset.date!==ep.date){a.src=ep.url;a.dataset.date=ep.date;
     try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:ep.title,artist:"Morning Show",album:name()});}catch{}}
-  if(a.paused){try{stopVoice();}catch{}podWait(true);a.play().catch(e=>podFail(`play ${e.name}: ${e.message}`));}else{podWait(false);a.pause();}}   // the show stops a reply being read
+  if(!auto)clientLog(`morning show: tap (${a.paused?"play":"pause"}, ready ${a.readyState}, network ${a.networkState}, muted ${a.muted}, volume ${a.volume})`);   // which step a tap gets to
+  if(a.paused){try{stopVoice();}catch{}podWait(true);a.play().catch(e=>podFail(`play ${e.name}: ${e.message}`,auto));}else{podWait(false);a.pause();}}   // the show stops a reply being read
 function podSettings(){const d=POD.d||{settings:{minutes:10,on:true,at:"05:30"},lengths:[5,10,15,20]};let m=d.settings.minutes;
   sheet({title:"Morning Show",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Length</h3><div class="seg" style="margin:0 16px" id="podLen">${d.lengths.map(n=>`<button data-len="${n}" class="${n===m?"on":""}">${n} min</button>`).join("")}</div></div>
     <div class="section"><div class="list"><div class="row"><span class="txt"><b>Every Morning</b><small>Made on your Mac before you wake</small></span><label class="switch"><input type="checkbox" id="podOn" ${d.settings.on?"checked":""}><span></span></label></div>

@@ -6,6 +6,7 @@ file; ask about one and your AI reads it from here. Read-only: Yolkee never move
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 import subprocess
@@ -13,6 +14,8 @@ import time
 from pathlib import Path
 
 from . import switches
+
+log = logging.getLogger("yolkee.drive")
 
 HIDDEN = (".", "~$", "Icon\r")
 KINDS = {"doc": (".doc", ".docx", ".gdoc", ".pages", ".rtf", ".txt", ".md", ".odt"),
@@ -141,7 +144,7 @@ def listing(rid: str = "", rel: str = "", limit: int = 400) -> dict:
     here = _inside(root, rel)
     if not here.is_dir():
         raise LookupError("That folder isn't there any more.")
-    rows = []
+    rows, missed = [], []
     try:
         for e in os.scandir(here):
             if e.name.startswith(".") and e.name.endswith(".icloud") and len(e.name) > 8:   # in iCloud, not on this Mac yet
@@ -155,10 +158,18 @@ def listing(rid: str = "", rel: str = "", limit: int = 400) -> dict:
                 continue
             try:
                 rows.append(_row(root, Path(e.path), e.stat()))
-            except OSError:
-                continue
+            except OSError as err:                  # macOS wouldn't say its size or date: still list it, never hide it
+                missed.append(err.strerror or type(err).__name__)
+                try:
+                    d = e.is_dir()
+                except OSError:
+                    d = False
+                rows.append({"name": e.name, "path": str(Path(e.path).relative_to(root)), "kind": kind(e.name, d), "dir": d,
+                             "size": 0, "mtime": 0, **({} if d else {"link": ""})})
     except OSError as err:
         raise LookupError(f"Couldn't open that folder ({err.strerror}).") from err
+    if missed:
+        log.info("drive: %d item(s) without details in a folder (%s)", len(missed), ", ".join(sorted(set(missed))))
     rows.sort(key=lambda r: (not r["dir"], -r["mtime"] if not r["dir"] else 0, r["name"].lower()))
     crumbs, acc = [], Path()
     for part in Path(rel).parts if rel else ():
@@ -206,7 +217,10 @@ def recent(rid: str = "", days: int = 14, limit: int = 12) -> list[dict]:
         except OSError:
             continue
         if p.is_file() and st.st_mtime >= cut:
-            rows.append(_row(root, p, st))
+            try:
+                rows.append(_row(root, p, st))
+            except OSError:
+                continue
     return sorted(rows, key=lambda r: -r["mtime"])[:limit]
 
 

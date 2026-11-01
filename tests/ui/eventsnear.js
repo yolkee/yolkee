@@ -1,5 +1,4 @@
-// Events near you: Calendar offers it in one tap (until you have it); it becomes a task that keeps going, every
-// morning, checking Luma, Eventbrite and local calendars in your city, telling you only what's new.
+// Calendar is your calendar: no "Events Near" row in it (the idea stays in Tasks, for whoever wants it).
 process.on("unhandledRejection",e=>{console.log("Error: "+(e?.message||e));process.exit(1);});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];const posts=[];let jobs=[];
@@ -15,9 +14,5 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/calendar",runScripts:"dan
   w.EventSource=class{close(){}addEventListener(){}};}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(3000);const w=dom.window,d=w.document;w.eval('S.home=S.home||{};S.home.weather={place:"Boston, MA"};CAL.cache={};renderCal()');await W(800);
-  const row=d.querySelector("#calEv");ok(row&&/Events Near Boston/.test(row.textContent)&&/New ones each morning/.test(row.textContent),"Calendar: Events Near Boston, in one tap");
-  row.click();await W(300);const sh=[...d.querySelectorAll(".sheet")].pop();
-  ok(/Boston/.test(sh.querySelector("#tkP").value)&&/lu\.ma\/boston/.test(sh.querySelector("#tkP").value)&&/new since you last told me/.test(sh.querySelector("#tkP").value),"…a task for your city: Luma, Eventbrite, local calendars, only what's new");
-  sh.querySelector(".navbtn.r").click();await W(400);
-  const j=posts.find(x=>x[0]==="/api/jobs");ok(j&&j[1].every==="daily"&&j[1].at==="08:00"&&j[1].title==="Events near me","every morning at 8");
+  ok(d.querySelector("#v-calendar")&&!d.querySelector("#calEv")&&!/Events Near/.test(d.body.textContent),"Calendar: no Events Near row");
   console.log(errs.length?`FAILED: ${errs.join(" | ")}`:"PASS");process.exit(errs.length?1:0);})();

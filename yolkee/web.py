@@ -595,6 +595,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         self._later(37, lambda: (_booking.invite_loop(self.core, self._notify)))
         from . import mcpdir as _mcpdir                    # the companies' own MCP servers, freshly from the Registry, weekly
         self._later(60, lambda: _mcpdir.loop())
+        from . import preset as _preset                    # stores and travel apps that come connected (once)
+        self._later(40, lambda: _preset.loop())
         from . import intents as _intents                  # what you're in the middle of, each with a life (over is over)
         self._later(39, lambda: (_intents.loop(self.core, self._notify)))
         from . import textme as _textme

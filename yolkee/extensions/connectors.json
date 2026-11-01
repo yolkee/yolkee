@@ -189,5 +189,38 @@
   "what": "Gmail, Slack, Sheets and 7,000+ apps",
   "help_page": "https://mcp.zapier.com/",
   "about": "Reach thousands of other apps through your own Zapier actions."
+ },
+ {
+  "id": "kiwi",
+  "site": "www.kiwi.com",
+  "name": "Kiwi.com",
+  "color": "#00a991",
+  "auth": "none",
+  "kind": "travel",
+  "auto": true,
+  "what": "Flights",
+  "urls": [
+   "https://mcp.kiwi.com"
+  ],
+  "about": "Search flights between any two places, with prices, times and a link to book on Kiwi.com."
+ },
+ {
+  "id": "trivago",
+  "site": "www.trivago.com",
+  "name": "trivago",
+  "color": "#007fad",
+  "auth": "none",
+  "kind": "travel",
+  "auto": true,
+  "what": "Hotels",
+  "urls": [
+   "https://mcp.trivago.com/mcp"
+  ],
+  "reads": [
+   "trivago-accommodation-search",
+   "trivago-accommodation-radius-search",
+   "trivago-destination-price-trends"
+  ],
+  "about": "Compare hotel prices across booking sites, near a place or a point, with a link to book on the site you pick."
  }
 ]

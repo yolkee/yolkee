@@ -51,25 +51,24 @@ async function skillsSheet(){let d;try{d=await api("/api/skills");}catch(e){toas
       <p class="foot">Add your own in ${esc(d.folder)}</p></div>`;
   sheet({title:"Skills",left:"Done",body:body(),onOpen:sh=>{
     sh.querySelectorAll("[data-skon]").forEach(c=>c.onchange=async()=>{try{d=await post("/api/skills",{name:c.dataset.skon,on:c.checked});}catch(e){toast(e.message);c.checked=!c.checked;}});}});}
-/* ---- Computers: your other computers as nodes (python -m yolkee.node). Each one decides what it allows ---- */
-async function computersSheet(){let d;try{d=await api("/api/nodes");}catch(e){toast(e.message);return;}
-  const can=n=>n.can.includes("sandbox")?"Sandbox":n.can.includes("run")?"Files and commands":n.can.includes("fs.read")?"Files":"Nothing shared";
-  const row=n=>`<button class="row tap" data-node="${esc(n.id)}">${ico("mac")}<span class="txt"><b>${esc(n.name)}</b><small>${n.online?"Online":"Offline"}${n.os?" · "+esc(n.os.split(" ")[0]):""} · ${can(n)}</small></span>${CHEV}</button>`;
-  const body=()=>`${d.nodes.length?`<div class="section" style="margin-top:8px"><div class="list">${d.nodes.map(row).join("")}</div></div>`:""}
-    <div class="section"${d.nodes.length?"":' style="margin-top:8px"'}><div class="list"><button class="row tap add-row" id="nodeAdd"><span class="txt"><b style="color:var(--tint)">Add a Computer…</b></span>${CHEV}</button></div></div>`;
-  sheet({title:"Computers",left:"Done",body:body(),onOpen:sh=>{const redraw=async()=>{try{d=await api("/api/nodes");}catch{}sh.querySelector(".sheet-body").innerHTML=body();bind();};
-    const bind=()=>{
-      sh.querySelectorAll("[data-node]").forEach(b=>b.onclick=()=>{const n=d.nodes.find(x=>x.id===b.dataset.node);if(!n)return;
-        actionSheet({title:n.name,message:n.shares.length?n.shares.join("\n"):"",actions:[{label:"Remove",style:"destructive",fn:async()=>{try{await del("/api/nodes/"+n.id);redraw();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});});
-      sh.querySelector("#nodeAdd").onclick=()=>sheet({title:"Add a Computer",right:"Next",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
-          <input class="inp" id="ndName" placeholder="Name, like Office PC" maxlength="40"></div></div>`,onOpen:s2=>setTimeout(()=>s2.querySelector("#ndName").focus(),100),
-        onRight:async s2=>{const nm=s2.querySelector("#ndName").value.trim()||"Computer";let j;
-          try{j=await withFace(f=>post("/api/nodes/invite",{name:nm,...f}));}catch(e){toast(e.message);return false;}
-          const cmd=`python -m yolkee.node join ${location.origin} ${j.code} --share ~/Documents`;
-          sheet({title:nm,left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">
-              <div class="row"><span class="txt"><b style="font:600 var(--t-title2)/1.2 var(--mono);letter-spacing:.02em">${esc(j.code)}</b><small>Works once, for ${j.minutes} minutes</small></span></div>
-              <div class="row"><span class="txt"><small style="font-family:var(--mono);user-select:all;word-break:break-all">${esc(cmd)}</small></span><button class="pill-btn" id="ndCopy">Copy</button></div></div></div>`,
-            onOpen:s3=>{s3.querySelector("#ndCopy").onclick=async()=>{try{await navigator.clipboard.writeText(cmd);toast("Copied",true);}catch{toast("Couldn't copy");}};}});}});};bind();}});}
+/* ---- Computers that share files with Yolkee (python -m yolkee.node). Each one decides what it allows; they're listed under Devices ---- */
+function nodeFact(n){   // what it is, in a few words: "Shares Documents · Online"
+  const sh=n.shares||[], base=x=>String(x).replace(/\/+$/,"").split("/").pop()||x;
+  const what=n.can.includes("sandbox")?"Runs a sandbox":n.can.includes("run")?"Files and commands"
+    :!n.can.includes("fs.read")?"Nothing shared":sh.length===1?"Shares "+base(sh[0]):sh.length?`Shares ${sh.length} folders`:"Shares files";
+  return what+" · "+(n.online?"Online":"Offline");}
+function nodeSheet(n,after){   // tap a computer: what it shares, and Remove
+  actionSheet({title:n.name,message:(n.shares||[]).join("\n"),actions:[{label:"Remove",style:"destructive",fn:async()=>{try{await del("/api/nodes/"+n.id);after?.();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});}
+function nodeInviteSheet(){   // a one-time code (Face ID first if it's on) and the one command to run on that computer
+  sheet({title:"Share a Computer",right:"Next",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
+      <input class="inp" id="ndName" placeholder="Name, like Office PC" maxlength="40"></div></div>`,onOpen:s2=>setTimeout(()=>s2.querySelector("#ndName").focus(),100),
+    onRight:async s2=>{const nm=s2.querySelector("#ndName").value.trim()||"Computer";let j;
+      try{j=await withFace(f=>post("/api/nodes/invite",{name:nm,...f}));}catch(e){toast(e.message);return false;}
+      const cmd=`python -m yolkee.node join ${location.origin} ${j.code} --share ~/Documents`;
+      sheet({title:nm,left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">
+          <div class="row"><span class="txt"><b style="font:600 var(--t-title2)/1.2 var(--mono);letter-spacing:.02em">${esc(j.code)}</b><small>Works once, for ${j.minutes} minutes</small></span></div>
+          <div class="row"><span class="txt"><small style="font-family:var(--mono);user-select:all;word-break:break-all">${esc(cmd)}</small></span><button class="pill-btn" id="ndCopy">Copy</button></div></div></div>`,
+        onOpen:s3=>{s3.querySelector("#ndCopy").onclick=async()=>{try{await navigator.clipboard.writeText(cmd);toast("Copied",true);}catch{toast("Couldn't copy");}};}});}});}
 /* ---- People search: one list (people, then groups), each person once, all your contacts, and Yolkee one tap away ---- */
 function pplSearch(v,top,q){
   const words=aaNorm(q).trim().split(" ").filter(Boolean);let box=v.querySelector("#pplRes");
