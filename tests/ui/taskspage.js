@@ -1,53 +1,84 @@
-// Routines (the Tasks tab): only what Yolkee does again by itself (a tap on the switch pauses it, no question asked)
-// and what it's watching; one-off requests and their progress stay in Chat, never copied here. Ideas only when
-// nothing runs yet, none tied to one country's apps. New Routine can pick the day of the week.
-process.on("unhandledRejection",()=>{});
+// Routines: one list, each row a sentence ("Every weekday 8 AM · Events near me") with its next run, its last result
+// (✓ or ⚠) and a switch (a tap pauses it, no question asked). The morning letter is the first row and opens its own
+// settings. A failed run is flagged, a paused row is grey. Tapping a row opens its details: Run Now, Notify and Can
+// act (a tap saves), history, Edit, Delete. Starters only while you have none of your own; New Routine is the form.
+// One-off requests and their progress stay in Chat, never copied here.
+process.on("unhandledRejection",e=>{console.log("Error: "+(e?.message||e));process.exit(1);});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];const now=Date.now()/1000;
 const vc=new VirtualConsole();vc.on("jsdomError",e=>{const m=e.detail?.message||e.message;if(/Not implemented|navigation/.test(m))return;errs.push(m.slice(0,150));});
 const posts=[];let empty=false;
-const full={working:[{id:1,chat_id:5,title:"Book a table",status:"awaiting_approval",step:"",web:false},
-    {id:2,chat_id:6,title:"Compare headphones",status:"running",step:"Open bestbuy.com",steps:3,since:now-240,web:true},
-    {id:3,chat_id:7,title:"Sort my receipts",status:"running",step:"Reading 12 emails",since:now-90,web:false}],
-  jobs:[{id:"j1",title:"Flight deals",prompt:"Watch flights to Tokyo",every:"hours",when:"Every 6 hours",on:true,next_at:now+7200,chat_id:9,fresh:true},
-    {id:"j2",title:"Plan my week",prompt:"Plan my week",every:"weekly",day:"mon",at:"08:00",when:"Mons at 8 AM",on:false,next_at:now+86400,chat_id:10}],
+const full={working:[{id:1,chat_id:5,title:"Book a table",status:"awaiting_approval",step:"",web:false}],
+  letter:{on:true,at:"07:30",last:"Rain at 4 PM, two meetings, Sam's birthday",last_date:"2026-11-01"},
+  jobs:[{id:"j1",title:"Events near me",prompt:"Find events near me",every:"weekdays",at:"08:00",when:"Every weekday at 8 AM",on:true,next_at:now+7200,chat_id:9,fresh:true,
+      notify:"important",act:"ask",ok:true,last:"Found 3 new events this week",hist:[{at:now-86400*2,ok:true,line:"Nothing new"},{at:now-86400,ok:true,line:"Found 3 new events this week"}]},
+    {id:"j2",title:"Plan my week",prompt:"Plan my week",every:"weekly",day:"mon",at:"08:00",when:"Mons at 8 AM",on:false,next_at:now+86400,chat_id:10,notify:"important",act:"ask",ok:true,last:"",hist:[]},
+    {id:"j3",title:"Price watch",prompt:"Check the price",every:"daily",at:"09:00",when:"Every day at 9 AM",on:true,next_at:now+3600,chat_id:9,notify:"never",act:"do",ok:false,last:"The page didn't load",
+      hist:[{at:now-3600,ok:false,line:"The page didn't load"}]}],
   watches:[{id:"w1",label:"Sony WH-1000XM6",kind:"below",value:"300"}],
-  done:[{id:4,chat_id:8,title:"Find a dentist",result:"Three dentists near you take your insurance.",at:now-600}],
   every:{hours:"Every 6 hours",daily:"Every day",weekly:"Every week"},days:["mon","tue","wed","thu","fri","sat","sun"]};
 const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/tasks",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:vc,
  beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
   w.fetch=async(u,o)=>{const p=String(u).split("?")[0];let body={};if(o?.method==="POST"||o?.method==="DELETE")posts.push([o.method,p,o.body?JSON.parse(o.body):null]);
     if(p==="/api/ping")body={ok:true,authed:true};else if(p==="/api/state")body={ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[]};
-    else if(p==="/api/chats")body={chats:[]};else if(p==="/api/jobs"&&o?.method==="POST")body={job:{id:"j3"},chat_id:11};
-    else if(p==="/api/jobs")body=empty?{working:[],jobs:[],watches:[],done:[],every:full.every}:full;
+    else if(p==="/api/chats")body={chats:[]};else if(p==="/api/jobs"&&o?.method==="POST")body={job:{id:"j4"},chat_id:11};
+    else if(p==="/api/jobs")body=empty?{working:[],jobs:[],watches:[],letter:full.letter,every:full.every}:full;
     else if(p.startsWith("/api/jobs/"))body={job:{id:"j1"}};
-    else if(p.startsWith("/api/browser/taskshot"))return {ok:false,status:404,headers:{get:()=>"application/json"},json:async()=>({}),blob:async()=>new w.Blob([])};
+    else if(p==="/api/daily")body={brief_morning:"07:30",brief_evening:"21:00",speak_up:"normal"};else if(p==="/api/reports")body={reports:[]};
     return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>body,blob:async()=>new w.Blob([])};};
   w.EventSource=class{close(){}addEventListener(){}};}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
-(async()=>{await W(2500);const w=dom.window,d=w.document,v=d.querySelector("#v-tasks");
-  ok(w.location.hash==="#/tasks"&&!v.hidden&&d.querySelector("#v-chat").hidden&&/Routines/.test(v.querySelector(".large").textContent),"Routines opens (not Chat)");
-  ok(!/Needs You|Working Now|Done Today|Book a table|Sort my receipts|Find a dentist/.test(v.textContent),"nothing from Chat is copied here");
-  ok(/New Routine/.test(v.textContent)&&/Running/.test(v.textContent),"New Routine, then what's running");
-  const j1=v.querySelector('[data-job="j1"]'),j2=v.querySelector('[data-job="j2"]');
-  ok(/Every 6 hours · next in 2 h/.test(j1.textContent)&&j1.querySelector(".tk-new"),"what keeps going: how often, when next, a dot when there's something new");
-  ok(j2.classList.contains("off")&&/Paused/.test(j2.textContent),"a paused one says so");
+const words=s=>s.trim().split(/\s+/).filter(x=>/[A-Za-z0-9]/.test(x)).length;   // ·, ✓ and ⚠ aren't words
+(async()=>{await W(2500);const w=dom.window,d=w.document,v=d.querySelector("#v-tasks");const top=()=>[...d.querySelectorAll(".sheet")].pop();
+  const closeAll=async()=>{while(d.querySelector(".sheet")){d.querySelector(".scrim")?.click();await W(60);}};
+  ok(w.location.hash==="#/tasks"&&!v.hidden&&/Routines/.test(v.querySelector(".large").textContent),"Routines opens (not Chat)");
+  ok(!/Book a table/.test(v.textContent),"nothing from Chat is copied here");
+  const rows=[...v.querySelectorAll(".rt-row")];
+  ok(rows[0]?.dataset.letter&&/Every day 7:30 AM · Morning letter/.test(rows[0].querySelector("b").textContent),"the morning letter is the first routine: "+rows[0]?.querySelector("b").textContent);
+  const j1=v.querySelector('[data-job="j1"]'),j2=v.querySelector('[data-job="j2"]'),j3=v.querySelector('[data-job="j3"]');
+  ok(j1.querySelector("b").textContent==="Every weekday 8 AM · Events near me","a row reads as a sentence");
+  ok(/Next .*· ✓ Found 3 new events/.test(j1.querySelector("small").textContent)&&j1.querySelector(".tk-new"),"next run and the last result, one line: "+j1.querySelector("small").textContent);
+  ok(rows.every(r=>words(r.querySelector("small").textContent)<=9),"each row's fact fits in nine words");
+  ok(j2.classList.contains("off")&&/Paused/.test(j2.textContent),"a paused one is grey and says so");
+  ok(j3.classList.contains("rt-fail")&&/⚠/.test(j3.textContent),"a failed last run is flagged");
+  ok(/Under \$300 · Sony/.test(v.textContent)&&v.querySelector('[data-wstop="w1"]'),"pages it watches, with Stop");
+  ok(!v.querySelector(".tk-idea"),"no starters while you have routines of your own");
   const sw=j1.querySelector("[data-jsw] input");sw.checked=false;sw.dispatchEvent(new w.Event("change"));await W(200);
   ok(posts.some(x=>x[1]==="/api/jobs/j1"&&x[2].op==="pause")&&!d.querySelector(".asheet"),"the switch pauses it, no question asked");
-  ok(/Under \$300/.test(v.textContent)&&v.querySelector('[data-wstop="w1"]'),"what it's watching, with Stop");
-  ok(!v.querySelector(".tk-idea"),"no ideas while something keeps going");
-  j2.querySelector(".txt").click();await W(200);const menu=d.querySelector(".asheet");
-  ok(menu&&/Change/.test(menu.textContent)&&/Stop for Good/.test(menu.textContent),"tap a task: Open, Run Now, Change, Stop for Good");
-  [...menu.querySelectorAll("button")].find(b=>b.textContent==="Change").click();await W(300);let sh=[...d.querySelectorAll(".sheet")].pop();
-  ok(!sh.querySelector("#tkDayW").hidden&&sh.querySelector('[data-day="mon"]').classList.contains("on"),"Change shows the day it runs");
+  const ls=rows[0].querySelector("[data-jsw] input");ls.checked=false;ls.dispatchEvent(new w.Event("change"));await W(200);
+  ok(posts.some(x=>x[1]==="/api/jobs/letter"&&x[2].op==="pause"),"…the morning letter's too");
+  v.querySelector("[data-letter] .txt").click();await W(400);
+  ok(/Morning Letter/.test(top()?.querySelector(".sheet-nav b")?.textContent||""),"the morning letter keeps its own settings");await closeAll();
+  v.querySelector('[data-job="j1"] .txt').click();await W(300);let sh=top();
+  ok(/Every weekday 8 AM/.test(sh.querySelector(".rt-hero b").textContent)&&sh.querySelector("#rtRun"),"details: when it runs, Run Now");
+  ok(sh.querySelector('[data-rn="important"]').classList.contains("on")&&sh.querySelector('[data-ra="ask"]').classList.contains("on"),"Notify and Can act as they are");
+  const hs=[...sh.querySelectorAll(".rt-h")];ok(hs.length===2&&/✓/.test(hs[0].textContent)&&/Found 3/.test(hs[0].textContent),"run history, newest first");
+  sh.querySelector('[data-rn="always"]').click();await W(150);
+  ok(posts.some(x=>x[1]==="/api/jobs/j1"&&x[2].op==="set"&&x[2].notify==="always")&&sh.querySelector('[data-rn="always"]').classList.contains("on"),"a tap on Notify saves it");
+  sh.querySelector('[data-ra="do"]').click();await W(150);
+  ok(posts.some(x=>x[1]==="/api/jobs/j1"&&x[2].op==="set"&&x[2].act==="do"),"…and Can act");
+  sh.querySelector("#rtRun").click();await W(200);ok(posts.some(x=>x[1]==="/api/jobs/j1"&&x[2].op==="run"),"Run Now runs it");await closeAll();
+  v.querySelector('[data-job="j3"] .txt').click();await W(300);sh=top();
+  ok(sh.querySelector(".rt-h.rt-fail")&&/⚠/.test(sh.querySelector(".rt-h.rt-fail").textContent),"a failed run shows ⚠ in history");
+  sh.querySelector("#rtDel").click();await W(200);const menu=d.querySelector(".asheet");
+  ok(menu&&/Delete/.test(menu.textContent),"Delete asks once (it can't come back)");
+  [...menu.querySelectorAll("button")].find(b=>b.textContent==="Delete").click();await W(200);
+  ok(posts.some(x=>x[0]==="DELETE"&&x[1]==="/api/jobs/j3"),"…then it's gone");await closeAll();
+  v.querySelector('[data-job="j2"] .txt').click();await W(300);top().querySelector(".navbtn.r").click();await W(500);sh=top();
+  ok(/Edit Routine/.test(sh.querySelector(".sheet-nav b").textContent)&&!sh.querySelector("#tkDayW").hidden&&sh.querySelector('[data-day="mon"]').classList.contains("on"),"Edit shows the day it runs");
   sh.querySelector('[data-day="fri"]').click();sh.querySelector(".navbtn.r").click();await W(300);
-  ok(posts.some(x=>x[1]==="/api/jobs/j2"&&x[2].op==="edit"&&x[2].day==="fri"&&x[2].every==="weekly"),"…and saves it in place (same chat)");
+  ok(posts.some(x=>x[1]==="/api/jobs/j2"&&x[2].op==="edit"&&x[2].day==="fri"&&x[2].every==="weekly"),"…and saves it in place");await closeAll();
   empty=true;w.loadTasks();await W(400);
   const ideas=[...v.querySelectorAll(".tk-idea")];
-  ok(ideas.length>=6&&!/Xiaohongshu|WeChat|RedNote/i.test(v.textContent),"with nothing yet: ideas anyone can use");
-  ok(!/Running|Watching/.test(v.textContent),"empty sections aren't drawn");
-  ideas.find(b=>/Plan my week/.test(b.textContent)).click();await W(300);sh=[...d.querySelectorAll(".sheet")].pop();
-  ok(sh.querySelector('[data-ev="weekly"]').classList.contains("on")&&sh.querySelector('[data-day="mon"]').classList.contains("on"),"an idea fills in how often and which day");
-  sh.querySelector(".navbtn.r").click();await W(400);
-  ok(posts.some(x=>x[1]==="/api/jobs"&&x[2].every==="weekly"&&x[2].day==="mon"&&/plan for the week/.test(x[2].prompt))&&/#\/chat\/11/.test(w.location.hash),"Start: it begins, and you're in its chat");
+  ok(ideas.length>=6&&ideas.length<=8&&!/Xiaohongshu|WeChat|RedNote/i.test(v.textContent),"with none of your own: 6–8 starters anyone can use");
+  ok(["Weekly review","Price watch","Package tracking","Sleep check","Inbox triage","Events near me"].every(t=>ideas.some(b=>b.textContent.includes(t))),"weekly review, price watch, packages, sleep, inbox, events");
+  ok(v.querySelector(".tk-ideas").compareDocumentPosition(v.querySelector("[data-letter]"))&w.Node.DOCUMENT_POSITION_FOLLOWING,"starters above the list");
+  ideas.find(b=>/Weekly review/.test(b.textContent)).click();await W(300);sh=top();
+  ok(sh.querySelector('[data-ev="weekly"]').classList.contains("on")&&sh.querySelector('[data-day="fri"]').classList.contains("on")&&sh.querySelector('[data-ac="do"]').classList.contains("on"),"a starter fills in when, which day and Can act");
+  sh.querySelector('[data-ev="meeting"]').click();await W(50);
+  ok(!sh.querySelector("#tkBfW").hidden&&sh.querySelector("#tkAtW").hidden,"before each meeting: minutes, no time");
+  sh.querySelector('[data-bf="15"]').click();sh.querySelector('[data-nt="never"]').click();sh.querySelector(".navbtn.r").click();await W(400);
+  const np=posts.find(x=>x[0]==="POST"&&x[1]==="/api/jobs");
+  ok(np&&np[2].every==="meeting"&&np[2].before===15&&np[2].notify==="never"&&np[2].act==="do"&&np[2].now===false,"Create saves it with its settings");
+  ok(w.location.hash==="#/tasks","…and you stay in Routines");
   console.log(errs.length?`FAILED: ${errs.join(" | ")}`:"PASS");process.exit(errs.length?1:0);})();

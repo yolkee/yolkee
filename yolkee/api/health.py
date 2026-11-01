@@ -519,7 +519,9 @@ class HealthRoutes:
             m = await asyncio.to_thread(meals.view, 7)
         except Exception:
             m = {}
-        return web.json_response({"prefs": st["prefs"]["food"], "meals": m})
+        from .. import preset
+        apps = await asyncio.to_thread(preset.food)       # restaurants your AI searches directly
+        return web.json_response({"prefs": st["prefs"]["food"], "meals": m, "apps": apps})
 
     async def prefs_save(self, request: web.Request) -> web.Response:
         from .. import lifestyle

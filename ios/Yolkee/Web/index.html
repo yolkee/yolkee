@@ -2590,6 +2590,66 @@ button.sh-card{display:block}button.sh-card>.sh-top{flex-wrap:wrap;align-items:c
 button.sh-card .sh-when b{overflow-wrap:anywhere}
 button.sh-card .sh-when small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pod-play.pod-nudge{animation:podnudge .6s ease-in-out 3}@keyframes podnudge{50%{transform:scale(1.18)}}
+/* PDF viewer (Drive) */
+.pdf-pages{display:flex;flex-direction:column;gap:10px;padding:10px 12px 24px}
+.pdf-pages img{width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 18px -10px rgba(0,0,0,.25)}
+/* Chrome take-over */
+/* one state chip, the same four words as its tab group in Chrome: Working · Needs you · You're driving · Done */
+.lw-st{--c:var(--tint);display:inline-flex;align-items:center;gap:6px;flex:none;height:26px;padding:0 10px;border-radius:var(--r-pill);
+  background:color-mix(in srgb,var(--c) 13%,transparent);color:color-mix(in srgb,var(--c) 78%,var(--label));font:600 var(--t-footnote) var(--font);white-space:nowrap}
+.lw-st i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}
+.lw-st.st-needs{--c:var(--orange)}.lw-st.st-drive{--c:var(--green)}.lw-st.st-done{--c:var(--label2)}
+.lw-st.st-work i{animation:lwpulse 1.6s ease-in-out infinite}@keyframes lwpulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.lw-st.st-work i{animation:none}}
+.lw-ctl>.lw-st{flex:none;color:color-mix(in srgb,var(--c) 78%,var(--label));font-size:var(--t-footnote)}
+.lw-ctl>.lw-st+button{margin-left:auto}
+.lw-ctl.yours .lw-type{flex:1 1 100%;order:3}
+.live-web.yours{box-shadow:0 0 0 3px var(--green)}
+.lw-fin{margin:8px 0 2px;width:auto}.lw-fin>.lw-st+button{margin-left:0}
+/* the iPhone's full-screen page: who's driving, and the one way back */
+.tkf-h>.lw-st{flex:none}.tkf-h .tkf-w{flex:1;min-width:0;color:var(--label2);font-size:var(--t-footnote);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the Mac's side panel and the card for it in the chat */
+.tp-t small{display:flex;align-items:center;gap:8px;margin-top:3px}.tp-t small .lw-st{height:22px;padding:0 8px}
+.tp-host{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-take.on{background:var(--green)}
+.tp-ch>span{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}.tp-ch>span>b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a purchase: what, how much, then the store and the card, as rows */
+.card .buy-kv div{padding-top:9px;padding-bottom:9px}
+.tp-take.soft{background:var(--fill);color:var(--tint)}
+/* Routines */
+.rt-row .txt b{font-weight:600}.rt-row .rt-when{font-weight:400}
+.rt-row.rt-fail .txt small{color:var(--orange,#ff9f0a)}.rt-row.rt-fail .tk-ic{background:var(--orange,#ff9f0a)}
+.rt-row.off .txt small{color:var(--label3)}.rt-row.off .rt-when{color:var(--label3)}
+.rt-add{padding-left:62px}.rt-add .txt b{color:var(--tint);font-weight:500}
+.rt-hero{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 16px 6px;text-align:center}
+.rt-hero b{font:700 var(--t-title2,22px) var(--font-round,var(--font));letter-spacing:-.01em}
+.rt-hero small{font-size:var(--t-footnote);color:var(--label2)}
+.rt-hero .pill-btn{margin-top:10px;min-width:140px}
+.rt-seg{margin:6px 16px 4px}
+.me-box .rt-seg{margin:0}
+.rt-what .txt{font-size:var(--t-subhead);color:var(--label2);white-space:pre-wrap}
+.rt-h{min-height:56px}.rt-hk{flex:none;width:22px;text-align:center;font-weight:700;color:var(--green,#34c759)}
+.rt-h.rt-fail .rt-hk{color:var(--orange,#ff9f0a)}
+.rt-h .txt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-card{padding:16px 16px 14px}
+.rt-eye{display:flex;align-items:center;gap:6px;font-size:var(--t-caption,12.5px);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--label2)}
+.rt-eye svg{width:13px;height:13px}
+.rt-ttl{margin:4px 0 8px;font:700 var(--t-headline,17px) var(--font-round,var(--font))}
+.rt-f{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:.5px solid var(--sep)}
+.rt-f>span{flex:none;width:64px;font-size:var(--t-footnote);color:var(--label2)}
+.rt-f>b{flex:1;min-width:0;font-weight:500;font-size:var(--t-subhead)}
+.rt-f:has(.rt-p){align-items:flex-start}.rt-f .rt-p{font-weight:400;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rt-f .rt-seg{flex:1;margin:0}.rt-f .rt-seg button{padding:7px 0;font-size:var(--t-footnote)}
+.rt-card.made .rt-seg button:not(.on){opacity:.4}
+.rt-done{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--fill2);color:var(--label)}.rt-done svg{width:16px;height:16px;color:var(--green,#34c759)}
+.rt-run.in-main{justify-content:flex-start;margin:18px 0 6px 14px}
+.rt-run.in-main span{padding:0;background:none;font-size:var(--t-caption,12.5px);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.rt-reach{margin-top:22px}
+/* Inbox counts are buttons */
+button.ib-num,.ib-split button{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.ib-split button.ib-k{color:var(--tint)}
+/* Spending: look into a charge */
+.tx-look{margin-top:14px}
 </style>
 </head>
 <body>
@@ -3351,7 +3411,8 @@ function renderChat(happyId){
     const stamp=gap?`<div class="stamp">${new Date(t.created_at*1000).toDateString()===new Date().toDateString()?"Today":new Date(t.created_at*1000).toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"})} <span>${new Date(t.created_at*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</span></div>`:"";
     const lp=(S.localPics||{})[t.id], atts=(t.attachments||[]).length?t.attachments:lp?[{name:"meal.jpg",url:lp.url}]:[];
     const pics=atts.map(a=>/\.(png|jpe?g|gif|webp|heic|heif)$/i.test(a.name)?`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" alt="${esc(a.name)}" loading="lazy"></a>`:`<a class="file" href="${a.url}" target="_blank" rel="noopener"><span class="ext">${esc((a.name.split(".").pop()||"").slice(0,4).toUpperCase())}</span><span class="nm">${esc(a.name)}</span></a>`).join("");
-    if(t.source==="job")return stamp+`<div class="tk-run">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}<span>${esc(t.label||"Task")} · ${esc(new Date(t.created_at*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))}</span></div>`+reply(t, t.id===happyId);   // a task's own run: not a message from you
+    if(t.source==="job"){if(!job&&t.status==="done"&&/^nothing new\.?$/i.test((t.result||"").trim()))return "";   // a routine's quiet run stays out of Chat (it's in its history)
+      return stamp+`<div class="tk-run rt-run${job?"":" in-main"}">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}<span>Routine · ${esc(t.label||"Task")}</span></div>`+reply(t, t.id===happyId);}   // a routine's run: a labelled card you can reply to, not a message from you
     const hideText=(pics&&t.prompt==="Take a look at this.")||t.source==="yolkee";   // Yolkee wrote first (a brief): no bubble from you
     return stamp+(pics?`<div class="me-pics">${pics}</div>${lp?`<div class="pic-acts"><button class="pic-save ${lp.saved?"done":""}" data-psave="${t.id}">${lp.saved?I('<path d="M5 12.5l4.5 4.5L19 7"/>')+"Saved":I('<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>')+"Save"}</button></div>`:""}`:"")+(hideText?"":t.voice?`<div class="me me-voice" data-tid="${t.id}"><span class="mv-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>${(S.voiceSecs||{})[t.id]||t.secs?`0:${String((S.voiceSecs||{})[t.id]||t.secs).padStart(2,"0")}`:"Voice"}</span></div>`:t.label?`<div class="me me-fold" data-tid="${t.id}"><span class="mf-l">${esc(t.label)}<button class="mf-x" aria-label="Show the full ask" aria-expanded="false"><svg viewBox="0 0 12 12" width="11" height="11"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span><span class="mf-p" hidden>${esc(t.prompt)}</span></div>`:`<div class="me${t.source==="dev-link"?" me-dev":""}" data-tid="${t.id}">${esc(t.prompt.replace(/^\((Texted from Messages|Asked by voice through Siri)\.[^)]*\)\s*/,""))}</div>`)+`<div class="me-actions" id="ma-${t.id}" hidden><button data-retry="${t.id}">Try Again</button><button data-deltask="${t.id}" style="color:var(--red)">Delete</button></div>`+reply(t, t.id===happyId);
   }
@@ -3460,6 +3521,7 @@ function cardsHTML(cards,live,tid){
       const n=oth.reduce((a,g)=>a+(+g.count||0),0);
       return `<div class="rc rc-mail">${imp.length?imp.map(m=>`<button class="mrow" ${/^\d+$/.test(String(m.id||""))?`data-mid="${esc(String(m.id))}"`:""}><span class="mr-top"><b>${esc(m.from||"")}</b><i>›</i></span><span class="mr-why">${esc(m.why||m.subject||"")}</span></button>`).join(""):`<div class="mrow"><span class="mr-why">Nothing needs you today.</span></div>`}
         ${oth.length?`<div class="m-rest">${n?`${n} other${n>1?"s":""}: `:""}${oth.map(g=>`${esc(g.label||"Other")}${+g.count?" "+(+g.count):""}`).join(" · ")}</div>`:""}</div>`;}
+    if(c.type==="routine"&&c.title&&c.prompt)return rtCardHTML(c,tid);   // Yolkee offers a routine: tap Create (tasks.js)
     if(c.type==="dev"){if((S.msgs||[]).find(m=>m.id===tid)?.source!=="dev-link"||!/^\d+$/.test(String(c.chat)))return "";
       return `<div class="rc rc-dev" data-devlive="${+c.chat}" data-devtask="${+c.task||0}"></div>`;}
     if(c.type==="update"){if((S.msgs||[]).find(m=>m.id===tid)?.source!=="yolkee")return "";   // only Yolkee's own note, never an AI reply
@@ -3493,6 +3555,8 @@ function noDraft(text,aps){const drafts=(aps||[]).filter(a=>a.kind==="send_messa
   return keep.join("\n\n").trim()||"Here's a reply for you to check.";}
 // above Send and Place Order: your OK covers exactly what's on the card, nothing else
 const trustLine=k=>`<div class="trust">${I('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>')}<span>${k==="buy"?"Places exactly this order":"Sends exactly this"}</span></div>`;
+// a purchase says exactly where and how: the store's own address (not just the name the AI gave it) and the card
+const buyFacts=p=>{const store=tpHost(p.url||"");return store||p.card?`<div class="kv buy-kv">${store?`<div>Store</div><div>${esc(store)}</div>`:""}${p.card?`<div>Card</div><div>${esc(p.card)}</div>`:""}</div>`:"";};
 function reply(t, happy){
   if(t.status==="waiting")return `<div class="live off-q"><span>Sends when your Mac is back</span><button data-askphone="${t.offq}">Ask iPhone</button><button data-askweb="claude" data-q="${t.offq}">Claude</button><button data-askweb="chatgpt" data-q="${t.offq}">ChatGPT</button></div>`;
   if(t.phone)return `<div class="they"><div class="bubble" style="white-space:pre-wrap">${linkify(t.result||"")}</div></div><div class="off-by">Answered on this iPhone</div>`;
@@ -3503,7 +3567,7 @@ function reply(t, happy){
     const last=steps[steps.length-1];
     return `<div class="they">${av("typing")}<div class="bubble" style="padding:0"><div class="dots3"><i></i><i></i><i></i></div></div></div>
       <div class="live"><span>${t.status==="queued"?"Waiting…":last?esc(last.text):""}</span><button data-stop="${t.id}">Stop</button></div>`
-      +(webTask(t)&&tpWide()?(tpHas(t.id)?tpCard(t):""):webTask(t)?`<button class="live-web ${S.liveBig!==false?"big":""} ${S.held?.[t.id]?"yours":""}" data-liveweb data-task="${t.id}" aria-label="Smaller or bigger"><img alt="" ${S.liveShots?.[t.id]?`src="${S.liveShots[t.id]}"`:""}><span>${S.held?.[t.id]?"Yours":"Live"}</span><em>${S.held?.[t.id]?"Tap and type on the page":"On your Mac"}</em></button>${lwCtl(t)}`:"")
+      +(webTask(t)&&tpWide()?(tpHas(t.id)?tpCard(t):""):webTask(t)?`<button class="live-web ${S.liveBig!==false?"big":""} ${S.held?.[t.id]?"yours":""}" data-liveweb data-task="${t.id}" aria-label="Smaller or bigger"><img alt="" ${S.liveShots?.[t.id]?`src="${S.liveShots[t.id]}"`:""}></button>${lwCtl(t)}`:"")
       +(t.approvals||[]).filter(x=>x.status==="pending").map(x=>card(x,t.mail_from)).join("");   // asks that can't wait (sign in, approve order)
   }
   let h="";
@@ -3525,6 +3589,7 @@ function reply(t, happy){
     if(bare&&!(t.files||[]).length&&!pc.cards.length&&t.approvals.some(a=>a.status!=="superseded"&&a.status!=="pending"))h="";
   }
   h+=t.approvals.filter(a=>a.status!=="superseded").map(a=>card(a,t.mail_from)).join("");
+  h+=lwFin(t);
   const canListen=t.status==="done"&&t.result;
   if(steps.length||canListen){const open=S.open.has(t.id);
     h+=`<div class="sub-line">${canListen?`<button class="listen" data-listen="${t.id}" aria-label="Listen">${SPEAK_SVG}Listen</button>`:""}${steps.length?`<button data-steps="${t.id}">${steps.length} step${steps.length>1?"s":""} ${open?"▾":"›"}</button>`:""}</div>${open?`<ul class="steps">${steps.map(s=>`<li>${esc(s.text)}</li>`).join("")}</ul>`:""}`;}
@@ -3627,8 +3692,8 @@ function card(a,from){
     const tag={approved:buy?(a.result==="applepay"?"Apple Pay":"Approved"):"Done",used:buy?(a.result==="applepay"?"Apple Pay":"Approved"):"Done",done:"Signed in",rejected:buy?"Not ordered":"Skipped",expired:"Expired",handoff:"Paying on iPhone"}[a.status]||"";
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="${a.kind}" data-url="${esc(p.url||"")}">
       <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${buy?'<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>':'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'}</svg>${esc(p.site||"Website")}${done?" · "+tag:""}</div>
-      <div class="body">${buy?`${esc(p.summary)}<div class="total">${esc(p.page_total||p.total)}</div>${p.page_total?`<div class="buy-src">Total read from ${esc(p.site||"the page")}</div>`:""}${(()=>{const q=parseFloat(String(p.quoted||"").replace(/[^\d.]/g,"")),t=parseFloat(String(p.page_total||p.total||"").replace(/[^\d.]/g,""));
-          return q&&t&&Math.abs(t-q)>Math.max(.5,q*.02)?`<div class="buy-diff">You picked it at ${esc(p.quoted)}: the price changed.</div>`:"";})()}`:(p.reason?esc(p.reason):"Your account is needed to continue.")}</div>
+      <div class="body">${buy?`${esc(p.summary)}<div class="total">${esc(p.page_total||p.total)}</div>${(()=>{const q=parseFloat(String(p.quoted||"").replace(/[^\d.]/g,"")),t=parseFloat(String(p.page_total||p.total||"").replace(/[^\d.]/g,""));
+          return q&&t&&Math.abs(t-q)>Math.max(.5,q*.02)?`<div class="buy-diff">You picked it at ${esc(p.quoted)}: the price changed.</div>`:"";})()}`:(p.reason?esc(p.reason):"Your account is needed to continue.")}</div>${buy?buyFacts(p):""}
       ${done?"":buy&&p.applepay?`${trustLine("buy")}<div class="acts"><button class="no" data-act="reject">Don't Order</button><button data-act="view">See Page</button><button class="go apay" data-act="applepay">${I(APPLE_I)}Pay</button></div><div class="acts-more"><button data-act="approve">Pay with a card instead</button></div>`
         :buy?`${trustLine("buy")}<div class="acts"><button class="no" data-act="reject">Don't Order</button><button data-act="view">See Page</button><button class="go" data-act="approve">Place Order</button></div>`
         :`<div class="acts"><button class="no" data-act="reject">Not Now</button><button class="go" data-act="signin">Sign In</button></div>`}</div>`;}
@@ -3743,7 +3808,7 @@ function bindCards(root, after){
         return go();}
       if(act==="view"){let lv=c.querySelector("[data-liveweb]");if(lv){lv.remove();return;}
         const all=[...(S.msgs||[]).flatMap(m=>m.approvals||[])];const ap=all.find(x=>String(x.id)===aid)||{};
-        c.querySelector(".acts").insertAdjacentHTML("beforebegin",`<button class="live-web in-card big" data-liveweb data-task="${ap.task_id||0}"><img alt=""><span>Live</span><em>${IS_PHONE?"On your Mac":"In Browser"}</em></button>`);
+        c.querySelector(".acts").insertAdjacentHTML("beforebegin",`<button class="live-web in-card big" data-liveweb data-task="${ap.task_id||0}"><img alt=""></button>`);
         liveWeb(c.querySelector("[data-liveweb]"));return;}
       if(kind==="card"&&act==="card") return cardSheet({id:+aid,hash,site:c.querySelector(".head").textContent.split(" · ")[0]});
       if(kind==="card") return go();
@@ -3802,24 +3867,42 @@ function bindChat(el){
   bindCards(el,refresh);
 }
 // The page the agent is working on, in its chat: locked while it works; Take Over makes it yours (tap, type,
-// 🔑 passwords), Done hands it back and the agent goes on. The same everywhere Yolkee uses your Chrome.
-function lwCtl(t){if(!(S.chrome?.ready&&S.chrome?.use)||!["running","queued"].includes(t.status))return "";
-  if((t.approvals||[]).some(x=>x.status==="pending"&&x.kind==="takeover"))return "";   // the card above already asks: one Take Over, not two
-  if(IS_PHONE)return S.held?.[t.id]?`<div class="lw-ctl" data-lwctl="${t.id}"><span>Your turn</span><button class="pill-btn" data-lwfull="${t.id}">Open</button><button class="pill-btn fill" data-lwdone="${t.id}">Done</button></div>`
-    :`<div class="lw-ctl" data-lwctl="${t.id}"><span>${esc(name())} is working</span><button class="pill-btn fill" data-lwfull="${t.id}">Take Over</button></div>`;   // the page full screen, laid out for the phone
-  if(!S.held?.[t.id])return `<div class="lw-ctl" data-lwctl="${t.id}"><span>${I('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}${esc(name())} is working</span><button class="pill-btn fill" data-lwtake="${t.id}">Take Over</button></div>`;
-  return `<div class="lw-ctl yours" data-lwctl="${t.id}"><form class="cv-type lw-type" data-lwform="${t.id}"><button type="button" class="cv-k" data-lwpw aria-label="Password">🔑</button>
+// 🔑 passwords), Hand Back gives it back and the agent goes on (⌘. does both on the Mac). The same everywhere.
+// The same four words everywhere, and on its tab group in Chrome: Working · Needs you · You're driving · Done.
+const LW_ST={work:"Working",needs:"Needs you",drive:"You're driving",done:"Done"};
+function lwState(t){if(!["running","queued"].includes(t.status))return "done";if(S.held?.[t.id])return "drive";
+  return (t.approvals||[]).some(x=>x.status==="pending")?"needs":"work";}
+const lwChip=k=>`<span class="lw-st st-${k}" data-lwst="${k}"><i></i>${LW_ST[k]}</span>`;
+function lwCtl(t){if(!["running","queued"].includes(t.status))return "";
+  const st=lwState(t),chip=lwChip(st),fill=st==="needs"?"":"fill",   // a card below asks (an OK, a card): its button is the one to tap
+    row=(x,c="")=>`<div class="lw-ctl ${c}" data-lwctl="${t.id}">${chip}${x}</div>`;
+  if(!(S.chrome?.ready&&S.chrome?.use))return row("");
+  if(st!=="drive"&&(t.approvals||[]).some(x=>x.status==="pending"&&x.kind==="takeover"))return row("");   // the card below already asks: one Take Over, not two
+  if(IS_PHONE)return st==="drive"?row(`<button class="pill-btn" data-lwfull="${t.id}">Open</button><button class="pill-btn fill" data-lwdone="${t.id}">Hand Back</button>`)
+    :row(`<button class="pill-btn ${fill}" data-lwfull="${t.id}">Take Over</button>`);   // the page full screen, laid out for the phone
+  if(st!=="drive")return row(`<button class="pill-btn ${fill}" data-lwtake="${t.id}" title="Take Over (⌘.)">Take Over</button>`);
+  return row(`<button class="pill-btn fill lw-done" data-lwdone="${t.id}" title="Hand Back (⌘.)">Hand Back</button><form class="cv-type lw-type" data-lwform="${t.id}"><button type="button" class="cv-k" data-lwpw aria-label="Password">🔑</button>
     <input name="username" placeholder="Tap a field on the page, then type" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-    <button type="button" class="cv-k" data-lwk="Backspace" aria-label="Delete">⌫</button><button type="button" class="cv-k" data-lwk="Tab" aria-label="Next field">⇥</button><button class="cv-go" type="submit">Go</button></form>
-    <button class="pill-btn fill lw-done" data-lwdone="${t.id}">Done</button></div>`;}
+    <button type="button" class="cv-k" data-lwk="Backspace" aria-label="Delete">⌫</button><button type="button" class="cv-k" data-lwk="Tab" aria-label="Next field">⇥</button><button class="cv-go" type="submit">Go</button></form>`,"yours");}
+// Done: the tabs that task opened in Chrome close with one tap (only asked for a while after it ran; they close by themselves later)
+function lwFin(t){if(!(S.chrome?.ready&&S.chrome?.use)||["running","queued"].includes(t.status)||!webTask(t)||Date.now()/1000-(t.updated_at||t.created_at||0)>3*3600)return "";
+  if([...(S.msgs||[])].reverse().find(webTask)?.id!==t.id)return "";   // the chat's latest web task (a newer one carries on in its tab)
+  S.lwTabs=S.lwTabs||{};const n=S.lwTabs[t.id];
+  if(n==null){S.lwTabs[t.id]=0;api(`/api/chrome/url?task=${t.id}&tabs=1`).then(j=>{if(j.tabs>0){S.lwTabs[t.id]=j.tabs;if(tab()==="chat")renderChat();}}).catch(()=>{});return "";}
+  return n>0?`<div class="lw-ctl lw-fin" data-lwctl="${t.id}">${t.status==="done"?lwChip("done"):""}<button class="pill-btn" data-lwclose="${t.id}">Close Tabs</button></div>`:"";}
+// ⌘. on the Mac: take over the page the agent is working on, or hand it back (one key, both ways)
+document.addEventListener("keydown",e=>{if(IS_PHONE||!e.metaKey||e.ctrlKey||e.altKey||!(e.key==="."||e.code==="Period"))return;
+  if(!(S.chrome?.ready&&S.chrome?.use))return;
+  const t=[...(S.msgs||[])].reverse().find(m=>["running","queued"].includes(m.status)&&webTask(m));if(!t)return;
+  e.preventDefault();lwHold(t.id,!S.held?.[t.id]);});
 // iPhone: Take Over opens the page full screen, laid out for the phone, live; tap, type (🔑 for passwords), scroll.
-// Done hands it back and the agent goes on.
+// Hand Back gives it back and the agent goes on.
 async function takeFull(tk){
   if(!S.held?.[tk])await lwHold(tk,true);
   if(!S.held?.[tk])return;
   document.querySelector(".tkfull")?.remove();
   const ov=document.createElement("div");ov.className="tkfull";let open=true;
-  ov.innerHTML=`<div class="tkf-h"><span><b>Your turn</b><small>${esc(name())} waits until you tap Done</small></span><button class="pill-btn fill" id="tkfDone">Done</button></div><div class="tkf-b"></div>`;
+  ov.innerHTML=`<div class="tkf-h">${lwChip("drive")}<small class="tkf-w">${esc(name())} waits</small><button class="pill-btn fill" id="tkfDone">Hand Back</button></div><div class="tkf-b"></div>`;
   document.body.appendChild(ov);requestAnimationFrame(()=>ov.classList.add("on"));
   chromePane(ov.querySelector(".tkf-b"),()=>open&&ov.isConnected,tk);
   ov.querySelector("#tkfDone").onclick=async()=>{open=false;ov.classList.remove("on");setTimeout(()=>ov.remove(),250);
@@ -3880,6 +3963,8 @@ function bindLwCtl(el){
   el.querySelectorAll("[data-lwtake]").forEach(b=>b.onclick=()=>lwHold(+b.dataset.lwtake,true));
   el.querySelectorAll("[data-lwfull]").forEach(b=>b.onclick=()=>takeFull(+b.dataset.lwfull));
   el.querySelectorAll("[data-lwdone]").forEach(b=>b.onclick=()=>lwHold(+b.dataset.lwdone,false));
+  el.querySelectorAll("[data-lwclose]").forEach(b=>b.onclick=async()=>{const id=+b.dataset.lwclose;b.disabled=true;
+    try{await post("/api/chrome/act",{task:id,op:"close_tabs"});S.lwTabs[id]=0;renderChat();toast("Tabs closed",true);}catch(e){b.disabled=false;toast(e.message);}});
   el.querySelectorAll("[data-lwform]").forEach(f=>{const task=+f.dataset.lwform,inp=f.querySelector("input"),act=b=>post("/api/chrome/act",{task,...b}).catch(e=>toast(e.message));
     f.onsubmit=e=>{e.preventDefault();const v=inp.value;inp.value="";act({op:"type",text:v,key:"Enter"});};
     f.querySelectorAll("[data-lwk]").forEach(b=>b.onclick=()=>{const v=inp.value;inp.value="";act({op:"type",text:v,key:b.dataset.lwk});});
@@ -3895,7 +3980,7 @@ const tpWide=()=>!IS_PHONE&&innerWidth>=1180;
 const tpHost=u=>{try{return new URL(u).hostname.replace(/^www\./,"");}catch{return "";}};
 function tpTitle(t){return t.label||String(t.prompt||"").split(/\n/)[0].slice(0,80);}
 function tpCard(t){const shot=S.liveShots?.[t.id];   // in the chat: a small card for the page that's open beside it
-  return `<div class="tp-card"><div class="tp-ch">${I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>')}<span><b>Browser</b><small>${esc(tpTitle(t))}</small></span></div>
+  return `<div class="tp-card"><div class="tp-ch">${I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>')}<span><b>${esc(tpTitle(t))}</b>${lwChip(lwState(t))}</span></div>
     <button class="tp-thumb" data-tpopen="${t.id}" data-tpshot="${t.id}"><img alt="" ${shot?`src="${shot}"`:""}></button><button class="tp-openb" data-tpopen="${t.id}">Open Browser</button></div>`;}
 async function tpThumbs(){   // the card's little picture keeps up, a few seconds apart
   if(S.tpThumbLoop)return;S.tpThumbLoop=true;S.liveShots=S.liveShots||{};
@@ -3920,7 +4005,7 @@ function taskPaneSync(){
   let t=here?[...(S.msgs||[])].reverse().find(m=>["running","queued"].includes(m.status)&&webTask(m)&&!shut[m.id]&&tpHas(m.id)):null;
   if(!t&&here&&S.tp&&!shut[S.tp])t=(S.msgs||[]).find(m=>m.id===S.tp)||null;   // it finished: the last page stays until you close it
   if(!t){if(!pane.hidden){pane.hidden=true;pane.innerHTML="";document.body.classList.remove("tp-on");S.tp=null;}return;}
-  if(S.tp!==t.id){S.tp=t.id;pane.hidden=false;document.body.classList.add("tp-on");
+  if(S.tp!==t.id){S.tp=t.id;S.tpHost="";pane.hidden=false;document.body.classList.add("tp-on");
     pane.innerHTML=`<div class="tp-head"><div class="tp-t"><b></b><small></small></div><button class="tp-stop" data-tpstop>${I('<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/>')}Stop</button>
       <button class="tp-take" data-tptake></button><button class="tp-x" data-tpx aria-label="Close">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div><div class="tp-body"></div>`;
     const my=t.id;chromePane(pane.querySelector(".tp-body"),()=>S.tp===my&&!pane.hidden,t.id);
@@ -3928,22 +4013,25 @@ function taskPaneSync(){
     pane.querySelector("[data-tptake]").onclick=()=>lwHold(S.tp,!S.held?.[S.tp]);
     pane.querySelector("[data-tpx]").onclick=()=>{const id=S.tp;(S.tpShut=S.tpShut||{})[id]=1;if(S.held?.[id])lwHold(id,false);else if(S.tpWasHeld?.[id])post("/api/chrome/hold",{task:id,on:false}).catch(()=>{});   // closing it hands the page back
       taskPaneSync();renderChat();};
-    (async()=>{while(S.tp===my&&!pane.hidden&&!pane.classList.contains("fin")){try{const j=await api(`/api/chrome/url?task=${my}`);const h=tpHost(j.url);const sm=pane.querySelector(".tp-t small");if(sm&&!pane.classList.contains("fin"))sm.textContent=(S.held?.[my]?"Yours":"Working")+(h?" · "+h:"");}catch{}
+    (async()=>{while(S.tp===my&&!pane.hidden&&!pane.classList.contains("fin")){try{const j=await api(`/api/chrome/url?task=${my}`);const h=tpHost(j.url);const sm=pane.querySelector(".tp-t small");if(sm&&!pane.classList.contains("fin")){S.tpHost=h;tpSay(sm,(S.msgs||[]).find(m=>m.id===my));}}catch{}
       await new Promise(r=>setTimeout(r,2500));}})();}
   pane.querySelector(".tp-t b").textContent=tpTitle(t);
   const fin=!["running","queued"].includes(t.status);pane.classList.toggle("fin",fin);
   if(fin&&S.held?.[t.id])delete S.held[t.id];   // finished: nothing to hand back
-  if(fin){const sm=pane.querySelector(".tp-t small");if(sm)sm.textContent=t.status==="done"?"Finished":t.status==="failed"?"Stopped: it didn't finish":"Stopped";}
-  const mine=!fin&&!!S.held?.[t.id],tk=pane.querySelector("[data-tptake]");tk.textContent=mine?"Done":"Take Control";tk.classList.toggle("on",mine);
+  if(fin){const sm=pane.querySelector(".tp-t small");if(sm){if(t.status==="done")tpSay(sm,t);else{sm.dataset.say="";sm.textContent=t.status==="failed"?"Stopped: it didn't finish":"Stopped";}}}
+  const mine=!fin&&!!S.held?.[t.id],tk=pane.querySelector("[data-tptake]");tk.textContent=mine?"Hand Back":"Take Over";tk.title=(mine?"Hand Back":"Take Over")+" (⌘.)";tk.classList.toggle("on",mine);tk.classList.toggle("soft",!fin&&lwState(t)==="needs");   // a card asks: its button is the one to tap
   pane.classList.toggle("yours",mine);
-  const sm=pane.querySelector(".tp-t small");if(sm&&!sm.textContent)sm.textContent="Working";}
+  const sm=pane.querySelector(".tp-t small");if(sm&&!fin)tpSay(sm,t);}
+// the panel's line: its state, then the site it's on
+function tpSay(sm,t){if(!t)return;const k=lwState(t),h=S.tp===t.id?S.tpHost:"";if(sm.dataset.say===k+h)return;sm.dataset.say=k+h;
+  sm.innerHTML=lwChip(k)+(h?`<span class="tp-host">${esc(h)}</span>`:"");}
 addEventListener("resize",()=>{clearTimeout(S.tpR);S.tpR=setTimeout(()=>{if(tab()==="chat")renderChat();},200);});
 async function liveWeb(box){   // what the task is doing on its web page, right in the chat (its tab is in Mac → Browser)
   box.onclick=e=>{e.stopPropagation();const tk=+box.dataset.task;
     if(S.held?.[tk]){const img=box.querySelector("img"),r=img.getBoundingClientRect();if(!r.width)return;   // yours: the tap goes to the page
       post("/api/chrome/act",{task:tk,op:"tap",x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}).catch(er=>toast(er.message));
       setTimeout(()=>box.parentNode?.querySelector(`[data-lwform="${tk}"] input`)?.focus(),120);return;}
-    if(S.chrome?.ready&&S.chrome?.use&&document.querySelector(`[data-lwtake="${tk}"]`)){lwHold(tk,true).then(()=>toast("Your turn. Tap Done when finished.",true)).catch(er=>toast(er.message));return;}   // tap the page: it's yours right away
+    if(S.chrome?.ready&&S.chrome?.use&&document.querySelector(`[data-lwtake="${tk}"]`)){lwHold(tk,true).then(()=>toast("You're driving",true)).catch(er=>toast(er.message));return;}   // tap the page: it's yours right away
     S.liveBig=S.liveBig===false;document.querySelectorAll("[data-liveweb]").forEach(x=>x.classList.toggle("big",S.liveBig));};
   if(!box.dataset.wheel){box.dataset.wheel=1;box.addEventListener("wheel",e=>{const tk=+box.dataset.task;if(!S.held?.[tk])return;e.preventDefault();post("/api/chrome/act",{task:tk,op:"scroll",dy:e.deltaY}).catch(()=>{});},{passive:false});
     let y0=null;box.addEventListener("touchstart",e=>{y0=e.touches[0].clientY;},{passive:true});
@@ -5098,9 +5186,9 @@ function liveHTML(){   // today's count, live: how many came in, how many are fo
   const live=ago!=null&&ago<600;
   const by=w.by||{}, n3=w.groups||{mail:Object.entries(by).filter(([k])=>!["messages","calls"].includes(k)).reduce((t,[,v])=>t+v,0),messages:by.messages||0,calls:by.calls||0};
   const any=true;   // always show where things come from, even at zero
-  return `<div class="ib-live"><div class="ib-top"><div class="ib-num"><b id="ibSeen">${w.seen||0}</b><span>today</span></div>
+  return `<div class="ib-live"><div class="ib-top"><button class="ib-num" data-ibgo="all"><b id="ibSeen">${w.seen||0}</b><span>today</span></button>
       ${any?`<div class="ib-src">${[["mail","Email"],["messages","Messages"],["calls","Calls"]].map(([k,l])=>`<span class="ib-s" title="${l}">${srcIcon(k,34)}<b>${n3[k]}</b></span>`).join("")}</div>`:""}</div>
-    <div class="ib-split"><span class="ib-k"><i></i>${w.kept||0} for you</span><span>${w.filtered||0} filtered</span>${w.sorting?`<span class="ib-sort">${w.sorting} sorting…</span>`:""}</div>
+    <div class="ib-split"><button class="ib-k" data-ibgo="kept"><i></i>${w.kept||0} for you</button><button data-ibgo="filtered">${w.filtered||0} filtered</button>${w.sorting?`<span class="ib-sort">${w.sorting} sorting…</span>`:""}</div>
     <div class="ib-beat ${live&&w.mail_open!==false?"on":""}"><i></i>${w.mail_open===false?`Mail is closed on your Mac <button class="linkbtn" onclick="flip('keep_mail',true)">Open It</button>`:live?"Live":"Waiting for your Mac"}${when?" · "+esc(when):""}</div></div>`;}
 setInterval(()=>{const b=$("#inboxLive");if(b&&tab()==="inbox"&&S.watchStats)b.innerHTML=liveHTML();},30000);
 async function loadSendFrom(){   // which address your emails and texts go out from, and the choice when there's more than one
@@ -5124,13 +5212,19 @@ async function loadMailRec(){   // what was filtered stays folded away: one row,
   box.innerHTML=n?`<div class="section"><div class="list"><button class="row tap" id="mrOpen"><span class="txt"><b style="font-weight:400">Filtered today</b></span><span class="val">${n}</span>${CHEV}</button></div></div>`:"";
   const o=$("#mrOpen"); if(o) o.onclick=()=>filteredSheet();
 }
-function filteredSheet(){
-  const d=S.mailRec||{items:[]}, L=d.items.filter(e=>e.state!=="kept");
+// the counts at the top are doors: today → everything screened today, filtered → what was set aside, for you → For you
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-ibgo]");if(!b)return;const k=b.dataset.ibgo;
+  if(k==="kept"){document.querySelector("#needsYou")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
+  if(!S.mailRec)try{S.mailRec=await api("/api/mail-log");}catch{}
+  filteredSheet(k==="all");});
+function filteredSheet(all){
+  const d=S.mailRec||{items:[]}, L=d.items.filter(e=>all||e.state!=="kept");
   const t=x=>new Date(x*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
   const ic={email:I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>'),text:I('<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/>'),call:I('<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>')};
   const who=e=>esc(e.from||(e.src==="call"?"Missed call":"Message"));
-  sheet({title:"Filtered Today",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${L.map((e,i)=>`<div class="row ny-row ny-${esc(e.src||"email")}">
-      <${e.src==="email"?`button class="txt ny-open" data-mid="${esc(e.id)}"`:e.src==="text"?`button class="txt ny-open" data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:'span class="txt"'}><b style="font-weight:400"><span class="ny-ic">${ic[e.src]||ic.email}</span>${who(e)}<em class="ny-t">${t(e.ts)}</em></b><small>${esc([e.subject,e.why].filter(Boolean).join(" · "))}</small></${e.src==="email"||e.src==="text"?"button":"span"}>
+  if(!L.length){toast(all?"Nothing came in today yet":"Nothing filtered today");return;}
+  sheet({title:all?"Today":"Filtered Today",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${L.map((e,i)=>`<div class="row ny-row ny-${esc(e.src||"email")}">
+      <${e.src==="email"?`button class="txt ny-open" data-mid="${esc(e.id)}"`:e.src==="text"?`button class="txt ny-open" data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:'span class="txt"'}><b style="font-weight:400"><span class="ny-ic">${ic[e.src]||ic.email}</span>${who(e)}<em class="ny-t">${t(e.ts)}</em></b><small>${esc([all&&e.state==="kept"?"For you":"",e.subject,e.why].filter(Boolean).join(" · "))}</small></${e.src==="email"||e.src==="text"?"button":"span"}>
       <span class="ny-acts">${e.src==="email"&&e.state==="filtered"?iconBtn(`data-falways="${i}"`,"Always Tell Me",NUDGE_I):""}${e.src==="call"?(e.handle?iconBtn(`href="${esc(telOf(e.handle))}"`,"Call",CALL_I,"a"):""):iconBtn(`data-freply="${i}"`,"Reply",REPLY_I)}</span></div>`).join("")}</div></div>
     <p class="foot" style="padding:6px 20px 0">Tap the bell on an email to always hear about mail from that sender.</p>`,
     onOpen:sh=>{sh.querySelectorAll("[data-mid]").forEach(b=>{b.onclick=()=>openInMail(b.dataset.mid);mailLink(b.dataset.mid);});
@@ -5831,92 +5925,165 @@ async function loadDrive(){
   el.querySelectorAll("[data-acct]").forEach(b=>b.onclick=()=>{DRV.root=b.dataset.acct;DRV.path="";DRV.q="";loadDrive();});
   el.querySelectorAll("[data-crumb]").forEach(b=>b.onclick=()=>{DRV.path=b.dataset.crumb;loadDrive();});
   el.querySelectorAll("[data-ask]").forEach(b=>b.onclick=e=>{e.stopPropagation();askChat(`Read “${b.dataset.ask}” in my ${acct.label}${acct.name!==acct.label&&acct.provider!=="icloud"?` (${acct.name})`:""} and tell me what's in it.`,"Drive");});
-  el.querySelectorAll("[data-drv]").forEach(r=>{const go=()=>{if(r.dataset.dir){DRV.path=r.dataset.drv;DRV.q="";loadDrive();scrollTo(0,0);}else if(r.dataset.link)window.open(r.dataset.link,"_blank","noopener");};
+  el.querySelectorAll("[data-drv]").forEach(r=>{const go=()=>{if(r.dataset.dir){DRV.path=r.dataset.drv;DRV.q="";loadDrive();scrollTo(0,0);}else if(r.dataset.link&&/\.pdf$/i.test(r.dataset.drv)&&r.dataset.link.startsWith("/api/file/"))pdfView(r.dataset.link,r.querySelector("b")?.textContent||"PDF");else if(r.dataset.link)window.open(r.dataset.link,"_blank","noopener");};
     r.onclick=go;r.onkeydown=e=>{if(e.key==="Enter")go();};});
 }
-/* ---------- Routines: what Yolkee does again on its own, and what it keeps an eye on ---------- */
+/* a PDF opens inside Yolkee: its pages drawn on the Mac, one picture each, with Done to go back (a phone's
+   Home Screen app can't show a PDF itself: the screen just goes white) */
+async function pdfView(link,title){let n=0;
+  try{n=(await api(link+"?pages=1")).pages||0;}catch(e){toast(e.message);return;}
+  if(!n){toast("Couldn't open this PDF.");return;}
+  sheet({title,left:"Done",body:`<div class="pdf-pages">${Array.from({length:n},(_,i)=>`<img loading="lazy" alt="Page ${i+1}" src="${esc(link)}?page=${i+1}">`).join("")}</div>`});}
+/* ---------- Routines: what Yolkee does again on its own (jobs.py), the morning letter, and pages it watches ---------- */
+// Starters: one tap fills the form; nothing tied to one country's apps
 const TASK_IDEAS=[
+  {e:"🗓️",t:"Weekly review",every:"weekly",day:"fri",at:"16:00",act:"do",p:"Look back at my week from my calendar, email and notes: what I got done, what slipped, and what's coming next week. Draft it short; don't send it."},
+  {e:"🏷️",t:"Price watch",every:"daily",at:"09:00",p:"Check the price of the item I name on its store page and tell me when it drops, with the link."},
+  {e:"📦",t:"Package tracking",every:"hours",p:"Find shipping emails for my orders and tell me when a package's delivery date changes or it's out for delivery."},
+  {e:"😴",t:"Sleep check",every:"daily",at:"08:00",p:"Look at last night's sleep and the past week's, and tell me in two lines how I'm doing and one thing to try tonight."},
+  {e:"📥",t:"Inbox triage",every:"weekdays",at:"08:30",act:"do",p:"Go through my new email: tell me what needs me today, and draft replies I can send with one tap. Don't send anything."},
+  {e:"📍",t:"Events near me",every:"weekdays",at:"08:00",p:"EVENTS"},   // filled in with your city when you pick it (eventsPrompt)
   {e:"✈️",t:"Flight deals",every:"hours",p:"Watch round-trip flights from my home airport to a city I name, over the next two months. Tell me when one is well under the usual price, with the dates, airline and link."},
-  {e:"🏷️",t:"Price drop",every:"daily",at:"09:00",p:"Every day, check the price of the item I name on its store page and tell me when it drops."},
-  {e:"📦",t:"Back in stock",every:"hours",p:"Check the product page I name and tell me as soon as it's back in stock, with the link."},
-  {e:"🗓️",t:"Plan my week",every:"weekly",day:"mon",at:"08:00",p:"Look at my calendar and email and give me a short plan for the week: what's fixed, what's due, and where I have free time."},
-  {e:"💸",t:"Spending recap",every:"weekly",day:"sun",at:"18:00",p:"Sum up what I spent this week by category, compared with a usual week, and flag anything unusual."},
-  {e:"📝",t:"Weekly wins",every:"weekly",day:"fri",at:"16:00",p:"Draft a short recap of what I got done this week from my calendar, email and notes. Show me the draft; don't send it."},
-  {e:"🏠",t:"New listings",every:"daily",at:"08:00",p:"Check new apartment listings that match what I describe and tell me only the new ones, with price, area and link."},
-  {e:"📍",t:"Events near me",every:"daily",at:"08:00",p:"EVENTS"}];   // filled in with your city when you pick it (eventsPrompt)
+  {e:"💸",t:"Spending recap",every:"weekly",day:"sun",at:"18:00",p:"Sum up what I spent this week by category, compared with a usual week, and flag anything unusual."}];
 function myCity(){const p=(S.home?.weather?.place||"").split(",")[0].trim();return p;}
 function eventsPrompt(){const c=myCity()||"my city";
   return `Find new events happening in ${c} in the next three weeks that fit me: check Luma (lu.ma/${c.toLowerCase().replace(/\s+/g,"")} and its city page), Eventbrite, Meetup and ${c}'s local event calendars, and anything I'm subscribed to by email. `+
     `List them by date, one line each: the name (linked), the day and date, the place, the price (or "free"), and a few words on what it is. Put a ⭐ on the two or three that fit me best (my work, what I care about, the people I'd like to meet) and say why in a few words. `+
     `Only events that are new since you last told me; leave out ones already past or sold out. End with one line offering to register me for any of them.`;}
 const TK_DAY={mon:"Monday",tue:"Tuesday",wed:"Wednesday",thu:"Thursday",fri:"Friday",sat:"Saturday",sun:"Sunday"};
+const RT_NOTIFY=[["always","Always"],["important","If Important"],["never","Never"]], RT_ACT=[["ask","Ask First"],["do","Just Do It"]];
+const RT_EVERY=[["daily","Daily"],["weekdays","Weekdays"],["weekly","Weekly"],["hours","Hourly"],["meeting","Meetings"]];
+const RT_IC='<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>';
+const SUN_IC='<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
 const tkTime=at=>{const [h,m]=(at||"09:00").split(":").map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}).replace(":00 "," ");};
-const tkEvery=o=>o.every==="hours"?"Every few hours":o.every==="weekly"?`${(TK_DAY[o.day]||"Monday").slice(0,3)}s at ${tkTime(o.at)}`:`Every day at ${tkTime(o.at)}`;
+// how a routine reads, as the start of a sentence: "Every weekday 8 AM", "Fridays 4 PM", "30 min before each meeting"
+const tkEvery=o=>o.every==="hours"?"Every 6 hours":o.every==="meeting"?`${o.before||30} min before each meeting`:o.every==="weekly"?`${TK_DAY[o.day]||"Monday"}s ${tkTime(o.at)}`:
+  o.every==="weekdays"?`Every weekday ${tkTime(o.at)}`:`Every day ${tkTime(o.at)}`;
 function tkIn(ts){const s=ts-Date.now()/1000;if(s<60)return "now";if(s<3600)return `in ${Math.round(s/60)} min`;
   if(s<86400)return `in ${Math.round(s/3600)} h`;return new Date(ts*1000).toLocaleDateString("en-US",{weekday:"short"});}
+function rtNext(j){if(!j.on)return "Paused";if(j.every==="meeting")return "Before your next meeting";if(!j.next_at)return "";
+  if(j.every==="hours")return "Next "+tkIn(j.next_at);
+  const d=new Date(j.next_at*1000),t=new Date(),tm=new Date(t.getFullYear(),t.getMonth(),t.getDate()+1);
+  const day=d.toDateString()===t.toDateString()?"today":d.toDateString()===tm.toDateString()?"tomorrow":d.toLocaleDateString("en-US",{weekday:"short"});
+  return `Next ${day} ${d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}).replace(":00 "," ")}`;}
+const rtWords=(s,n)=>{const w=String(s||"").split(/\s+/).filter(Boolean);return w.slice(0,n).join(" ")+(w.length>n?"…":"");};
+// the row's fact: next run, then the last result cut to fit nine words in all
+function rtFact(j){const nx=rtNext(j);if(!j.on||!j.last)return nx;const n=Math.max(2,9-nx.split(/\s+/).filter(Boolean).length);
+  return [nx,(j.ok===false?"⚠ ":"✓ ")+rtWords(j.last,n)].filter(Boolean).join(" · ");}
 let TSK=null;
-/* Routines: what Yolkee does again by itself (jobs.py) and what it keeps an eye on (watch.py). One-off requests
-   and their progress live in Chat; nothing here is a copy of a chat. Asking in Chat ("every morning…") makes one. */
+/* One list, each row a sentence ("Every weekday 8 AM · Events near me"), its next run and last result, and a switch.
+   One-off requests and their progress live in Chat; asking in Chat ("every Friday, check…") offers a routine there. */
 async function loadTasks(){
   const el=$("#v-tasks");
   try{TSK=await api("/api/jobs");}catch(e){el.innerHTML=`<div class="large">Routines</div>${failHTML(e)}`;failBind(el,()=>loadTasks());return;}
-  const J=TSK.jobs||[], Wt=TSK.watches||[];
-  const sec=(title,inner)=>inner?`<div class="section">${secH(title)}<div class="list">${inner}</div></div>`:"";
+  const J=TSK.jobs||[], Wt=TSK.watches||[], L=TSK.letter;
+  S.jobsAll=J;S.jobsAt=Date.now();
+  const sw=(on,label)=>`<label class="switch" data-jsw><input type="checkbox" ${on?"checked":""} aria-label="${esc(label)} on"><span></span></label>`;
+  const row=(o,key)=>`<div class="row tap tk-row rt-row ${o.on?"":"off"} ${o.on&&o.ok===false?"rt-fail":""}" ${key}>
+      <span class="tk-ic">${I(o.ic||RT_IC)}${o.fresh?'<i class="tk-new"></i>':""}</span>
+      <span class="txt"><b><span class="rt-when">${esc(o.when)} · </span>${esc(o.title)}</b><small>${esc(rtFact(o))}</small></span>${sw(o.on,o.title)}</div>`;
+  const letter=L?row({title:"Morning letter",ic:SUN_IC,when:`Every day ${tkTime(L.at)}`,on:L.on,every:"daily",next_at:L.on?nextAt(L.at):0,last:L.last,ok:true},'data-letter="1"'):"";
+  const rows=letter+J.map(j=>row({...j,when:j.every?tkEvery(j):j.when||""},`data-job="${esc(j.id)}"`)).join("")
+    +Wt.map(w=>`<div class="row tk-row rt-row"><span class="tk-ic watch">${I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</span>
+      <span class="txt"><b><span class="rt-when">${w.kind==="below"?`Under $${esc(w.value)}`:w.kind==="text"?`When it says “${esc(w.value)}”`:"When it changes"} · </span>${esc(w.label)}</b><small>Watching the page</small></span>
+      <button class="pill-btn" data-wstop="${esc(w.id)}">Stop</button></div>`).join("");
   el.innerHTML=`<div class="large">Routines</div>
-    <div class="section"><button class="tk-add" id="tkNew"><span class="tk-ic">${I('<path d="M12 5v14M5 12h14"/>')}</span><b>New Routine</b></button></div>
-    ${sec("Running",J.map(j=>`<div class="row tap tk-row ${j.on?"":"off"}" data-job="${esc(j.id)}">
-      <span class="tk-ic">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}${j.fresh?'<i class="tk-new"></i>':""}</span>
-      <span class="txt"><b>${esc(j.title)}</b><small>${esc(j.on?`${j.when} · next ${tkIn(j.next_at||0)}`:"Paused")}</small></span>
-      <label class="switch" data-jsw><input type="checkbox" ${j.on?"checked":""} aria-label="${esc(j.title)} on"><span></span></label></div>`).join(""))}
-    ${sec("Watching",Wt.map(w=>`<div class="row tk-row"><span class="tk-ic watch">${I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</span>
-      <span class="txt"><b>${esc(w.label)}</b><small>${w.kind==="below"?`Under $${esc(w.value)}`:w.kind==="text"?`When it says “${esc(w.value)}”`:"Any change"}</small></span>
-      <button class="pill-btn" data-wstop="${esc(w.id)}">Stop</button></div>`).join(""))}
-    ${J.length||Wt.length?"":`<div class="section">${secH("Ideas")}<div class="tk-ideas">${TASK_IDEAS.map((x,i)=>`<button class="tk-idea" data-tkidea="${i}">
-      <span class="tk-ie" aria-hidden="true">${x.e}</span><b>${esc(x.t)}</b><small>${esc(tkEvery(x))}</small></button>`).join("")}</div></div>`}`;
+    ${J.length?"":`<div class="section">${secH("Start With")}<div class="tk-ideas">${TASK_IDEAS.map((x,i)=>`<button class="tk-idea" data-tkidea="${i}">
+      <span class="tk-ie" aria-hidden="true">${x.e}</span><b>${esc(x.t)}</b><small>${esc(tkEvery(x))}</small></button>`).join("")}</div></div>`}
+    <div class="section">${J.length?"":secH("Yours")}<div class="list">${rows}
+      <button class="row tap add-row rt-add" id="tkNew"><span class="txt"><b>New Routine</b></span></button></div></div>`;
   el.querySelector("#tkNew").onclick=()=>taskNew();
   el.querySelectorAll("[data-tkidea]").forEach(b=>b.onclick=()=>{const x=TASK_IDEAS[+b.dataset.tkidea];taskNew(x.p==="EVENTS"?{...x,p:eventsPrompt()}:x);});
+  const flip=(r,path,label)=>{const s=r.querySelector("[data-jsw] input");s.onchange=async()=>{   // a tap is the answer: on or paused, right away
+    r.classList.toggle("off",!s.checked);try{await post(path,{op:s.checked?"resume":"pause"});loadTasks();}
+    catch(e){toast(e.message);s.checked=!s.checked;r.classList.toggle("off",!s.checked);}};};
   el.querySelectorAll("[data-job]").forEach(r=>{const j=J.find(x=>x.id===r.dataset.job);
-    r.onclick=e=>{if(e.target.closest("[data-jsw]"))return;taskMenu(j);};
-    const sw=r.querySelector("[data-jsw] input");sw.onchange=async()=>{   // a tap is the answer: on or paused, right away
-      r.classList.toggle("off",!sw.checked);try{await post("/api/jobs/"+j.id,{op:sw.checked?"resume":"pause"});loadTasks();}
-      catch(e){toast(e.message);sw.checked=!sw.checked;r.classList.toggle("off",!sw.checked);}};});
+    r.onclick=e=>{if(e.target.closest("[data-jsw]"))return;taskMenu(j);};flip(r,"/api/jobs/"+j.id);});
+  const lr=el.querySelector("[data-letter]");if(lr){lr.onclick=e=>{if(e.target.closest("[data-jsw]"))return;dailySheet();};flip(lr,"/api/jobs/letter");}
   el.querySelectorAll("[data-wstop]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await del("/api/watches/"+b.dataset.wstop);loadTasks();}catch(e){toast(e.message);b.disabled=false;}});
 }
+function nextAt(at){const [h,m]=(at||"08:00").split(":").map(Number),d=new Date();d.setHours(h,m,0,0);if(d<=new Date())d.setDate(d.getDate()+1);return d/1000;}
+const rtSeg=(id,opts,cur,attr)=>`<div class="seg rt-seg"${id?` id="${id}"`:""}>${opts.map(([k,l])=>`<button type="button" data-${attr}="${k}" class="${k===cur?"on":""}">${esc(l)}</button>`).join("")}</div>`;
+// A routine's details: when it runs, Run Now, Notify and Can act (a tap saves), what it does, and how its runs went
 function taskMenu(j){if(!j)return;
-  actionSheet({title:j.title,message:j.on?j.when:"Paused",actions:[
-    {label:"Open",fn:()=>nav("#/chat/"+j.chat_id)},
-    {label:"Run Now",fn:async()=>{await post("/api/jobs/"+j.id,{op:"run"});toast("Starting",true);nav("#/chat/"+j.chat_id);}},
-    {label:"Change",fn:()=>taskNew({...j,p:j.prompt,t:j.title},j)},
-    {label:"Stop for Good",style:"destructive",fn:async()=>{await del("/api/jobs/"+j.id);loadTasks();}},
-    {label:"Cancel",style:"cancel"}]});}
-function taskNew(idea,editing){const o=idea||{};let every=o.every||"daily",day=o.day||"mon";
-  const seg=(id,opts,cur,attr)=>`<div class="seg" id="${id}">${opts.map(([k,l])=>`<button type="button" data-${attr}="${k}" class="${k===cur?"on":""}">${esc(l)}</button>`).join("")}</div>`;
-  sheet({title:editing?"Change Routine":"New Routine",right:editing?"Save":"Start",body:`<div class="me-box">
-      <div class="me-sec">What should ${esc(name())} do?</div><textarea class="me-in" id="tkP" style="min-height:110px;font-family:var(--font)" placeholder="e.g. Tell me when flights to Tokyo drop under $800">${esc(o.p||"")}</textarea>
-      <div class="me-sec">How often</div>${seg("tkE",[["hours","Few Hours"],["daily","Daily"],["weekly","Weekly"]],every,"ev")}
-      <div id="tkDayW"><div class="me-sec">On</div>${seg("tkD",Object.keys(TK_DAY).map(k=>[k,TK_DAY[k].slice(0,1)]),day,"day")}</div>
+  const day=ts=>new Date(ts*1000).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+  const hist=(j.hist||[]).slice().reverse();
+  sheet({title:j.title,left:"Done",right:"Edit",body:`<div class="rt-hero"><b>${esc(j.every?tkEvery(j):j.when||"")}</b><small>${esc(rtNext(j))}</small>
+      <button class="pill-btn fill" id="rtRun">Run Now</button></div>
+    <div class="section"><h3>Notify</h3>${rtSeg("rtN",RT_NOTIFY,j.notify||"important","rn")}</div>
+    <div class="section"><h3>Can Act</h3>${rtSeg("rtA",RT_ACT,j.act||"ask","ra")}</div>
+    <div class="section"><h3>What</h3><div class="list"><div class="row rt-what"><span class="txt">${esc(j.prompt||"")}</span></div></div></div>
+    ${hist.length?`<div class="section"><h3>History</h3><div class="list">${hist.map(h=>`<div class="row rt-h ${h.ok?"":"rt-fail"}"><span class="rt-hk">${h.ok?"✓":"⚠"}</span><span class="txt"><b>${esc(day(h.at))}</b><small>${esc(h.line)}</small></span></div>`).join("")}</div></div>`:""}
+    <div class="section"><div class="list"><button class="row tap" id="rtDel"><span class="txt"><b style="color:var(--red)">Delete Routine</b></span></button></div></div>`,
+    onOpen:(el,close)=>{
+      const rb=el.querySelector("#rtRun");rb.onclick=async()=>{rb.disabled=true;
+        try{await post("/api/jobs/"+j.id,{op:"run"});toast("Running · results in Chat",true);close();}catch(e){toast(e.message);rb.disabled=false;}};
+      const pick=(attr,key)=>el.querySelectorAll(`[data-${attr}]`).forEach(b=>b.onclick=async()=>{const was=j[key];
+        el.querySelectorAll(`[data-${attr}]`).forEach(x=>x.classList.toggle("on",x===b));j[key]=b.dataset[attr];
+        try{await post("/api/jobs/"+j.id,{op:"set",[key]:j[key]});loadTasks();}catch(e){toast(e.message);j[key]=was;}});
+      pick("rn","notify");pick("ra","act");
+      el.querySelector("#rtDel").onclick=()=>actionSheet({title:`Delete “${j.title}”?`,actions:[   // can't come back: one confirm
+        {label:"Delete",style:"destructive",fn:async()=>{try{await del("/api/jobs/"+j.id);close();loadTasks();}catch(e){toast(e.message);}}},
+        {label:"Cancel",style:"cancel"}]});},
+    onRight:()=>{setTimeout(()=>taskNew({...j,p:j.prompt,t:j.title},j),250);}});}
+// The form: the fallback to asking in Chat. An idea or the routine being changed fills it in.
+function taskNew(idea,editing){const o=idea||{};let every=o.every||"daily",day=o.day||"mon",notify=o.notify||"important",act=o.act||"ask";
+  sheet({title:editing?"Edit Routine":"New Routine",right:editing?"Save":"Create",body:`<div class="me-box">
+      <div class="me-sec">What should ${esc(name())} do?</div><textarea class="me-in" id="tkP" style="min-height:96px;font-family:var(--font)" placeholder="e.g. Tell me when flights to Tokyo drop under $800">${esc(o.p||"")}</textarea>
+      <div class="me-sec">When</div>${rtSeg("tkE",RT_EVERY,every,"ev")}
+      <div id="tkDayW"><div class="me-sec">On</div>${rtSeg("tkD",Object.keys(TK_DAY).map(k=>[k,TK_DAY[k].slice(0,1)]),day,"day")}</div>
       <div id="tkAtW"><div class="me-sec">At</div><input class="me-in" id="tkAt" type="time" value="${esc(o.at||"09:00")}"></div>
+      <div id="tkBfW"><div class="me-sec">Minutes Before</div>${rtSeg("tkB",[["10","10"],["15","15"],["30","30"],["60","60"]],String(o.before||30),"bf")}</div>
+      <div class="me-sec">Notify</div>${rtSeg("tkN",RT_NOTIFY,notify,"nt")}
+      <div class="me-sec">Can Act</div>${rtSeg("tkA",RT_ACT,act,"ac")}
       <div class="me-sec">Name</div><input class="me-in" id="tkT" placeholder="Flight deals" value="${esc(o.t||"")}" autocomplete="off"></div>`,
-    onOpen:el=>{const paint=()=>{el.querySelectorAll("[data-ev]").forEach(b=>b.classList.toggle("on",b.dataset.ev===every));
-        el.querySelectorAll("[data-day]").forEach(b=>b.classList.toggle("on",b.dataset.day===day));
-        el.querySelector("#tkAtW").hidden=every==="hours";el.querySelector("#tkDayW").hidden=every!=="weekly";};
-      el.querySelectorAll("[data-ev]").forEach(b=>b.onclick=()=>{every=b.dataset.ev;paint();});
-      el.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{day=b.dataset.day;paint();});paint();
+    onOpen:el=>{let before=String(o.before||30);
+      const paint=()=>{[["ev",every],["day",day],["nt",notify],["ac",act],["bf",before]].forEach(([a,v])=>el.querySelectorAll(`[data-${a}]`).forEach(b=>b.classList.toggle("on",b.dataset[a]===v)));
+        el.querySelector("#tkAtW").hidden=every==="hours"||every==="meeting";el.querySelector("#tkDayW").hidden=every!=="weekly";el.querySelector("#tkBfW").hidden=every!=="meeting";
+        el.dataset.before=before;};
+      const on=(a,f)=>el.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>{f(b.dataset[a]);paint();});
+      on("ev",v=>every=v);on("day",v=>day=v);on("nt",v=>notify=v);on("ac",v=>act=v);on("bf",v=>before=v);paint();
       if(!idea)setTimeout(()=>el.querySelector("#tkP").focus(),150);},
     onRight:async el=>{const p=el.querySelector("#tkP").value.trim();if(!p){toast("Say what to do");return false;}
-      const t=el.querySelector("#tkT").value.trim()||p.split(/[.,。，\n]/)[0].slice(0,40),at=el.querySelector("#tkAt").value;
-      if(editing){await post("/api/jobs/"+editing.id,{op:"edit",title:t,prompt:p,every,day,at});toast("Saved",true);loadTasks();return;}
-      const j=await post("/api/jobs",{title:t,prompt:p,every,day,at,chat_id:null});
-      setChat?.(j.chat_id);nav("#/chat/"+j.chat_id);}});}
-/* a task's own chat: a header that says it's a task (what, how often, next run) with Run Now and more; each run
-   is a small line in the middle instead of a message from you */
+      const t=el.querySelector("#tkT").value.trim()||p.split(/[.,。，\n]/)[0].slice(0,40),at=el.querySelector("#tkAt").value,before=+el.dataset.before||30;
+      const b={title:t,prompt:p,every,day,at,before,notify,act};
+      if(editing){await post("/api/jobs/"+editing.id,{op:"edit",...b});toast("Saved",true);loadTasks();return;}
+      await post("/api/jobs",{...b,now:false});toast("Created",true);loadTasks();}});}
+/* The confirm card in Chat: Yolkee offers a routine (keep_doing), the person sets Notify and Can act and taps Create.
+   Nothing runs until then. Drawn by cardsHTML in chat.js; its taps are caught here. */
+function rtCardHTML(c,tid){   // an offer further up stays open: tap Create whenever
+  const made=(S.rtMade||{})[tid+":"+c.title]||(S.jobsAll||[]).some(j=>j.title===c.title&&j.prompt===c.prompt);
+  const n=RT_NOTIFY.some(x=>x[0]===c.notify)?c.notify:"important",a=c.act==="do"?"do":"ask";
+  const card={title:String(c.title||""),prompt:String(c.prompt||""),every:String(c.every||"daily"),at:String(c.at||""),day:String(c.day||""),before:+c.before||30};
+  return `<div class="rc rt-card ${made?"made":""}" data-rtc="${esc(tid)}" data-rt="${esc(JSON.stringify(card))}">
+    <div class="rt-eye">${I(RT_IC)}New Routine</div><div class="rt-ttl">${esc(card.title)}</div>
+    <div class="rt-f"><span>When</span><b>${esc(tkEvery(card))}</b></div>
+    <div class="rt-f"><span>What</span><b class="rt-p">${esc(card.prompt)}</b></div>
+    <div class="rt-f"><span>Notify</span>${rtSeg("",RT_NOTIFY,n,"rcn")}</div>
+    <div class="rt-f"><span>Can Act</span>${rtSeg("",RT_ACT,a,"rca")}</div>
+    ${made?`<button class="fm-go rt-done" data-rtopen>${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}Created</button>`:`<button class="fm-go" data-rtgo>Create</button>`}</div>`;}
+document.addEventListener("click",async e=>{const c=e.target.closest?.("[data-rtc]");if(!c)return;
+  const seg=e.target.closest("[data-rcn],[data-rca]");
+  if(seg&&!c.classList.contains("made")){seg.parentNode.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===seg));return;}
+  if(e.target.closest("[data-rtopen]")){nav("#/tasks");return;}
+  const go=e.target.closest("[data-rtgo]");if(!go)return;
+  let card;try{card=JSON.parse(c.dataset.rt);}catch{return;}
+  const notify=c.querySelector("[data-rcn].on")?.dataset.rcn||"important",act=c.querySelector("[data-rca].on")?.dataset.rca||"ask";
+  go.disabled=true;
+  try{const r=await post("/api/jobs",{...card,notify,act,now:false});(S.rtMade=S.rtMade||{})[c.dataset.rtc+":"+card.title]=1;
+    S.jobsAll=[...(S.jobsAll||[]),r.job||{title:card.title,prompt:card.prompt}];
+    c.classList.add("made");go.outerHTML=`<button class="fm-go rt-done" data-rtopen>${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}Created</button>`;toast("Created",true);}
+  catch(err){toast(err.message);go.disabled=false;}});
+/* an older routine's own chat (from before runs went to the one Chat): a header that says it's a routine, with Run
+   Now; each run is a small line in the middle instead of a message from you. The one Chat never gets this header. */
 S.jobsAll=null;S.jobsAt=0;
 function jobOf(cid){if(!cid)return null;if(Date.now()-S.jobsAt>60000&&!S.jobsBusy){S.jobsBusy=true;
     api("/api/jobs").then(j=>{const had=JSON.stringify(S.jobsAll);S.jobsAll=j.jobs||[];S.jobsAt=Date.now();if(had!==JSON.stringify(S.jobsAll)&&tab()==="chat")renderChat();}).catch(()=>{}).finally(()=>{S.jobsBusy=false;});}
+  if(S.mainChat&&+cid===+S.mainChat)return null;
   return (S.jobsAll||[]).find(j=>+j.chat_id===+cid)||null;}
 function taskHead(j){const nx=j.next_at?new Date(j.next_at*1000):null,today=nx&&nx.toDateString()===new Date().toDateString();
   const next=!j.on?"Paused":nx?`Next ${today?"":nx.toLocaleDateString("en-US",{weekday:"short"})+" "}${nx.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}`:"";
-  return `<div class="tk-head ${j.on?"":"off"}"><span class="tk-ic">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}</span>
+  return `<div class="tk-head ${j.on?"":"off"}"><span class="tk-ic">${I(RT_IC)}</span>
     <div class="tk-hx"><small>Routine</small><b>${esc(j.title)}</b><em>${esc(j.when)}${next?" · "+esc(next):""}</em></div>
     <button class="tk-hb" data-tkrun>Run Now</button><button class="tk-hm" data-tkmore aria-label="More">${I('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}</button></div>`;}
 function bindTaskHead(el,j){const r=el.querySelector("[data-tkrun]");if(r)r.onclick=async()=>{r.disabled=true;try{await post("/api/jobs/"+j.id,{op:"run"});toast("Starting",true);S.jobsAt=0;setTimeout(()=>loadChat(),1500);}catch(e){toast(e.message);}r.disabled=false;};
@@ -7100,13 +7267,23 @@ async function loadFood(){
     <div class="nb-acts"><button class="nb-act" id="fdLog"><span class="nb-ai" style="background:#ff9f0a">${I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}</span><span><b>Log a Meal</b></span></button>
       <button class="nb-act" id="fdPlan"><span class="nb-ai" style="background:#5e5ce6">${I(AA_SPARK)}</span><span><b>Plan Meals</b></span></button></div>
     ${foodToday(d.meals)}
+    ${(d.apps||[]).length?`<div class="section" id="fdApps">${secH("Order With")}<div class="list">${d.apps.map(a=>`<button class="row tap" data-fdapp="${esc(a.id)}">${siteBadge(a.site,30,a.name)}
+        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span>${CHEV}</button>`).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
+  el.querySelectorAll("[data-fdapp]").forEach(b=>b.onclick=()=>foodAppSheet((d.apps||[]).find(a=>a.id===b.dataset.fdapp)));
   bindPrefs(el,"food",P,{},()=>loadFood());
   $("#fqGo").onclick=()=>foodQuiz();
   $("#fdLog").onclick=()=>quickMeal();
   $("#fdPlan").onclick=async()=>{try{const j=await post("/api/health/meals/plan",{});nav("#/chat/"+j.chat);}catch(e){toast(e.message);}};
   const ns=$("#ntAsk");if(ns)ns.onclick=e=>{e.stopPropagation();askChat(ns.dataset.p,ns.textContent);};
   const nc=$("#ntCal");if(nc)nc.onclick=()=>{KC.day=null;nav("#/food/calories");};
+}
+// a food app your AI searches directly (preset.py): what it does, use it, or remove it (it won't come back by itself)
+function foodAppSheet(a){if(!a)return;
+  actionSheet({message:`${a.name} · ${a.about}`,actions:[
+    {label:`Search ${a.what||a.name}`,fn:()=>{S.compOpen=true;compSync();input.value=`With ${a.name}, find `;setTimeout(()=>{input.focus();input.setSelectionRange(input.value.length,input.value.length);},30);}},
+    {label:"Remove",style:"destructive",fn:async()=>{try{await post(`/api/connectors/${encodeURIComponent(a.id)}/disconnect`,{});memDrop("/api/connectors");loadFood();}catch(e){toast(e.message);}}},
+    {label:"Cancel",style:"cancel"}]});
 }
 /* ---------- Calories: tap the Food card. Any day's meals (fix a number, add one you forgot, a photo from earlier), a daily
    goal, and once you've logged a few days, a chart of how it's going. ---------- */
@@ -8663,7 +8840,8 @@ function txSheet(t){
   sheet({title:"Transaction",left:"Done",body:`<div style="padding:18px 20px 6px;text-align:center">
       <div style="font-size:34px;font-weight:700;color:${t.amount<0?"var(--green)":"var(--label)"}">${t.amount<0?usd(t.amount,true):usd(t.amount)}</div>
       <div style="font-size:19px;font-weight:600;margin-top:4px">${esc(t.name)}</div>
-      <div style="color:var(--label2);margin-top:4px;font-size:15px">${longDate}${t.pending?" · pending":""}</div></div>
+      <div style="color:var(--label2);margin-top:4px;font-size:15px">${longDate}${t.pending?" · pending":""}</div>
+      <button class="pill-btn fill tx-look" id="txAsk">✨ Look Into It</button></div>
     <div class="section"><div class="list">
       <div class="row"><span class="txt"><b>Account</b></span><span class="val">${esc(t.account||"")}${t.mask?" ••"+esc(t.mask):""}</span></div>
       <button class="row tap" id="txCat"><span class="txt"><b>Category</b></span><span class="val" id="txCatV">${esc(t.category||"")}</span>${CHEV}</button>
@@ -8672,13 +8850,14 @@ function txSheet(t){
     </div></div>
     <div class="section"><h3>Note</h3><div class="list" style="padding:0 16px"><textarea class="inp" id="txNote" rows="2" placeholder="What was this for?" style="width:100%;border:0;background:transparent;resize:none;padding:12px 0;font:inherit">${esc(t.note||"")}</textarea></div></div>
     <div class="section"><div class="list">
-      <button class="row tap" id="txAsk"><span class="txt"><b style="color:var(--tint)">Ask About This Charge</b></span></button>
       <button class="row tap" id="txSame"><span class="txt"><b style="color:var(--tint)">Everything From ${esc(t.name)}</b></span></button>
     </div></div>`,
     onOpen:(el,close)=>{
       el.querySelector("#txFlag").onchange=e=>save({flagged:e.target.checked});
       const n=el.querySelector("#txNote"); n.onblur=()=>{if(n.value.trim()!==(t.note||""))save({note:n.value});};
-      el.querySelector("#txAsk").onclick=()=>{close();askChat(`Look into this charge: ${t.name}, ${usd(t.amount)} on ${t.date} (${t.account||"card"}${t.mask?" ••"+t.mask:""}). What is it, have I paid it before, and does it look normal for me?`,"About a charge");};
+      el.querySelector("#txAsk").onclick=()=>{close();askChat(`Look into this charge for me: ${t.name}${t.raw&&t.raw!==t.name?` (on the statement: "${t.raw}")`:""}, ${usd(t.amount)} on ${t.date}, ${t.account||"card"}${t.mask?" ••"+t.mask:""}. `
+        +`Find out what it really is: look in my email for a receipt, order or subscription mail around that date; check my calendar and trips that day; compare with earlier charges from the same merchant (a subscription? did the amount change?). `
+        +`Then tell me in a few lines what it was and whether it looks like mine, with the evidence. If you can't find anything that explains it, say so plainly, mark it to check, and tell me the steps to lock the card or dispute it in my bank's app (don't do those yourself).`,`Look into ${t.name}`);};
       el.querySelector("#txSame").onclick=()=>{close();TX.q=t.name;TX.cat="";TX.flagged=false;loadTx(true,true);};
       el.querySelector("#txCat").onclick=()=>{const cats=[...new Set([t.category,...TX.cats].filter(Boolean))];
         sheet({title:"Category",left:"Cancel",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px"><input class="inp" id="ncat" placeholder="New category"></div></div>
@@ -9742,14 +9921,22 @@ async function pluginsSheet(){let d;try{d=await api("/api/plugins");}catch(e){to
     sh.querySelectorAll("[data-pcat]").forEach(b=>b.onclick=()=>{const p=d.catalog.find(x=>x.id===b.dataset.pcat);if(p)confirm(p,{id:p.id},sh,redraw);});
     const f=sh.querySelector("#plFile");if(f)f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;if(file.size>32000)return toast("That file is too big for a plugin.");
       try{const text=await file.text();const j=await post("/api/plugins",{manifest:text,check:true});confirm(j.plugin,{manifest:text},sh,redraw);}catch(e){toast(e.message);}f.value="";};};bind();}});}
-/* ---- Skills: know-how in SKILL.md files (yours in ~/Yolkee/skills, and built in). A switch each, nothing else ---- */
-async function skillsSheet(){let d;try{d=await api("/api/skills");}catch(e){toast(e.message);return;}
+/* ---- Skills: know-how in SKILL.md files (yours in ~/Yolkee/skills, and built in), a switch each; and what it learned on
+   sites (an order that went through in your Chrome, usuals.py): read it, or let it go ---- */
+async function skillsSheet(){let d,us=[];try{[d,us]=await Promise.all([api("/api/skills"),api("/api/usuals").then(j=>j.usuals||[]).catch(()=>[])]);}catch(e){toast(e.message);return;}
   const row=s=>`<div class="row">${ico("plugins")}<span class="txt"><b>${esc(s.title)}</b><small>${s.source==="yours"?"Yours":"Built In"}</small></span>
       <label class="switch"><input type="checkbox" data-skon="${esc(s.name)}" ${s.on?"checked":""}><span></span></label></div>`;
+  const site=u=>`<button class="row tap" data-usite="${esc(u.id)}">${ico("plugins")}<span class="txt"><b>${esc(u.title)}</b><small>${esc(u.site)}</small></span>${CHEV}</button>`;
   const body=()=>`<div class="section" style="margin-top:8px"><div class="list">${d.skills.map(row).join("")}</div>
-      <p class="foot">Add your own in ${esc(d.folder)}</p></div>`;
-  sheet({title:"Skills",left:"Done",body:body(),onOpen:sh=>{
-    sh.querySelectorAll("[data-skon]").forEach(c=>c.onchange=async()=>{try{d=await post("/api/skills",{name:c.dataset.skon,on:c.checked});}catch(e){toast(e.message);c.checked=!c.checked;}});}});}
+      <p class="foot">Add your own in ${esc(d.folder)}</p></div>${us.length?`<div class="section">${secH("Sites")}<div class="list">${us.map(site).join("")}</div></div>`:""}`;
+  const open=(u,sh)=>sheet({title:u.title,left:"Done",body:`<div class="section" style="margin-top:8px"><div class="list"><div class="row"><span class="txt"><b>${esc(u.what)}</b><small>${esc(u.site)}</small></span></div>
+      ${(u.steps||[]).map((s,i)=>`<div class="row"><span class="txt">${i+1}. ${esc(s)}</span></div>`).join("")}</div></div>
+      <div class="section"><div class="list"><button class="row" data-usrm style="color:var(--red);justify-content:center">Forget</button></div></div>`,
+    onOpen:(s2,close)=>{s2.querySelector("[data-usrm]").onclick=()=>actionSheet({message:`Forget ${u.title}?`,actions:[{label:"Forget",style:"destructive",fn:async()=>{
+      try{await del("/api/usuals/"+u.id);us=us.filter(x=>x.id!==u.id);close?.();sh.querySelector(".sheet-body").innerHTML=body();bind(sh);}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});}});
+  const bind=sh=>{sh.querySelectorAll("[data-skon]").forEach(c=>c.onchange=async()=>{try{d=await post("/api/skills",{name:c.dataset.skon,on:c.checked});}catch(e){toast(e.message);c.checked=!c.checked;}});
+    sh.querySelectorAll("[data-usite]").forEach(b=>b.onclick=()=>{const u=us.find(x=>x.id===b.dataset.usite);if(u)open(u,sh);});};
+  sheet({title:"Skills",left:"Done",body:body(),onOpen:bind});}
 /* ---- Computers that share files with Yolkee (python -m yolkee.node). Each one decides what it allows; they're listed under Devices ---- */
 function nodeFact(n){   // what it is, in a few words: "Shares Documents · Online"
   const sh=n.shares||[], base=x=>String(x).replace(/\/+$/,"").split("/").pop()||x;
@@ -10563,12 +10750,14 @@ function renderSettings(){
         ${FACE.ok()?`<div class="row">${ico("face")}<span class="txt"><b>${FACE.label()}</b><div class="out" id="out-face"></div></span>${SW("dev:face",FACE.on())}</div>`:""}
       </div></div>`}
     <div class="section" data-pf="routines"><div class="ed-h"><h3>Routines</h3></div><div class="list">
-      <button class="row tap" id="dailyRow">${ico("daily")}<span class="txt"><b>Every Day</b></span>${CHEV}</button>
-      <button class="row tap" id="siriRow">${ico("siri")}<span class="txt"><b>Siri &amp; Shortcuts</b></span>${CHEV}</button>
-      <div class="row">${ico("msg")}<span class="txt"><b>Text Me</b><small>Chat by iMessage</small></span>${SW("text_me",!!S.st?.text_me)}</div>
+      <button class="row tap" id="rtAllRow">${ico("daily")}<span class="txt"><b>Routines</b><small>Morning letter and more</small></span>${CHEV}</button>
       <button class="row tap" id="actRow">${ico("activity")}<span class="txt"><b>Activity</b><small></small></span>${CHEV}</button>
       <button class="row tap" id="plugRow">${ico("plugins")}<span class="txt"><b>Plugins</b><small>Add-ons from others</small></span>${CHEV}</button>
       <button class="row tap" id="skillRow">${ico("plugins")}<span class="txt"><b>Skills</b><small></small></span>${CHEV}</button>
+    </div>
+    <div class="ed-h rt-reach"><h3>Reach Yolkee</h3></div><div class="list">
+      <button class="row tap" id="siriRow">${ico("siri")}<span class="txt"><b>Siri &amp; Shortcuts</b></span>${CHEV}</button>
+      <div class="row">${ico("msg")}<span class="txt"><b>Text Me</b><small>Chat by iMessage</small></span>${SW("text_me",!!S.st?.text_me)}</div>
     </div></div>
     <div class="section" data-pf="help-upd"><div class="list">
       <button class="row tap" id="devRow">${ico("dev")}<span class="txt"><b>Developer</b><small>${esc(devSub())}</small></span>${CHEV}</button>
@@ -10600,7 +10789,7 @@ function renderSettings(){
   {const a=$("#actRow");if(a)a.onclick=()=>activitySheet();const pl=$("#plugRow");if(pl)pl.onclick=()=>pluginsSheet();const sk=$("#skillRow");if(sk)sk.onclick=()=>skillsSheet();}
   $("#devRow").onclick=()=>devSheet();
   pfDistribute();
-  $("#dailyRow").onclick=dailySheet;
+  $("#rtAllRow").onclick=()=>{document.querySelectorAll(".scrim").forEach(s=>s.click());nav("#/tasks");};   // the morning letter lives in Routines now
   $("#siriRow").onclick=siriSheet;
   for(const [jid,info] of Object.entries(S.jobs)) if(info.status==="running"||info.status==="waiting") poll(jid,info.item);
   syncJobs();
@@ -10617,7 +10806,7 @@ async function dailySheet(){
   const save=async b=>{try{d=await post("/api/daily",b);}catch(e){toast(e.message);}};
   const sw=(k,on)=>`<label class="switch"><input type="checkbox" data-dk="${k}" ${on?"checked":""}><span></span></label>`;
   let past=[]; try{past=(await api("/api/reports")).reports||[];}catch{}
-  sheet({title:"Every Day",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Daily report</h3><div class="list">
+  sheet({title:"Morning Letter",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Daily report</h3><div class="list">
       <label class="row"><span class="txt"><b>Morning</b></span><input class="inp t-in" type="time" id="dMorn" value="${esc(d.brief_morning||"")}"></label>
       <label class="row"><span class="txt"><b>Evening</b></span><input class="inp t-in" type="time" id="dEve" value="${esc(d.brief_evening||"")}"></label>
       <button class="row tap" id="dNow"><span class="txt"><b style="color:var(--tint)">Make a Report Now</b></span></button>

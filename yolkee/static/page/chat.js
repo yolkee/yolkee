@@ -52,7 +52,8 @@ function renderChat(happyId){
     const stamp=gap?`<div class="stamp">${new Date(t.created_at*1000).toDateString()===new Date().toDateString()?"Today":new Date(t.created_at*1000).toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"})} <span>${new Date(t.created_at*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</span></div>`:"";
     const lp=(S.localPics||{})[t.id], atts=(t.attachments||[]).length?t.attachments:lp?[{name:"meal.jpg",url:lp.url}]:[];
     const pics=atts.map(a=>/\.(png|jpe?g|gif|webp|heic|heif)$/i.test(a.name)?`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" alt="${esc(a.name)}" loading="lazy"></a>`:`<a class="file" href="${a.url}" target="_blank" rel="noopener"><span class="ext">${esc((a.name.split(".").pop()||"").slice(0,4).toUpperCase())}</span><span class="nm">${esc(a.name)}</span></a>`).join("");
-    if(t.source==="job")return stamp+`<div class="tk-run">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}<span>${esc(t.label||"Task")} · ${esc(new Date(t.created_at*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))}</span></div>`+reply(t, t.id===happyId);   // a task's own run: not a message from you
+    if(t.source==="job"){if(!job&&t.status==="done"&&/^nothing new\.?$/i.test((t.result||"").trim()))return "";   // a routine's quiet run stays out of Chat (it's in its history)
+      return stamp+`<div class="tk-run rt-run${job?"":" in-main"}">${I('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')}<span>Routine · ${esc(t.label||"Task")}</span></div>`+reply(t, t.id===happyId);}   // a routine's run: a labelled card you can reply to, not a message from you
     const hideText=(pics&&t.prompt==="Take a look at this.")||t.source==="yolkee";   // Yolkee wrote first (a brief): no bubble from you
     return stamp+(pics?`<div class="me-pics">${pics}</div>${lp?`<div class="pic-acts"><button class="pic-save ${lp.saved?"done":""}" data-psave="${t.id}">${lp.saved?I('<path d="M5 12.5l4.5 4.5L19 7"/>')+"Saved":I('<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>')+"Save"}</button></div>`:""}`:"")+(hideText?"":t.voice?`<div class="me me-voice" data-tid="${t.id}"><span class="mv-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>${(S.voiceSecs||{})[t.id]||t.secs?`0:${String((S.voiceSecs||{})[t.id]||t.secs).padStart(2,"0")}`:"Voice"}</span></div>`:t.label?`<div class="me me-fold" data-tid="${t.id}"><span class="mf-l">${esc(t.label)}<button class="mf-x" aria-label="Show the full ask" aria-expanded="false"><svg viewBox="0 0 12 12" width="11" height="11"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span><span class="mf-p" hidden>${esc(t.prompt)}</span></div>`:`<div class="me${t.source==="dev-link"?" me-dev":""}" data-tid="${t.id}">${esc(t.prompt.replace(/^\((Texted from Messages|Asked by voice through Siri)\.[^)]*\)\s*/,""))}</div>`)+`<div class="me-actions" id="ma-${t.id}" hidden><button data-retry="${t.id}">Try Again</button><button data-deltask="${t.id}" style="color:var(--red)">Delete</button></div>`+reply(t, t.id===happyId);
   }
@@ -161,6 +162,7 @@ function cardsHTML(cards,live,tid){
       const n=oth.reduce((a,g)=>a+(+g.count||0),0);
       return `<div class="rc rc-mail">${imp.length?imp.map(m=>`<button class="mrow" ${/^\d+$/.test(String(m.id||""))?`data-mid="${esc(String(m.id))}"`:""}><span class="mr-top"><b>${esc(m.from||"")}</b><i>›</i></span><span class="mr-why">${esc(m.why||m.subject||"")}</span></button>`).join(""):`<div class="mrow"><span class="mr-why">Nothing needs you today.</span></div>`}
         ${oth.length?`<div class="m-rest">${n?`${n} other${n>1?"s":""}: `:""}${oth.map(g=>`${esc(g.label||"Other")}${+g.count?" "+(+g.count):""}`).join(" · ")}</div>`:""}</div>`;}
+    if(c.type==="routine"&&c.title&&c.prompt)return rtCardHTML(c,tid);   // Yolkee offers a routine: tap Create (tasks.js)
     if(c.type==="dev"){if((S.msgs||[]).find(m=>m.id===tid)?.source!=="dev-link"||!/^\d+$/.test(String(c.chat)))return "";
       return `<div class="rc rc-dev" data-devlive="${+c.chat}" data-devtask="${+c.task||0}"></div>`;}
     if(c.type==="update"){if((S.msgs||[]).find(m=>m.id===tid)?.source!=="yolkee")return "";   // only Yolkee's own note, never an AI reply
@@ -194,6 +196,8 @@ function noDraft(text,aps){const drafts=(aps||[]).filter(a=>a.kind==="send_messa
   return keep.join("\n\n").trim()||"Here's a reply for you to check.";}
 // above Send and Place Order: your OK covers exactly what's on the card, nothing else
 const trustLine=k=>`<div class="trust">${I('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>')}<span>${k==="buy"?"Places exactly this order":"Sends exactly this"}</span></div>`;
+// a purchase says exactly where and how: the store's own address (not just the name the AI gave it) and the card
+const buyFacts=p=>{const store=tpHost(p.url||"");return store||p.card?`<div class="kv buy-kv">${store?`<div>Store</div><div>${esc(store)}</div>`:""}${p.card?`<div>Card</div><div>${esc(p.card)}</div>`:""}</div>`:"";};
 function reply(t, happy){
   if(t.status==="waiting")return `<div class="live off-q"><span>Sends when your Mac is back</span><button data-askphone="${t.offq}">Ask iPhone</button><button data-askweb="claude" data-q="${t.offq}">Claude</button><button data-askweb="chatgpt" data-q="${t.offq}">ChatGPT</button></div>`;
   if(t.phone)return `<div class="they"><div class="bubble" style="white-space:pre-wrap">${linkify(t.result||"")}</div></div><div class="off-by">Answered on this iPhone</div>`;
@@ -204,7 +208,7 @@ function reply(t, happy){
     const last=steps[steps.length-1];
     return `<div class="they">${av("typing")}<div class="bubble" style="padding:0"><div class="dots3"><i></i><i></i><i></i></div></div></div>
       <div class="live"><span>${t.status==="queued"?"Waiting…":last?esc(last.text):""}</span><button data-stop="${t.id}">Stop</button></div>`
-      +(webTask(t)&&tpWide()?(tpHas(t.id)?tpCard(t):""):webTask(t)?`<button class="live-web ${S.liveBig!==false?"big":""} ${S.held?.[t.id]?"yours":""}" data-liveweb data-task="${t.id}" aria-label="Smaller or bigger"><img alt="" ${S.liveShots?.[t.id]?`src="${S.liveShots[t.id]}"`:""}><span>${S.held?.[t.id]?"Yours":"Live"}</span><em>${S.held?.[t.id]?"Tap and type on the page":"On your Mac"}</em></button>${lwCtl(t)}`:"")
+      +(webTask(t)&&tpWide()?(tpHas(t.id)?tpCard(t):""):webTask(t)?`<button class="live-web ${S.liveBig!==false?"big":""} ${S.held?.[t.id]?"yours":""}" data-liveweb data-task="${t.id}" aria-label="Smaller or bigger"><img alt="" ${S.liveShots?.[t.id]?`src="${S.liveShots[t.id]}"`:""}></button>${lwCtl(t)}`:"")
       +(t.approvals||[]).filter(x=>x.status==="pending").map(x=>card(x,t.mail_from)).join("");   // asks that can't wait (sign in, approve order)
   }
   let h="";
@@ -226,6 +230,7 @@ function reply(t, happy){
     if(bare&&!(t.files||[]).length&&!pc.cards.length&&t.approvals.some(a=>a.status!=="superseded"&&a.status!=="pending"))h="";
   }
   h+=t.approvals.filter(a=>a.status!=="superseded").map(a=>card(a,t.mail_from)).join("");
+  h+=lwFin(t);
   const canListen=t.status==="done"&&t.result;
   if(steps.length||canListen){const open=S.open.has(t.id);
     h+=`<div class="sub-line">${canListen?`<button class="listen" data-listen="${t.id}" aria-label="Listen">${SPEAK_SVG}Listen</button>`:""}${steps.length?`<button data-steps="${t.id}">${steps.length} step${steps.length>1?"s":""} ${open?"▾":"›"}</button>`:""}</div>${open?`<ul class="steps">${steps.map(s=>`<li>${esc(s.text)}</li>`).join("")}</ul>`:""}`;}
@@ -328,8 +333,8 @@ function card(a,from){
     const tag={approved:buy?(a.result==="applepay"?"Apple Pay":"Approved"):"Done",used:buy?(a.result==="applepay"?"Apple Pay":"Approved"):"Done",done:"Signed in",rejected:buy?"Not ordered":"Skipped",expired:"Expired",handoff:"Paying on iPhone"}[a.status]||"";
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="${a.kind}" data-url="${esc(p.url||"")}">
       <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${buy?'<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>':'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'}</svg>${esc(p.site||"Website")}${done?" · "+tag:""}</div>
-      <div class="body">${buy?`${esc(p.summary)}<div class="total">${esc(p.page_total||p.total)}</div>${p.page_total?`<div class="buy-src">Total read from ${esc(p.site||"the page")}</div>`:""}${(()=>{const q=parseFloat(String(p.quoted||"").replace(/[^\d.]/g,"")),t=parseFloat(String(p.page_total||p.total||"").replace(/[^\d.]/g,""));
-          return q&&t&&Math.abs(t-q)>Math.max(.5,q*.02)?`<div class="buy-diff">You picked it at ${esc(p.quoted)}: the price changed.</div>`:"";})()}`:(p.reason?esc(p.reason):"Your account is needed to continue.")}</div>
+      <div class="body">${buy?`${esc(p.summary)}<div class="total">${esc(p.page_total||p.total)}</div>${(()=>{const q=parseFloat(String(p.quoted||"").replace(/[^\d.]/g,"")),t=parseFloat(String(p.page_total||p.total||"").replace(/[^\d.]/g,""));
+          return q&&t&&Math.abs(t-q)>Math.max(.5,q*.02)?`<div class="buy-diff">You picked it at ${esc(p.quoted)}: the price changed.</div>`:"";})()}`:(p.reason?esc(p.reason):"Your account is needed to continue.")}</div>${buy?buyFacts(p):""}
       ${done?"":buy&&p.applepay?`${trustLine("buy")}<div class="acts"><button class="no" data-act="reject">Don't Order</button><button data-act="view">See Page</button><button class="go apay" data-act="applepay">${I(APPLE_I)}Pay</button></div><div class="acts-more"><button data-act="approve">Pay with a card instead</button></div>`
         :buy?`${trustLine("buy")}<div class="acts"><button class="no" data-act="reject">Don't Order</button><button data-act="view">See Page</button><button class="go" data-act="approve">Place Order</button></div>`
         :`<div class="acts"><button class="no" data-act="reject">Not Now</button><button class="go" data-act="signin">Sign In</button></div>`}</div>`;}
@@ -444,7 +449,7 @@ function bindCards(root, after){
         return go();}
       if(act==="view"){let lv=c.querySelector("[data-liveweb]");if(lv){lv.remove();return;}
         const all=[...(S.msgs||[]).flatMap(m=>m.approvals||[])];const ap=all.find(x=>String(x.id)===aid)||{};
-        c.querySelector(".acts").insertAdjacentHTML("beforebegin",`<button class="live-web in-card big" data-liveweb data-task="${ap.task_id||0}"><img alt=""><span>Live</span><em>${IS_PHONE?"On your Mac":"In Browser"}</em></button>`);
+        c.querySelector(".acts").insertAdjacentHTML("beforebegin",`<button class="live-web in-card big" data-liveweb data-task="${ap.task_id||0}"><img alt=""></button>`);
         liveWeb(c.querySelector("[data-liveweb]"));return;}
       if(kind==="card"&&act==="card") return cardSheet({id:+aid,hash,site:c.querySelector(".head").textContent.split(" · ")[0]});
       if(kind==="card") return go();
@@ -503,24 +508,42 @@ function bindChat(el){
   bindCards(el,refresh);
 }
 // The page the agent is working on, in its chat: locked while it works; Take Over makes it yours (tap, type,
-// 🔑 passwords), Done hands it back and the agent goes on. The same everywhere Yolkee uses your Chrome.
-function lwCtl(t){if(!(S.chrome?.ready&&S.chrome?.use)||!["running","queued"].includes(t.status))return "";
-  if((t.approvals||[]).some(x=>x.status==="pending"&&x.kind==="takeover"))return "";   // the card above already asks: one Take Over, not two
-  if(IS_PHONE)return S.held?.[t.id]?`<div class="lw-ctl" data-lwctl="${t.id}"><span>Your turn</span><button class="pill-btn" data-lwfull="${t.id}">Open</button><button class="pill-btn fill" data-lwdone="${t.id}">Done</button></div>`
-    :`<div class="lw-ctl" data-lwctl="${t.id}"><span>${esc(name())} is working</span><button class="pill-btn fill" data-lwfull="${t.id}">Take Over</button></div>`;   // the page full screen, laid out for the phone
-  if(!S.held?.[t.id])return `<div class="lw-ctl" data-lwctl="${t.id}"><span>${I('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}${esc(name())} is working</span><button class="pill-btn fill" data-lwtake="${t.id}">Take Over</button></div>`;
-  return `<div class="lw-ctl yours" data-lwctl="${t.id}"><form class="cv-type lw-type" data-lwform="${t.id}"><button type="button" class="cv-k" data-lwpw aria-label="Password">🔑</button>
+// 🔑 passwords), Hand Back gives it back and the agent goes on (⌘. does both on the Mac). The same everywhere.
+// The same four words everywhere, and on its tab group in Chrome: Working · Needs you · You're driving · Done.
+const LW_ST={work:"Working",needs:"Needs you",drive:"You're driving",done:"Done"};
+function lwState(t){if(!["running","queued"].includes(t.status))return "done";if(S.held?.[t.id])return "drive";
+  return (t.approvals||[]).some(x=>x.status==="pending")?"needs":"work";}
+const lwChip=k=>`<span class="lw-st st-${k}" data-lwst="${k}"><i></i>${LW_ST[k]}</span>`;
+function lwCtl(t){if(!["running","queued"].includes(t.status))return "";
+  const st=lwState(t),chip=lwChip(st),fill=st==="needs"?"":"fill",   // a card below asks (an OK, a card): its button is the one to tap
+    row=(x,c="")=>`<div class="lw-ctl ${c}" data-lwctl="${t.id}">${chip}${x}</div>`;
+  if(!(S.chrome?.ready&&S.chrome?.use))return row("");
+  if(st!=="drive"&&(t.approvals||[]).some(x=>x.status==="pending"&&x.kind==="takeover"))return row("");   // the card below already asks: one Take Over, not two
+  if(IS_PHONE)return st==="drive"?row(`<button class="pill-btn" data-lwfull="${t.id}">Open</button><button class="pill-btn fill" data-lwdone="${t.id}">Hand Back</button>`)
+    :row(`<button class="pill-btn ${fill}" data-lwfull="${t.id}">Take Over</button>`);   // the page full screen, laid out for the phone
+  if(st!=="drive")return row(`<button class="pill-btn ${fill}" data-lwtake="${t.id}" title="Take Over (⌘.)">Take Over</button>`);
+  return row(`<button class="pill-btn fill lw-done" data-lwdone="${t.id}" title="Hand Back (⌘.)">Hand Back</button><form class="cv-type lw-type" data-lwform="${t.id}"><button type="button" class="cv-k" data-lwpw aria-label="Password">🔑</button>
     <input name="username" placeholder="Tap a field on the page, then type" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-    <button type="button" class="cv-k" data-lwk="Backspace" aria-label="Delete">⌫</button><button type="button" class="cv-k" data-lwk="Tab" aria-label="Next field">⇥</button><button class="cv-go" type="submit">Go</button></form>
-    <button class="pill-btn fill lw-done" data-lwdone="${t.id}">Done</button></div>`;}
+    <button type="button" class="cv-k" data-lwk="Backspace" aria-label="Delete">⌫</button><button type="button" class="cv-k" data-lwk="Tab" aria-label="Next field">⇥</button><button class="cv-go" type="submit">Go</button></form>`,"yours");}
+// Done: the tabs that task opened in Chrome close with one tap (only asked for a while after it ran; they close by themselves later)
+function lwFin(t){if(!(S.chrome?.ready&&S.chrome?.use)||["running","queued"].includes(t.status)||!webTask(t)||Date.now()/1000-(t.updated_at||t.created_at||0)>3*3600)return "";
+  if([...(S.msgs||[])].reverse().find(webTask)?.id!==t.id)return "";   // the chat's latest web task (a newer one carries on in its tab)
+  S.lwTabs=S.lwTabs||{};const n=S.lwTabs[t.id];
+  if(n==null){S.lwTabs[t.id]=0;api(`/api/chrome/url?task=${t.id}&tabs=1`).then(j=>{if(j.tabs>0){S.lwTabs[t.id]=j.tabs;if(tab()==="chat")renderChat();}}).catch(()=>{});return "";}
+  return n>0?`<div class="lw-ctl lw-fin" data-lwctl="${t.id}">${t.status==="done"?lwChip("done"):""}<button class="pill-btn" data-lwclose="${t.id}">Close Tabs</button></div>`:"";}
+// ⌘. on the Mac: take over the page the agent is working on, or hand it back (one key, both ways)
+document.addEventListener("keydown",e=>{if(IS_PHONE||!e.metaKey||e.ctrlKey||e.altKey||!(e.key==="."||e.code==="Period"))return;
+  if(!(S.chrome?.ready&&S.chrome?.use))return;
+  const t=[...(S.msgs||[])].reverse().find(m=>["running","queued"].includes(m.status)&&webTask(m));if(!t)return;
+  e.preventDefault();lwHold(t.id,!S.held?.[t.id]);});
 // iPhone: Take Over opens the page full screen, laid out for the phone, live; tap, type (🔑 for passwords), scroll.
-// Done hands it back and the agent goes on.
+// Hand Back gives it back and the agent goes on.
 async function takeFull(tk){
   if(!S.held?.[tk])await lwHold(tk,true);
   if(!S.held?.[tk])return;
   document.querySelector(".tkfull")?.remove();
   const ov=document.createElement("div");ov.className="tkfull";let open=true;
-  ov.innerHTML=`<div class="tkf-h"><span><b>Your turn</b><small>${esc(name())} waits until you tap Done</small></span><button class="pill-btn fill" id="tkfDone">Done</button></div><div class="tkf-b"></div>`;
+  ov.innerHTML=`<div class="tkf-h">${lwChip("drive")}<small class="tkf-w">${esc(name())} waits</small><button class="pill-btn fill" id="tkfDone">Hand Back</button></div><div class="tkf-b"></div>`;
   document.body.appendChild(ov);requestAnimationFrame(()=>ov.classList.add("on"));
   chromePane(ov.querySelector(".tkf-b"),()=>open&&ov.isConnected,tk);
   ov.querySelector("#tkfDone").onclick=async()=>{open=false;ov.classList.remove("on");setTimeout(()=>ov.remove(),250);
@@ -581,6 +604,8 @@ function bindLwCtl(el){
   el.querySelectorAll("[data-lwtake]").forEach(b=>b.onclick=()=>lwHold(+b.dataset.lwtake,true));
   el.querySelectorAll("[data-lwfull]").forEach(b=>b.onclick=()=>takeFull(+b.dataset.lwfull));
   el.querySelectorAll("[data-lwdone]").forEach(b=>b.onclick=()=>lwHold(+b.dataset.lwdone,false));
+  el.querySelectorAll("[data-lwclose]").forEach(b=>b.onclick=async()=>{const id=+b.dataset.lwclose;b.disabled=true;
+    try{await post("/api/chrome/act",{task:id,op:"close_tabs"});S.lwTabs[id]=0;renderChat();toast("Tabs closed",true);}catch(e){b.disabled=false;toast(e.message);}});
   el.querySelectorAll("[data-lwform]").forEach(f=>{const task=+f.dataset.lwform,inp=f.querySelector("input"),act=b=>post("/api/chrome/act",{task,...b}).catch(e=>toast(e.message));
     f.onsubmit=e=>{e.preventDefault();const v=inp.value;inp.value="";act({op:"type",text:v,key:"Enter"});};
     f.querySelectorAll("[data-lwk]").forEach(b=>b.onclick=()=>{const v=inp.value;inp.value="";act({op:"type",text:v,key:b.dataset.lwk});});
@@ -596,7 +621,7 @@ const tpWide=()=>!IS_PHONE&&innerWidth>=1180;
 const tpHost=u=>{try{return new URL(u).hostname.replace(/^www\./,"");}catch{return "";}};
 function tpTitle(t){return t.label||String(t.prompt||"").split(/\n/)[0].slice(0,80);}
 function tpCard(t){const shot=S.liveShots?.[t.id];   // in the chat: a small card for the page that's open beside it
-  return `<div class="tp-card"><div class="tp-ch">${I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>')}<span><b>Browser</b><small>${esc(tpTitle(t))}</small></span></div>
+  return `<div class="tp-card"><div class="tp-ch">${I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>')}<span><b>${esc(tpTitle(t))}</b>${lwChip(lwState(t))}</span></div>
     <button class="tp-thumb" data-tpopen="${t.id}" data-tpshot="${t.id}"><img alt="" ${shot?`src="${shot}"`:""}></button><button class="tp-openb" data-tpopen="${t.id}">Open Browser</button></div>`;}
 async function tpThumbs(){   // the card's little picture keeps up, a few seconds apart
   if(S.tpThumbLoop)return;S.tpThumbLoop=true;S.liveShots=S.liveShots||{};
@@ -621,7 +646,7 @@ function taskPaneSync(){
   let t=here?[...(S.msgs||[])].reverse().find(m=>["running","queued"].includes(m.status)&&webTask(m)&&!shut[m.id]&&tpHas(m.id)):null;
   if(!t&&here&&S.tp&&!shut[S.tp])t=(S.msgs||[]).find(m=>m.id===S.tp)||null;   // it finished: the last page stays until you close it
   if(!t){if(!pane.hidden){pane.hidden=true;pane.innerHTML="";document.body.classList.remove("tp-on");S.tp=null;}return;}
-  if(S.tp!==t.id){S.tp=t.id;pane.hidden=false;document.body.classList.add("tp-on");
+  if(S.tp!==t.id){S.tp=t.id;S.tpHost="";pane.hidden=false;document.body.classList.add("tp-on");
     pane.innerHTML=`<div class="tp-head"><div class="tp-t"><b></b><small></small></div><button class="tp-stop" data-tpstop>${I('<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/>')}Stop</button>
       <button class="tp-take" data-tptake></button><button class="tp-x" data-tpx aria-label="Close">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div><div class="tp-body"></div>`;
     const my=t.id;chromePane(pane.querySelector(".tp-body"),()=>S.tp===my&&!pane.hidden,t.id);
@@ -629,22 +654,25 @@ function taskPaneSync(){
     pane.querySelector("[data-tptake]").onclick=()=>lwHold(S.tp,!S.held?.[S.tp]);
     pane.querySelector("[data-tpx]").onclick=()=>{const id=S.tp;(S.tpShut=S.tpShut||{})[id]=1;if(S.held?.[id])lwHold(id,false);else if(S.tpWasHeld?.[id])post("/api/chrome/hold",{task:id,on:false}).catch(()=>{});   // closing it hands the page back
       taskPaneSync();renderChat();};
-    (async()=>{while(S.tp===my&&!pane.hidden&&!pane.classList.contains("fin")){try{const j=await api(`/api/chrome/url?task=${my}`);const h=tpHost(j.url);const sm=pane.querySelector(".tp-t small");if(sm&&!pane.classList.contains("fin"))sm.textContent=(S.held?.[my]?"Yours":"Working")+(h?" · "+h:"");}catch{}
+    (async()=>{while(S.tp===my&&!pane.hidden&&!pane.classList.contains("fin")){try{const j=await api(`/api/chrome/url?task=${my}`);const h=tpHost(j.url);const sm=pane.querySelector(".tp-t small");if(sm&&!pane.classList.contains("fin")){S.tpHost=h;tpSay(sm,(S.msgs||[]).find(m=>m.id===my));}}catch{}
       await new Promise(r=>setTimeout(r,2500));}})();}
   pane.querySelector(".tp-t b").textContent=tpTitle(t);
   const fin=!["running","queued"].includes(t.status);pane.classList.toggle("fin",fin);
   if(fin&&S.held?.[t.id])delete S.held[t.id];   // finished: nothing to hand back
-  if(fin){const sm=pane.querySelector(".tp-t small");if(sm)sm.textContent=t.status==="done"?"Finished":t.status==="failed"?"Stopped: it didn't finish":"Stopped";}
-  const mine=!fin&&!!S.held?.[t.id],tk=pane.querySelector("[data-tptake]");tk.textContent=mine?"Done":"Take Control";tk.classList.toggle("on",mine);
+  if(fin){const sm=pane.querySelector(".tp-t small");if(sm){if(t.status==="done")tpSay(sm,t);else{sm.dataset.say="";sm.textContent=t.status==="failed"?"Stopped: it didn't finish":"Stopped";}}}
+  const mine=!fin&&!!S.held?.[t.id],tk=pane.querySelector("[data-tptake]");tk.textContent=mine?"Hand Back":"Take Over";tk.title=(mine?"Hand Back":"Take Over")+" (⌘.)";tk.classList.toggle("on",mine);tk.classList.toggle("soft",!fin&&lwState(t)==="needs");   // a card asks: its button is the one to tap
   pane.classList.toggle("yours",mine);
-  const sm=pane.querySelector(".tp-t small");if(sm&&!sm.textContent)sm.textContent="Working";}
+  const sm=pane.querySelector(".tp-t small");if(sm&&!fin)tpSay(sm,t);}
+// the panel's line: its state, then the site it's on
+function tpSay(sm,t){if(!t)return;const k=lwState(t),h=S.tp===t.id?S.tpHost:"";if(sm.dataset.say===k+h)return;sm.dataset.say=k+h;
+  sm.innerHTML=lwChip(k)+(h?`<span class="tp-host">${esc(h)}</span>`:"");}
 addEventListener("resize",()=>{clearTimeout(S.tpR);S.tpR=setTimeout(()=>{if(tab()==="chat")renderChat();},200);});
 async function liveWeb(box){   // what the task is doing on its web page, right in the chat (its tab is in Mac → Browser)
   box.onclick=e=>{e.stopPropagation();const tk=+box.dataset.task;
     if(S.held?.[tk]){const img=box.querySelector("img"),r=img.getBoundingClientRect();if(!r.width)return;   // yours: the tap goes to the page
       post("/api/chrome/act",{task:tk,op:"tap",x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}).catch(er=>toast(er.message));
       setTimeout(()=>box.parentNode?.querySelector(`[data-lwform="${tk}"] input`)?.focus(),120);return;}
-    if(S.chrome?.ready&&S.chrome?.use&&document.querySelector(`[data-lwtake="${tk}"]`)){lwHold(tk,true).then(()=>toast("Your turn. Tap Done when finished.",true)).catch(er=>toast(er.message));return;}   // tap the page: it's yours right away
+    if(S.chrome?.ready&&S.chrome?.use&&document.querySelector(`[data-lwtake="${tk}"]`)){lwHold(tk,true).then(()=>toast("You're driving",true)).catch(er=>toast(er.message));return;}   // tap the page: it's yours right away
     S.liveBig=S.liveBig===false;document.querySelectorAll("[data-liveweb]").forEach(x=>x.classList.toggle("big",S.liveBig));};
   if(!box.dataset.wheel){box.dataset.wheel=1;box.addEventListener("wheel",e=>{const tk=+box.dataset.task;if(!S.held?.[tk])return;e.preventDefault();post("/api/chrome/act",{task:tk,op:"scroll",dy:e.deltaY}).catch(()=>{});},{passive:false});
     let y0=null;box.addEventListener("touchstart",e=>{y0=e.touches[0].clientY;},{passive:true});

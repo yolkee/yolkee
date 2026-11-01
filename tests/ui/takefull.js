@@ -26,8 +26,8 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   const b=d.querySelector("#msgs [data-lwfull]");ok(b&&/Take Over/.test(b.textContent),"Take Over under the live page");
   b.click();await W(400);
   ok(posts.some(x=>x[1]==="/api/chrome/hold"&&x[2].on===true&&x[2].task===1),"it's yours");
-  const f=d.querySelector(".tkfull");ok(f&&f.querySelector(".cp")&&/Your turn/.test(f.textContent),"the page full screen, with the typing bar");
+  const f=d.querySelector(".tkfull");ok(f&&f.querySelector(".cp")&&/You.re driving/.test(f.textContent)&&/Hand Back/.test(f.querySelector("#tkfDone").textContent),"the page full screen: You're driving, Hand Back");
   ok(posts.some(x=>x[1]==="/api/chrome/act"&&x[2].op==="view"&&x[2].phone===true),"laid out for the phone");
   f.querySelector("#tkfDone").click();await W(500);
-  ok(posts.some(x=>x[1]==="/api/chrome/hold"&&x[2].on===false),"Done hands it back");ok(!d.querySelector(".tkfull"),"…and it closes");
+  ok(posts.some(x=>x[1]==="/api/chrome/hold"&&x[2].on===false),"Hand Back gives it back");ok(!d.querySelector(".tkfull"),"…and it closes");
   console.log(errs.length?`FAILED: ${errs.join(" | ")}`:"PASS");process.exit(errs.length?1:0);})();

@@ -22,6 +22,7 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/drive",runScripts:"danger
     if(p==="/api/drive"){gets.push(url.search);body=drv(url.searchParams);}
     else if(p==="/api/ping")body={ok:true,authed:true};else if(p==="/api/state")body={ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,waiting:[]};
     else if(p==="/api/chats")body={chats:[]};else if(p==="/api/tasks")body={id:9,chat_id:4};
+    else if(p.startsWith("/api/file/")&&url.searchParams.has("pages"))body={pages:3,name:"protocol.pdf"};
     return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>body,blob:async()=>new w.Blob([])};};
   w.EventSource=class{close(){}addEventListener(){}};}});
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
@@ -37,6 +38,9 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   v().querySelector('[data-drv="Budget.gsheet"]').click();ok(opened.at(-1)==="https://docs.google.com/open?id=1AbC","a Google Sheet opens on Google's site");
   v().querySelector('[data-drv="Lab"][data-dir="1"]').click();await W(400);
   ok(gets.at(-1).includes("path=Lab")&&/protocol\.pdf/.test(v().textContent)&&v().querySelector('[data-crumb=""]'),"a folder opens in place, with the way back");
+  const before=opened.length;v().querySelector('[data-drv="Lab/protocol.pdf"]').click();await W(300);const pv=[...d.querySelectorAll(".sheet")].pop();
+  ok(pv&&pv.querySelectorAll(".pdf-pages img").length===3&&pv.querySelector(".pdf-pages img").getAttribute("src")==="/api/file/t-protocol.pdf?page=1"&&opened.length===before&&/Done/.test(pv.textContent),"a PDF opens inside Yolkee, page by page, with Done (no blank screen)");
+  pv.querySelector(".navbtn")?.click();await W(300);
   v().querySelector("[data-ask]").click();await W(500);ok(/Lab\/protocol\.pdf/.test(d.body.innerHTML)||gets.length,"Ask hands the file to Chat");
   w.location.hash="#/drive";await W(500);
   const q=v().querySelector("#drvQ");q.value="protocol";q.dispatchEvent(new w.Event("input"));await W(800);

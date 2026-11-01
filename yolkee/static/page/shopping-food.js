@@ -201,13 +201,23 @@ async function loadFood(){
     <div class="nb-acts"><button class="nb-act" id="fdLog"><span class="nb-ai" style="background:#ff9f0a">${I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}</span><span><b>Log a Meal</b></span></button>
       <button class="nb-act" id="fdPlan"><span class="nb-ai" style="background:#5e5ce6">${I(AA_SPARK)}</span><span><b>Plan Meals</b></span></button></div>
     ${foodToday(d.meals)}
+    ${(d.apps||[]).length?`<div class="section" id="fdApps">${secH("Order With")}<div class="list">${d.apps.map(a=>`<button class="row tap" data-fdapp="${esc(a.id)}">${siteBadge(a.site,30,a.name)}
+        <span class="txt"><b>${esc(a.name)}</b><small>${esc(a.what)}</small></span>${CHEV}</button>`).join("")}</div></div>`:""}
     <div style="height:28px"></div>`;
+  el.querySelectorAll("[data-fdapp]").forEach(b=>b.onclick=()=>foodAppSheet((d.apps||[]).find(a=>a.id===b.dataset.fdapp)));
   bindPrefs(el,"food",P,{},()=>loadFood());
   $("#fqGo").onclick=()=>foodQuiz();
   $("#fdLog").onclick=()=>quickMeal();
   $("#fdPlan").onclick=async()=>{try{const j=await post("/api/health/meals/plan",{});nav("#/chat/"+j.chat);}catch(e){toast(e.message);}};
   const ns=$("#ntAsk");if(ns)ns.onclick=e=>{e.stopPropagation();askChat(ns.dataset.p,ns.textContent);};
   const nc=$("#ntCal");if(nc)nc.onclick=()=>{KC.day=null;nav("#/food/calories");};
+}
+// a food app your AI searches directly (preset.py): what it does, use it, or remove it (it won't come back by itself)
+function foodAppSheet(a){if(!a)return;
+  actionSheet({message:`${a.name} · ${a.about}`,actions:[
+    {label:`Search ${a.what||a.name}`,fn:()=>{S.compOpen=true;compSync();input.value=`With ${a.name}, find `;setTimeout(()=>{input.focus();input.setSelectionRange(input.value.length,input.value.length);},30);}},
+    {label:"Remove",style:"destructive",fn:async()=>{try{await post(`/api/connectors/${encodeURIComponent(a.id)}/disconnect`,{});memDrop("/api/connectors");loadFood();}catch(e){toast(e.message);}}},
+    {label:"Cancel",style:"cancel"}]});
 }
 /* ---------- Calories: tap the Food card. Any day's meals (fix a number, add one you forgot, a photo from earlier), a daily
    goal, and once you've logged a few days, a chart of how it's going. ---------- */

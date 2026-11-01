@@ -222,5 +222,25 @@
    "trivago-destination-price-trends"
   ],
   "about": "Compare hotel prices across booking sites, near a place or a point, with a link to book on the site you pick."
+ },
+ {
+  "id": "cashapp-food",
+  "site": "cash.app",
+  "name": "Order by Cash App",
+  "color": "#00d632",
+  "auth": "none",
+  "kind": "food",
+  "auto": true,
+  "what": "Restaurants",
+  "urls": [
+   "https://connect.squareup.com/v2/mcp/cash-app"
+  ],
+  "reads": [
+   "search-brand-by-name",
+   "discover-nearby-restaurants",
+   "get-single-menu",
+   "get-multiple-menus"
+  ],
+  "about": "Find US restaurants near you and their menus, then build an order you pay for in Cash App or on the restaurant's page."
  }
 ]

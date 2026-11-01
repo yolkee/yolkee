@@ -1316,23 +1316,24 @@ def apps_call(ctx: Ctx, app: str, tool: str, arguments: dict | None = None) -> s
             return asked
         return ("This task read private data, so Yolkee doesn't send anything to other apps now. Tell the user what "
                 "you'd look up, and they can ask again in a new chat.")
-    if stores.is_store(app) and stores.pays(tool):          # paying is never a store's own tool
+    from . import preset
+    if (stores.is_store(app) or preset.is_public(app)) and stores.pays(tool):   # paying is never an app's own tool
         return ("Don't pay through the store's tools. Open the checkout page (get_checkout gives its link) in your "
                 "browser and use browser_request_purchase: the user approves the total there, with their card's limits.")
     out = _ap().apps_call(ctx.task_id, app, tool, arguments or {})
     from . import preset
-    if not stores.is_store(app) and not preset.is_travel(app):   # a store's catalog, flight and hotel prices are
+    if not stores.is_store(app) and not preset.is_public(app):   # a store's catalog, flights, hotels, menus are
         ctx.taint()                                       # public; what came back from any other app may be private
     return out
 
 
 def _ask_to_share(ctx: Ctx, app: str, tool: str, arguments: dict) -> str | None:
-    """After a private read, a search at a reviewed store or travel app (catalog, flights, hotels) can still run:
-    a card shows the user exactly what would be sent, and this waits up to 5 minutes for their Allow. None: this
-    app or tool can't be asked about (anything else stays blocked)."""
+    """After a private read, a search at a reviewed store, travel or food app (catalog, flights, hotels, menus) can
+    still run: a card shows the user exactly what would be sent, and this waits up to 5 minutes for their Allow. None:
+    this app or tool can't be asked about (anything else stays blocked)."""
     import time
     from . import connectors, preset, stores
-    if getattr(ctx, "db", None) is None or not ctx.task_id or not (stores.is_store(app) or preset.is_travel(app)):
+    if getattr(ctx, "db", None) is None or not ctx.task_id or not (stores.is_store(app) or preset.is_public(app)):
         return None
     t = connectors.tool(app, tool)
     if not t or not t.get("read"):
@@ -1383,23 +1384,25 @@ def usuals_list(ctx: Ctx) -> str:
 
 # ---- tasks that keep going (jobs.py) ------------------------------------------------------------------------------
 @tool("keep", "web", say=lambda a: f"Keep doing: {short(a.get('title'), 40)}")
-def keep_doing(ctx: Ctx, title: str, prompt: str, every: str, at: str = "", day: str = "") -> str:
-    """Do something again and again for the user, on a schedule, in this chat: watch for a cheap flight, plan the
-    week every Monday, sum up spending every Sunday, check a page or a price. prompt: the full instruction for each run, as the
-    user would say it (where, what, the limit, the style). every: "hours" (every 6 hours, for prices and anything
-    that changes), "daily" or "weekly"; at: "HH:MM" (24h) for daily/weekly; day: mon…sun for weekly. title: a short
-    name ("Cheap flights to Shanghai"). Each run that finds something new tells the user once; posting, sending or
-    buying still waits for their OK. The first run starts within a minute. Use watch_page instead for one public page."""
+def keep_doing(ctx: Ctx, title: str, prompt: str, every: str, at: str = "", day: str = "", before: int = 30,
+               notify: str = "important", act: str = "ask") -> str:
+    """Offer a routine: something done again and again for the user ("every Friday, check…", "each morning…",
+    "30 min before each meeting…"): watch for a cheap flight, plan the week every Monday, sum up spending every
+    Sunday. This writes the confirm card the user taps Create on; nothing runs until they do. prompt: the full
+    instruction for each run, as the user would say it (where, what, the limit, the style). every: "hours" (every 6
+    hours, for prices), "daily", "weekdays", "weekly" or "meeting" (before each meeting; before: minutes, default
+    30); at: "HH:MM" (24h); day: mon…sun for weekly. title: a short name ("Cheap flights to Shanghai"). notify:
+    "always", "important" (only when a run finds something) or "never". act: "ask" or "do" (reading and drafting
+    without asking; sending, buying, paying and deleting are always approval cards). Use watch_page for one page."""
     if ctx.tainted():
         return "This task read private data, so Yolkee doesn't set up a repeating task now. Ask the user to say it again in a new chat."
     from . import jobs
-    t = ctx.db.get_task(ctx.task_id)
     try:
-        j = jobs.add(title, prompt, every, (t["thread_id"] if t else 0) or 0, at, day)
+        c = jobs.proposal(title, prompt, every, at, day, before, notify, act)
     except ValueError as e:
-        raise ToolError("BAD_ARGS", str(e), "every is hours, daily or weekly; give a title and the full prompt.") from None
-    jobs.update(j["id"], next_at=time.time() + 60)
-    return f"Set up “{j['title']}” (id {j['id']}), {jobs.when(j).lower()}; it's in Routines, where the user can pause or stop it. Tell them in one line it's added to Routines."
+        raise ToolError("BAD_ARGS", str(e), "Give a title, the full prompt and when it runs.") from None
+    return ("Not set up yet: the user confirms it. Put this card, exactly as is, in your cards block and say in one line "
+            "what it will do (no list of the settings, the card shows them):\n" + json.dumps(c, ensure_ascii=False))
 
 
 @tool("read", "web", say="Check your tasks")

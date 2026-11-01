@@ -699,3 +699,101 @@ def test_live_view_pushes_pictures_and_takes_your_taps(tmp_path, monkeypatch):
                 await asyncio.sleep(0.02)
             assert ("live", False) in calls                            # nobody watching: it stops
     asyncio.run(go())
+
+
+def test_tab_group_says_what_its_doing_and_close_tabs_closes_only_that_tasks(tmp_path, monkeypatch):
+    """Its Chrome tab group reads "Yolkee · Working", "· Needs you", "· You're driving" or "· Done", the same words as
+    the app. A finished task's Close Tabs closes the tabs it opened, and never while it's still working."""
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    monkeypatch.setattr(chrome, "_front_app", lambda: "")
+    states, closed, open_tabs = [], [], {41}
+
+    async def ext(ws):
+        async for m in ws:
+            if m.type != WSMsgType.TEXT:
+                break
+            d = m.json()
+            if d.get("agent"):
+                states.append(d.get("state"))
+                continue
+            if d.get("ping"):
+                continue
+            r = {}
+            if d["cmd"] == "newTab":
+                r = {"tab": 41}
+            elif d["cmd"] == "tab":
+                r = {"url": "https://flights.example.org/", "title": "Example Air"}
+            elif d["cmd"] == "tabs":
+                r = {"tabs": sorted(open_tabs)}
+            elif d["cmd"] == "close":
+                closed.append((d["tab"], d.get("tree")))
+                open_tabs.discard(d["tab"])
+            await ws.send_json({"id": d["id"], "ok": True, "result": r})
+
+    async def go():
+        core = Core(make_cfg(tmp_path))
+        webfe = WebFrontend(core)
+        async with TestClient(TestServer(webfe.app)) as c:
+            ws = await c.ws_connect("/chrome/link", headers=ORIGIN)
+            await ws.send_json({"hello": 1, "key": chrome.key(), "ver": chrome.ext_version()})
+            t = asyncio.create_task(ext(ws))
+            for _ in range(50):
+                if webfe.chrome.connected and states:
+                    break
+                await asyncio.sleep(0.05)
+            core.db.add_login_code("gs1")
+            await c.post("/api/login", json={"code": "gs1"})
+            H = {"X-Yolkee": "1"}
+            ch = webfe.chrome
+
+            async def said(want):
+                for _ in range(60):
+                    if states and states[-1] == want:
+                        return True
+                    await asyncio.sleep(0.03)
+                return False
+            ch.thread_of = lambda task: 5
+            tid = core.db.create_task(0, "Book SFO to JFK", None, "web", "claude", 5)
+            await ch.tab(tid)
+            core.running[tid] = None
+            await ch.sync_state(set(core.running))
+            assert await said("Working")
+            assert (await c.post("/api/chrome/act", headers=H, json={"task": tid, "op": "close_tabs"})).status == 409
+            await c.post("/api/chrome/hold", headers=H, json={"task": tid, "on": True})
+            assert await said("You're driving")                       # right away, not at the next tick
+            await c.post("/api/chrome/hold", headers=H, json={"task": tid, "on": False})
+            core.db.create_approval(tid, "purchase", {"site": "Example Air", "summary": "1 adult", "total": "$248.40"})
+            await ch.sync_state(set(core.running))
+            assert await said("Needs you")
+            n = len(states)
+            await ch.sync_state(set(core.running))
+            await asyncio.sleep(0.2)
+            assert len(states) == n                                      # told only when it changes
+            core.running.pop(tid)
+            await ch.task_done(set(core.running))                        # its page waits for the chat's next message
+            await ch.sync_state(set(core.running))
+            assert await said("Done") and not closed
+            r = await (await c.get(f"/api/chrome/url?task={tid}&tabs=1", headers=H)).json()
+            assert r["tabs"] == 1
+            r = await (await c.post("/api/chrome/act", headers=H, json={"task": tid, "op": "close_tabs"})).json()
+            assert r["closed"] == 1 and closed == [(41, True)] and not ch.parked
+            assert await said("")                                      # nothing left: just its name again
+            r = await (await c.get(f"/api/chrome/url?task={tid}&tabs=1", headers=H)).json()
+            assert r["tabs"] == 0
+            await ws.close()
+            t.cancel()
+    asyncio.run(go())
+
+
+def test_extension_titles_its_group_with_the_same_four_words():
+    src = (chrome.SRC / "background.js").read_text()
+    L = chrome.ChromeLink
+    assert f'const STATES = ["{L.WORKING}", "{L.NEEDS}", "{L.DRIVING}", "{L.DONE}"];' in src
+    assert '" · " + STATE' in src and 'startsWith(n + " · ")' in src   # still finds its own group by the name in front
+
+
+def test_purchase_card_names_the_card_the_page_shows():
+    assert chrome.card_label("Visa|4242") == "Visa •••• 4242"
+    assert chrome.card_label("american express|1005") == "Amex •••• 1005"
+    assert chrome.card_label("|1234") == "Card •••• 1234"
+    assert chrome.card_label("Visa|42424242") == "" and chrome.card_label(None) == "" and chrome.card_label("$23.50") == ""

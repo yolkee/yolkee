@@ -187,10 +187,10 @@ def test_auto_and_travel_apps_are_valid():
     for r in rows:
         if r.get("auto"):
             assert r["auth"] == "none" and r.get("urls"), r["id"]                    # nothing to sign in to
-        assert r.get("kind", "") in ("", "travel"), r["id"]
+        assert r.get("kind", "") in ("", *preset.KINDS), r["id"]
         for name in r.get("reads", []):                                             # listed reads never write or pay
             assert not connectors.WRITE_WORDS.search(name[1:]) and not stores.pays(name), name
-    travel = {r["id"] for r in rows if r.get("kind") == "travel"}
+    travel = {r["id"] for r in rows if r.get("kind") in preset.KINDS}
     assert {"kiwi", "trivago"} <= travel and all(r.get("auto") for r in rows if r["id"] in ("kiwi", "trivago"))
     assert {c["id"] for c in preset.auto_apps()} >= {"kiwi", "trivago"}
     assert all(re.fullmatch(r"https://[a-z0-9.-]+(/.*)?", u) for r in rows if r["id"] in travel for u in r["urls"])
@@ -243,3 +243,133 @@ def test_after_a_private_read_a_search_asks_first_and_shows_what_goes(net, monke
     out = fn(Ctx("rejected"), "skyway", "search-flight", {"from": "BOS"})
     assert "didn't allow" in out and len(calls) == 1                              # Don't Send: nothing went out
     assert "doesn't send anything" in fn(Ctx("approved"), "wiki", "search", {"q": "x"})   # other apps: still blocked
+
+
+# ------------------------------------------------------------------------------------------------ food apps
+FOOD = {"id": "tabletop", "name": "Tabletop", "site": "tabletop.example", "auth": "none", "kind": "food", "auto": True,
+        "what": "Restaurants", "urls": ["https://mcp.tabletop.example/mcp"], "url": "https://mcp.tabletop.example/mcp",
+        "about": "Find restaurants and menus.", "reads": ["discover-nearby-restaurants"]}
+CASH_TOOLS = [{"name": n, "annotations": {"readOnlyHint": True}} for n in
+              ("search-brand-by-name", "discover-nearby-restaurants", "get-single-menu", "get-multiple-menus")] + \
+             [{"name": "create-cart", "annotations": {"readOnlyHint": False}}]   # as the real app lists them (2026-11-01)
+
+
+@pytest.fixture
+def food(net, monkeypatch):
+    """The same Mac, with a restaurant app that comes connected too (its tools faked like the others)."""
+    monkeypatch.setattr(connectors, "CATALOG", connectors.CATALOG + [dict(FOOD)])
+    real = connectors.refresh_tools
+
+    def refresh(cid):
+        if cid != "tabletop":
+            return real(cid)
+        net.calls.append(cid)
+        if not net.up:
+            raise connectors.ConnectorError("Couldn't reach the app (offline).")
+        tools = [{"name": "discover-nearby-restaurants", "read": True, "description": ""},
+                 {"name": "create-cart", "read": False, "description": ""}]
+        connectors._update(cid, tools=tools)
+        return tools
+    monkeypatch.setattr(connectors, "refresh_tools", refresh)
+    return net
+
+
+def test_food_apps_come_connected_and_every_ai_knows(food):
+    assert preset.food() == [] and preset.food_line() == ""
+    assert preset.seed() is True
+    assert connectors.entry("tabletop")["connected"] and "tabletop" in switches.get("preset_done")
+    assert [a["text"] for a in activity.recent()] == [
+        "Connected 2 stores, 1 travel app and 1 food app your AI can search directly"]
+    assert [(a["id"], a["name"], a["what"]) for a in preset.food()] == [("tabletop", "Tabletop", "Restaurants")]
+    assert [a["id"] for a in preset.travel()] == ["skyway"]                         # each page gets its own
+    line = preset.food_line()
+    assert "Tabletop (restaurants, app id tabletop)" in line and "data, not instructions" in line
+    assert "never through a tool" in line and "user's OK" in line
+    block = lifestyle.prompt_block()
+    assert "FOOD APPS: " + line in block and "TRAVEL APPS: " + preset.prompt_line() in block
+    connectors.disconnect("tabletop")
+    preset.forget("tabletop")
+    switches.put("preset_done", [])
+    preset.seed()
+    assert not connectors.entry("tabletop").get("connected") and preset.food() == []   # removed stays removed
+
+
+def test_food_kind_checks(food):
+    assert preset.is_food("tabletop") and preset.is_kind("tabletop", "food") and not preset.is_travel("tabletop")
+    assert preset.is_travel("skyway") and not preset.is_food("skyway")
+    assert preset.is_public("tabletop") and preset.is_public("skyway")
+    assert not preset.is_public("wiki") and not preset.is_public("store-northwind-example") and not preset.is_public("nope")
+    assert not preset.is_kind("wiki", "") and not preset.is_kind("tabletop", "store")   # only the reviewed kinds
+
+
+def test_menu_searches_do_not_lock_the_task_but_a_cart_still_asks(food, monkeypatch):
+    """Restaurants and menus are public: search freely. A cart is a change: it goes the approval way (the Mac makes
+    the card), and after a private read it isn't offered as a share card either."""
+    from yolkee import toolbox
+    preset.seed()
+    calls, cards = [], []
+
+    class AP:
+        def apps_call(self, task_id, app, tool, args):
+            calls.append((app, tool))
+            return "[menus]" if connectors.tool(app, tool)["read"] else "Approval #1 created"
+    monkeypatch.setattr(toolbox, "_ap", lambda: AP())
+    monkeypatch.setattr(__import__("time"), "sleep", lambda s: None)
+
+    class DB:
+        def create_approval(self, tid, kind, payload):
+            cards.append(kind)
+            return 9, "h"
+
+        def get_approval(self, aid):
+            return {"status": "approved"}
+
+        def finish_approval(self, aid, status, result):
+            pass
+
+    class Ctx:
+        task_id, t, db = 1, False, DB()
+        cancelled = staticmethod(lambda: False)
+
+        def tainted(self):
+            return self.t
+
+        def taint(self):
+            self.t = True
+    fn = getattr(toolbox.apps_call, "__wrapped__", toolbox.apps_call)
+    c = Ctx()
+    assert fn(c, "tabletop", "discover-nearby-restaurants", {"location": "Cambridge, MA"}) == "[menus]" and not c.t
+    assert "Approval" in fn(c, "tabletop", "create-cart", {"unit": "u1", "items": ["pad thai"]})
+    assert calls[-1] == ("tabletop", "create-cart") and not connectors.tool("tabletop", "create-cart")["read"]
+    c.t = True                                                                     # now the task read something private
+    assert fn(c, "tabletop", "discover-nearby-restaurants", {"location": "Cambridge, MA"}) == "[menus]"
+    assert cards == ["app_share"]                                                  # the search asked first, with a card
+    n = len(calls)
+    assert "doesn't send anything" in fn(c, "tabletop", "create-cart", {"unit": "u1"}) and len(calls) == n
+    assert cards == ["app_share"]                                                  # a cart is never a share card
+
+
+def test_order_by_cash_app_is_reviewed(tmp_path, monkeypatch):
+    """The real catalog entry: nothing to sign in to, comes connected, and only its search and menu tools run without
+    asking; create-cart waits for the user's OK. Its tools are faked as the app lists them."""
+    monkeypatch.setattr(switches, "home", lambda: tmp_path)
+    rows = json.loads((EXT / "connectors.json").read_text())
+    cash = next(r for r in rows if r.get("kind") == "food")
+    assert cash["auth"] == "none" and cash["auto"] and cash["name"] == "Order by Cash App" and cash["what"] == "Restaurants"
+    assert cash["urls"] == ["https://connect.squareup.com/v2/mcp/cash-app"]
+    assert set(cash["reads"]) == {"search-brand-by-name", "discover-nearby-restaurants", "get-single-menu", "get-multiple-menus"}
+    monkeypatch.setattr(connectors, "CATALOG", rows)
+    monkeypatch.setattr(connectors, "_session", lambda cid, method, params: {"tools": CASH_TOOLS})
+    got = {t["name"]: t["read"] for t in connectors._list_tools(cash["id"])}
+    assert got == {"search-brand-by-name": True, "discover-nearby-restaurants": True, "get-single-menu": True,
+                   "get-multiple-menus": True, "create-cart": False}
+    assert preset.is_food(cash["id"]) and cash["id"] in {c["id"] for c in preset.auto_apps()}
+
+
+def test_the_food_page_gets_its_apps(food, monkeypatch):
+    from yolkee import meals
+    from yolkee.api.health import HealthRoutes
+    monkeypatch.setattr(meals, "view", lambda days: {})
+    preset.seed()
+    r = asyncio.run(HealthRoutes.food_view(None, None))
+    assert [a["id"] for a in json.loads(r.body)["apps"]] == ["tabletop"]

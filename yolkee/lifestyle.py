@@ -648,6 +648,9 @@ def prompt_block() -> str:
         apps = preset.prompt_line()
         if apps:
             out.append("TRAVEL APPS: " + apps)
+        food = preset.food_line()                           # restaurants and menus it can search directly
+        if food:
+            out.append("FOOD APPS: " + food)
     except Exception:
         pass
     try:                                                    # what they have tickets or a table for (plans.py)

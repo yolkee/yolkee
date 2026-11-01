@@ -50,6 +50,12 @@ async function loadDrive(){
   el.querySelectorAll("[data-acct]").forEach(b=>b.onclick=()=>{DRV.root=b.dataset.acct;DRV.path="";DRV.q="";loadDrive();});
   el.querySelectorAll("[data-crumb]").forEach(b=>b.onclick=()=>{DRV.path=b.dataset.crumb;loadDrive();});
   el.querySelectorAll("[data-ask]").forEach(b=>b.onclick=e=>{e.stopPropagation();askChat(`Read “${b.dataset.ask}” in my ${acct.label}${acct.name!==acct.label&&acct.provider!=="icloud"?` (${acct.name})`:""} and tell me what's in it.`,"Drive");});
-  el.querySelectorAll("[data-drv]").forEach(r=>{const go=()=>{if(r.dataset.dir){DRV.path=r.dataset.drv;DRV.q="";loadDrive();scrollTo(0,0);}else if(r.dataset.link)window.open(r.dataset.link,"_blank","noopener");};
+  el.querySelectorAll("[data-drv]").forEach(r=>{const go=()=>{if(r.dataset.dir){DRV.path=r.dataset.drv;DRV.q="";loadDrive();scrollTo(0,0);}else if(r.dataset.link&&/\.pdf$/i.test(r.dataset.drv)&&r.dataset.link.startsWith("/api/file/"))pdfView(r.dataset.link,r.querySelector("b")?.textContent||"PDF");else if(r.dataset.link)window.open(r.dataset.link,"_blank","noopener");};
     r.onclick=go;r.onkeydown=e=>{if(e.key==="Enter")go();};});
 }
+/* a PDF opens inside Yolkee: its pages drawn on the Mac, one picture each, with Done to go back (a phone's
+   Home Screen app can't show a PDF itself: the screen just goes white) */
+async function pdfView(link,title){let n=0;
+  try{n=(await api(link+"?pages=1")).pages||0;}catch(e){toast(e.message);return;}
+  if(!n){toast("Couldn't open this PDF.");return;}
+  sheet({title,left:"Done",body:`<div class="pdf-pages">${Array.from({length:n},(_,i)=>`<img loading="lazy" alt="Page ${i+1}" src="${esc(link)}?page=${i+1}">`).join("")}</div>`});}

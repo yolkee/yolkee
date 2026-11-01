@@ -1,6 +1,6 @@
-// Tasks: on the Mac a task on the web opens its page beside the chat (title, Working · site, Stop, Take Control,
-// close → a small card in the chat that opens it again). The Tasks page lists what's working now and what keeps
-// going, and New Task starts one in its own chat.
+// Tasks: on the Mac a task on the web opens its page beside the chat (title, Working · site, Stop, Take Over,
+// close → a small card in the chat that opens it again). Routines lists only what keeps
+// going (New Routine saves one; its runs come to Chat); an older routine's own chat still says it's a routine.
 process.on("unhandledRejection",()=>{});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 const html=fs.readFileSync(process.argv[2],"utf8");const errs=[];const now=Date.now()/1000;
@@ -28,25 +28,25 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   const pane=d.querySelector("#taskPane");
   ok(pane&&!pane.hidden&&d.body.classList.contains("tp-on"),"a task on the web opens its page beside the chat");
   ok(pane.querySelector(".tp-t b")?.textContent==="Finding hiking trails","the panel says what it's doing");
-  await W(300);ok(/Working · alltrails\.com/.test(pane.querySelector(".tp-t small")?.textContent||""),"…and where: "+pane.querySelector(".tp-t small")?.textContent);
+  await W(300);ok(/^Working ?alltrails\.com$/.test(pane.querySelector(".tp-t small")?.textContent||""),"…its state and where: "+pane.querySelector(".tp-t small")?.textContent);
   ok(!d.querySelector("#msgs [data-liveweb]")&&d.querySelector("#msgs .tp-card"),"the chat shows a small card, not a second live view");
   pane.querySelector("[data-tptake]").click();await W(200);
-  ok(posts.some(x=>x[1]==="/api/chrome/hold"&&x[2].on===true&&x[2].task===1),"Take Control makes the page yours");
-  ok(pane.querySelector("[data-tptake]").textContent==="Done","…and the button turns into Done");
+  ok(posts.some(x=>x[1]==="/api/chrome/hold"&&x[2].on===true&&x[2].task===1),"Take Over makes the page yours");
+  ok(pane.querySelector("[data-tptake]").textContent==="Hand Back"&&/You.re driving/.test(pane.querySelector(".tp-t small").textContent),"…the button turns into Hand Back, and it says You're driving");
   pane.querySelector("[data-tpstop]").click();await W(150);ok(posts.some(x=>x[1]==="/api/tasks/1/stop"),"Stop stops the task");
   pane.querySelector("[data-tpx]").click();await W(150);ok(pane.hidden&&!d.body.classList.contains("tp-on"),"close puts the panel away");
   d.querySelector("#msgs [data-tpopen]").click();await W(150);ok(!pane.hidden,"Open Browser in the card brings it back");
   msgs[0]={...msgs[0],status:"done",result:"Here are 5 trails."};w.loadChat();await W(500);
-  ok(!pane.hidden&&/Finished/.test(pane.querySelector(".tp-t small").textContent)&&pane.classList.contains("fin"),"finished: the last page stays, marked Finished, until you close it");
+  ok(!pane.hidden&&/Done/.test(pane.querySelector(".tp-t small").textContent)&&pane.classList.contains("fin"),"finished: the last page stays, marked Done, until you close it");
   w.location.hash="#/tasks";await W(600);ok(pane.hidden,"the panel belongs to Chat only");
   const v=d.querySelector("#v-tasks");ok(!v.hidden&&!/Working Now|Finding hiking trails/.test(v.textContent),"Routines: nothing from Chat (that's in the chat)");
-  ok(/Running/.test(v.textContent)&&/Cheap flights/.test(v.textContent)&&/Every 6 hours/.test(v.textContent),"…only what keeps going");
+  ok(/Cheap flights/.test(v.textContent)&&/Every 6 hours/.test(v.textContent),"…only what keeps going");
   v.querySelector("#tkNew").click();await W(300);const sh=d.querySelector(".sheet");
   sh.querySelector("#tkP").value="Watch flights to Shanghai under $700";sh.querySelector('[data-ev="hours"]').click();
   ok(sh.querySelector("#tkAtW").hidden,"every few hours needs no time");
   sh.querySelector(".navbtn.r").click();await W(400);
-  const np=posts.find(x=>x[1]==="/api/jobs");ok(np&&np[2].every==="hours"&&/Shanghai/.test(np[2].prompt)&&np[2].title,"New Task starts it");
-  ok(/#\/chat\/7/.test(w.location.hash),"…and opens its chat");
+  const np=posts.find(x=>x[1]==="/api/jobs");ok(np&&np[2].every==="hours"&&/Shanghai/.test(np[2].prompt)&&np[2].title,"New Routine makes it");
+  ok(w.location.hash==="#/tasks"&&np[2].now===false,"…and you stay in Routines (its runs come to Chat)");
   w.location.hash="#/chat/9";await W(900);w.renderChat();await W(200);
   ok(d.body.classList.contains("taskchat")&&/Routine/.test(d.querySelector("#msgs .tk-head small")?.textContent||"")&&/Cheap flights/.test(d.querySelector("#msgs .tk-head b")?.textContent||""),"a routine's chat says it's a routine, at the top");
   ok(/Every 6 hours/.test(d.querySelector("#msgs .tk-head em")?.textContent||"")&&d.querySelector("#msgs [data-tkrun]"),"…how often, and Run Now");

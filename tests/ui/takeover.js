@@ -21,7 +21,7 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat/5",runScripts:"dange
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(3000);const d=dom.window.document,w=dom.window;w.eval("S.chrome={connected:true,ready:true,use:true};renderChat()");await W(300);
  const lw=()=>d.querySelector('[data-liveweb][data-task="77"]'), ctl=()=>d.querySelector('[data-lwctl="77"]');
- ok(lw()&&ctl()&&/Yolkee is working/.test(ctl().textContent)&&ctl().querySelector("[data-lwtake]"),"in its own chat: the page live, locked, Take Over");
+ ok(lw()&&ctl()&&ctl().querySelector('[data-lwst="work"]')?.textContent==="Working"&&ctl().querySelector("[data-lwtake]"),"in its own chat: the page live, locked, Working, Take Over");
  lw().querySelector("img").getBoundingClientRect=()=>({left:0,top:0,width:400,height:300});
  lw().dispatchEvent(new w.MouseEvent("click",{clientX:100,clientY:100,bubbles:true}));await W(50);
  ok(!posts.some(p=>p[0]==="/api/chrome/act"),"locked: that first tap doesn't touch the page…");

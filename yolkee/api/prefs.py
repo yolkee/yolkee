@@ -141,18 +141,26 @@ class PrefsRoutes:
         seen = {c["id"]: float(dict(c).get("seen_at") or 0) for c in self.core.db.list_chats()}
         js = [dict(j, fresh=bool(j.get("new_at")) and float(j["new_at"]) > seen.get(j.get("chat_id"), 0)) for j in jobs.view()]
         return web.json_response({"working": await asyncio.to_thread(self._working), "jobs": js,
-                                  "days": jobs.DAYS,
+                                  "days": jobs.DAYS, "letter": await asyncio.to_thread(self._letter),
                                   "watches": [w for w in watch.items() if not w.get("done")], "every": jobs.EVERY})
+
+    def _letter(self) -> dict:
+        """The morning letter, the built-in first routine: its time (off when paused) and what the last one said."""
+        from .. import report
+        last = next((r for r in report.recent(4) if r.get("kind") == "morning"), None)
+        at = switches.get("brief_morning") or ""
+        return {"on": bool(at), "at": at or switches.get("brief_morning_was") or "08:00",
+                "last": (last or {}).get("summary", ""), "last_date": (last or {}).get("date", "")}
 
     async def jobs_add(self, request: web.Request) -> web.Response:
         from .. import jobs
         b = await request.json()
-        cid = b.get("chat_id")
-        cid = int(cid) if str(cid or "").isdigit() and self.core.db.get_chat(int(cid)) else self.core.db.create_chat(
-            " ".join(str(b.get("title") or "").split())[:60] or "Task")
+        from .. import reach
+        cid = reach.main_chat(self.core.db)                 # its runs land in your one Chat
         try:
             j = jobs.add(str(b.get("title", "")), str(b.get("prompt", "")), str(b.get("every", "")), cid,
-                         str(b.get("at", "")), str(b.get("day", "")))
+                         str(b.get("at", "")), str(b.get("day", "")), notify=str(b.get("notify", "")),
+                         act=str(b.get("act", "")), before=b.get("before"))
         except ValueError as e:
             return web.json_response({"error": str(e)}, status=400)
         if b.get("now", True):                              # the first one right away, so you see it working
@@ -166,6 +174,8 @@ class PrefsRoutes:
         if request.method == "DELETE":
             return web.json_response({"ok": jobs.stop(jid)})
         b = await request.json()
+        if jid == "letter":
+            return await self._letter_op(str(b.get("op", "")))
         if b.get("op") == "run":
             j = jobs.update(jid, next_at=0)
             asyncio.create_task(jobs.tick(self.core, self._notify))
@@ -174,12 +184,30 @@ class PrefsRoutes:
         elif b.get("op") == "edit":
             try:
                 j = jobs.edit(jid, str(b.get("title", "")), str(b.get("prompt", "")), str(b.get("every", "")),
-                              str(b.get("at", "")), str(b.get("day", "")))
+                              str(b.get("at", "")), str(b.get("day", "")), notify=str(b.get("notify", "")),
+                              act=str(b.get("act", "")), before=b.get("before"))
             except ValueError as e:
                 return web.json_response({"error": str(e)}, status=400)
+        elif b.get("op") == "set":                          # Notify or Can act, a tap in the routine's details
+            f = {k: b[k] for k, ok in (("notify", jobs.NOTIFY), ("act", jobs.ACT)) if b.get(k) in ok}
+            if not f:
+                return web.json_response({"error": "Nothing to change."}, status=400)
+            j = jobs.update(jid, **f)
         else:
             return web.json_response({"error": "Unknown action."}, status=400)
-        return web.json_response({"job": j}) if j else web.json_response({"error": "That task is gone."}, status=404)
+        return web.json_response({"job": j}) if j else web.json_response({"error": "That routine is gone."}, status=404)
+
+    async def _letter_op(self, op: str) -> web.Response:
+        """Pause or resume the morning letter from its switch in Routines; its time comes back as it was."""
+        if op == "pause":
+            if switches.get("brief_morning"):
+                switches.put("brief_morning_was", switches.get("brief_morning"))
+            switches.put("brief_morning", "")
+        elif op == "resume":
+            switches.put("brief_morning", switches.get("brief_morning") or switches.get("brief_morning_was") or "08:00")
+        else:
+            return web.json_response({"error": "Unknown action."}, status=400)
+        return web.json_response({"letter": await asyncio.to_thread(self._letter)})
 
     async def tab_dots(self, request: web.Request) -> web.Response:
         from .. import tabnews

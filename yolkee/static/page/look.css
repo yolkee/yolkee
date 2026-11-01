@@ -458,3 +458,63 @@ button.sh-card{display:block}button.sh-card>.sh-top{flex-wrap:wrap;align-items:c
 button.sh-card .sh-when b{overflow-wrap:anywhere}
 button.sh-card .sh-when small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pod-play.pod-nudge{animation:podnudge .6s ease-in-out 3}@keyframes podnudge{50%{transform:scale(1.18)}}
+/* PDF viewer (Drive) */
+.pdf-pages{display:flex;flex-direction:column;gap:10px;padding:10px 12px 24px}
+.pdf-pages img{width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 18px -10px rgba(0,0,0,.25)}
+/* Chrome take-over */
+/* one state chip, the same four words as its tab group in Chrome: Working · Needs you · You're driving · Done */
+.lw-st{--c:var(--tint);display:inline-flex;align-items:center;gap:6px;flex:none;height:26px;padding:0 10px;border-radius:var(--r-pill);
+  background:color-mix(in srgb,var(--c) 13%,transparent);color:color-mix(in srgb,var(--c) 78%,var(--label));font:600 var(--t-footnote) var(--font);white-space:nowrap}
+.lw-st i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}
+.lw-st.st-needs{--c:var(--orange)}.lw-st.st-drive{--c:var(--green)}.lw-st.st-done{--c:var(--label2)}
+.lw-st.st-work i{animation:lwpulse 1.6s ease-in-out infinite}@keyframes lwpulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.lw-st.st-work i{animation:none}}
+.lw-ctl>.lw-st{flex:none;color:color-mix(in srgb,var(--c) 78%,var(--label));font-size:var(--t-footnote)}
+.lw-ctl>.lw-st+button{margin-left:auto}
+.lw-ctl.yours .lw-type{flex:1 1 100%;order:3}
+.live-web.yours{box-shadow:0 0 0 3px var(--green)}
+.lw-fin{margin:8px 0 2px;width:auto}.lw-fin>.lw-st+button{margin-left:0}
+/* the iPhone's full-screen page: who's driving, and the one way back */
+.tkf-h>.lw-st{flex:none}.tkf-h .tkf-w{flex:1;min-width:0;color:var(--label2);font-size:var(--t-footnote);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the Mac's side panel and the card for it in the chat */
+.tp-t small{display:flex;align-items:center;gap:8px;margin-top:3px}.tp-t small .lw-st{height:22px;padding:0 8px}
+.tp-host{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-take.on{background:var(--green)}
+.tp-ch>span{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}.tp-ch>span>b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a purchase: what, how much, then the store and the card, as rows */
+.card .buy-kv div{padding-top:9px;padding-bottom:9px}
+.tp-take.soft{background:var(--fill);color:var(--tint)}
+/* Routines */
+.rt-row .txt b{font-weight:600}.rt-row .rt-when{font-weight:400}
+.rt-row.rt-fail .txt small{color:var(--orange,#ff9f0a)}.rt-row.rt-fail .tk-ic{background:var(--orange,#ff9f0a)}
+.rt-row.off .txt small{color:var(--label3)}.rt-row.off .rt-when{color:var(--label3)}
+.rt-add{padding-left:62px}.rt-add .txt b{color:var(--tint);font-weight:500}
+.rt-hero{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 16px 6px;text-align:center}
+.rt-hero b{font:700 var(--t-title2,22px) var(--font-round,var(--font));letter-spacing:-.01em}
+.rt-hero small{font-size:var(--t-footnote);color:var(--label2)}
+.rt-hero .pill-btn{margin-top:10px;min-width:140px}
+.rt-seg{margin:6px 16px 4px}
+.me-box .rt-seg{margin:0}
+.rt-what .txt{font-size:var(--t-subhead);color:var(--label2);white-space:pre-wrap}
+.rt-h{min-height:56px}.rt-hk{flex:none;width:22px;text-align:center;font-weight:700;color:var(--green,#34c759)}
+.rt-h.rt-fail .rt-hk{color:var(--orange,#ff9f0a)}
+.rt-h .txt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-card{padding:16px 16px 14px}
+.rt-eye{display:flex;align-items:center;gap:6px;font-size:var(--t-caption,12.5px);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--label2)}
+.rt-eye svg{width:13px;height:13px}
+.rt-ttl{margin:4px 0 8px;font:700 var(--t-headline,17px) var(--font-round,var(--font))}
+.rt-f{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:.5px solid var(--sep)}
+.rt-f>span{flex:none;width:64px;font-size:var(--t-footnote);color:var(--label2)}
+.rt-f>b{flex:1;min-width:0;font-weight:500;font-size:var(--t-subhead)}
+.rt-f:has(.rt-p){align-items:flex-start}.rt-f .rt-p{font-weight:400;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rt-f .rt-seg{flex:1;margin:0}.rt-f .rt-seg button{padding:7px 0;font-size:var(--t-footnote)}
+.rt-card.made .rt-seg button:not(.on){opacity:.4}
+.rt-done{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--fill2);color:var(--label)}.rt-done svg{width:16px;height:16px;color:var(--green,#34c759)}
+.rt-run.in-main{justify-content:flex-start;margin:18px 0 6px 14px}
+.rt-run.in-main span{padding:0;background:none;font-size:var(--t-caption,12.5px);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.rt-reach{margin-top:22px}
+/* Inbox counts are buttons */
+button.ib-num,.ib-split button{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.ib-split button.ib-k{color:var(--tint)}
+/* Spending: look into a charge */
+.tx-look{margin-top:14px}

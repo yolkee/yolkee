@@ -3,7 +3,7 @@
 // - It works only in tabs it opened itself (grouped under your assistant's name). Your own tabs are never read or touched.
 // - It never reads cookies or saved passwords. Yolkee itself refuses to type passwords or card numbers.
 importScripts("config.js");   // const YOLKEE = {port, key}
-let AGENT = "Yolkee", COLOR = "yellow";   // your assistant's name and colour, for its tab group
+let AGENT = "Yolkee", COLOR = "yellow", STATE = "";   // your assistant's name and colour, for its tab group, and what it's doing
 let ws = null, mine = new Set(), win = null, group = null, idle = {}, next = {}, yours = null;
 
 async function loadMine() {
@@ -42,7 +42,9 @@ function connect() {
       return;
     }
     if (m.ping) { ws.send(JSON.stringify({pong: 1})); return; }
-    if (m.agent) { AGENT = String(m.agent).slice(0, 30); if (m.color) COLOR = String(m.color); recolorGroups(); return; }
+    if (m.agent) { AGENT = String(m.agent).slice(0, 30); if (m.color) COLOR = String(m.color);
+      if (typeof m.state === "string") STATE = STATES.includes(m.state) ? m.state : "";
+      recolorGroups(); return; }
     try { ws.send(JSON.stringify({id: m.id, ok: true, result: await run(m)})); }
     catch (e) { try { ws.send(JSON.stringify({id: m.id, ok: false, error: String(e && e.message || e)})); } catch {} }
   };
@@ -73,9 +75,12 @@ async function winState(tabId) {
 
 // Its tab group, found by name: after an update or a Chrome restart it carries on in the same group and window,
 // instead of one more "Pumpkin" group each time. Groups left over from before are folded into one.
+// Its title is the name and what it's doing ("Pumpkin · Needs you"), so a group is found by the name in front.
+const STATES = ["Working", "Needs you", "You're driving", "Done"];
+const title = () => (AGENT || "Yolkee") + (STATE ? " · " + STATE : "");
 async function ourGroups() {
   try { const names = [AGENT || "Yolkee", "Yolkee"];
-        return (await chrome.tabGroups.query({})).filter(g => names.includes(g.title)); } catch { return []; }
+        return (await chrome.tabGroups.query({})).filter(g => names.some(n => g.title === n || (g.title || "").startsWith(n + " · "))); } catch { return []; }
 }
 
 async function tidy(gs) {
@@ -95,7 +100,7 @@ async function window_() {
 }
 
 async function recolorGroups() {   // groups made before (or in another colour) follow along
-  for (const g of await ourGroups()) { try { await chrome.tabGroups.update(g.id, {title: AGENT || "Yolkee", color: COLOR}); } catch {} }
+  for (const g of await ourGroups()) { try { await chrome.tabGroups.update(g.id, {title: title(), color: COLOR}); } catch {} }
 }
 
 async function grouped(tabId) {
@@ -105,7 +110,7 @@ async function grouped(tabId) {
   const gs = (await ourGroups()).filter(g => g.windowId === win);
   if (gs.length) { try { group = gs[0].id; await chrome.tabs.group({groupId: group, tabIds: [tabId]}); await tidy(gs); saveMine(); return; } catch { group = null; } }
   try { group = await chrome.tabs.group({tabIds: [tabId], createProperties: {windowId: win}});
-        await chrome.tabGroups.update(group, {title: AGENT || "Yolkee", color: COLOR}); saveMine(); } catch {}
+        await chrome.tabGroups.update(group, {title: title(), color: COLOR}); saveMine(); } catch {}
 }
 
 async function attach(tabId) {
@@ -156,7 +161,10 @@ async function run(m) {
       return {url: t.url || t.pendingUrl || "", title: t.title || "", status: t.status, ...(n !== m.tab ? {next: n} : {})}; }
     case "tabs": return {tabs: [...mine]};
     case "reload": setTimeout(() => chrome.runtime.reload(), 200); return {};   // Yolkee updated: load the new files
-    case "close": { mine.delete(m.tab); saveMine(); try { await chrome.tabs.remove(m.tab); } catch {} return {}; }
+    case "close": {   // tree: Close Tabs on a finished task, so the pages it opened (a sign-in pop-up) go with it
+      const ids = [m.tab]; if (m.tree) { let n = m.tab, k = 0; while (next[n] != null && k++ < 10) { n = next[n]; if (mine.has(n)) ids.push(n); } }
+      for (const id of ids) { if (!mine.has(id) && id !== m.tab) continue; mine.delete(id); try { await chrome.tabs.remove(id); } catch {} }
+      saveMine(); return {}; }
     case "cdp": {
       // Only what Yolkee's page actions need: looking, clicking, typing, scrolling. Never cookies, storage or the
       // network (Network.*, Storage.*), whatever the service asks for.

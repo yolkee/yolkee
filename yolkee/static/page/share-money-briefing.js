@@ -492,7 +492,8 @@ function txSheet(t){
   sheet({title:"Transaction",left:"Done",body:`<div style="padding:18px 20px 6px;text-align:center">
       <div style="font-size:34px;font-weight:700;color:${t.amount<0?"var(--green)":"var(--label)"}">${t.amount<0?usd(t.amount,true):usd(t.amount)}</div>
       <div style="font-size:19px;font-weight:600;margin-top:4px">${esc(t.name)}</div>
-      <div style="color:var(--label2);margin-top:4px;font-size:15px">${longDate}${t.pending?" · pending":""}</div></div>
+      <div style="color:var(--label2);margin-top:4px;font-size:15px">${longDate}${t.pending?" · pending":""}</div>
+      <button class="pill-btn fill tx-look" id="txAsk">✨ Look Into It</button></div>
     <div class="section"><div class="list">
       <div class="row"><span class="txt"><b>Account</b></span><span class="val">${esc(t.account||"")}${t.mask?" ••"+esc(t.mask):""}</span></div>
       <button class="row tap" id="txCat"><span class="txt"><b>Category</b></span><span class="val" id="txCatV">${esc(t.category||"")}</span>${CHEV}</button>
@@ -501,13 +502,14 @@ function txSheet(t){
     </div></div>
     <div class="section"><h3>Note</h3><div class="list" style="padding:0 16px"><textarea class="inp" id="txNote" rows="2" placeholder="What was this for?" style="width:100%;border:0;background:transparent;resize:none;padding:12px 0;font:inherit">${esc(t.note||"")}</textarea></div></div>
     <div class="section"><div class="list">
-      <button class="row tap" id="txAsk"><span class="txt"><b style="color:var(--tint)">Ask About This Charge</b></span></button>
       <button class="row tap" id="txSame"><span class="txt"><b style="color:var(--tint)">Everything From ${esc(t.name)}</b></span></button>
     </div></div>`,
     onOpen:(el,close)=>{
       el.querySelector("#txFlag").onchange=e=>save({flagged:e.target.checked});
       const n=el.querySelector("#txNote"); n.onblur=()=>{if(n.value.trim()!==(t.note||""))save({note:n.value});};
-      el.querySelector("#txAsk").onclick=()=>{close();askChat(`Look into this charge: ${t.name}, ${usd(t.amount)} on ${t.date} (${t.account||"card"}${t.mask?" ••"+t.mask:""}). What is it, have I paid it before, and does it look normal for me?`,"About a charge");};
+      el.querySelector("#txAsk").onclick=()=>{close();askChat(`Look into this charge for me: ${t.name}${t.raw&&t.raw!==t.name?` (on the statement: "${t.raw}")`:""}, ${usd(t.amount)} on ${t.date}, ${t.account||"card"}${t.mask?" ••"+t.mask:""}. `
+        +`Find out what it really is: look in my email for a receipt, order or subscription mail around that date; check my calendar and trips that day; compare with earlier charges from the same merchant (a subscription? did the amount change?). `
+        +`Then tell me in a few lines what it was and whether it looks like mine, with the evidence. If you can't find anything that explains it, say so plainly, mark it to check, and tell me the steps to lock the card or dispute it in my bank's app (don't do those yourself).`,`Look into ${t.name}`);};
       el.querySelector("#txSame").onclick=()=>{close();TX.q=t.name;TX.cat="";TX.flagged=false;loadTx(true,true);};
       el.querySelector("#txCat").onclick=()=>{const cats=[...new Set([t.category,...TX.cats].filter(Boolean))];
         sheet({title:"Category",left:"Cancel",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px"><input class="inp" id="ncat" placeholder="New category"></div></div>

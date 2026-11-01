@@ -174,6 +174,8 @@ class AccountRoutes:
                             used.add(c["code"])
                             await ch.enter_code(tab, c["code"])
                             log.info("otp: filled a code in Chrome on %s", (url.split("/") + ["", "", ""])[2].replace("www.", ""))
+                if ch.connected:
+                    await ch.sync_state(set(self.core.running))     # its tab group: Working · Needs you · You're driving · Done
                 if not (switches.get("browser") and b.ctx):
                     continue
                 if b.page and not b.page.is_closed() and b.captured.get("p"):   # save a login even when no screen is watching

@@ -189,12 +189,14 @@ function renderSettings(){
         ${FACE.ok()?`<div class="row">${ico("face")}<span class="txt"><b>${FACE.label()}</b><div class="out" id="out-face"></div></span>${SW("dev:face",FACE.on())}</div>`:""}
       </div></div>`}
     <div class="section" data-pf="routines"><div class="ed-h"><h3>Routines</h3></div><div class="list">
-      <button class="row tap" id="dailyRow">${ico("daily")}<span class="txt"><b>Every Day</b></span>${CHEV}</button>
-      <button class="row tap" id="siriRow">${ico("siri")}<span class="txt"><b>Siri &amp; Shortcuts</b></span>${CHEV}</button>
-      <div class="row">${ico("msg")}<span class="txt"><b>Text Me</b><small>Chat by iMessage</small></span>${SW("text_me",!!S.st?.text_me)}</div>
+      <button class="row tap" id="rtAllRow">${ico("daily")}<span class="txt"><b>Routines</b><small>Morning letter and more</small></span>${CHEV}</button>
       <button class="row tap" id="actRow">${ico("activity")}<span class="txt"><b>Activity</b><small></small></span>${CHEV}</button>
       <button class="row tap" id="plugRow">${ico("plugins")}<span class="txt"><b>Plugins</b><small>Add-ons from others</small></span>${CHEV}</button>
       <button class="row tap" id="skillRow">${ico("plugins")}<span class="txt"><b>Skills</b><small></small></span>${CHEV}</button>
+    </div>
+    <div class="ed-h rt-reach"><h3>Reach Yolkee</h3></div><div class="list">
+      <button class="row tap" id="siriRow">${ico("siri")}<span class="txt"><b>Siri &amp; Shortcuts</b></span>${CHEV}</button>
+      <div class="row">${ico("msg")}<span class="txt"><b>Text Me</b><small>Chat by iMessage</small></span>${SW("text_me",!!S.st?.text_me)}</div>
     </div></div>
     <div class="section" data-pf="help-upd"><div class="list">
       <button class="row tap" id="devRow">${ico("dev")}<span class="txt"><b>Developer</b><small>${esc(devSub())}</small></span>${CHEV}</button>
@@ -226,7 +228,7 @@ function renderSettings(){
   {const a=$("#actRow");if(a)a.onclick=()=>activitySheet();const pl=$("#plugRow");if(pl)pl.onclick=()=>pluginsSheet();const sk=$("#skillRow");if(sk)sk.onclick=()=>skillsSheet();}
   $("#devRow").onclick=()=>devSheet();
   pfDistribute();
-  $("#dailyRow").onclick=dailySheet;
+  $("#rtAllRow").onclick=()=>{document.querySelectorAll(".scrim").forEach(s=>s.click());nav("#/tasks");};   // the morning letter lives in Routines now
   $("#siriRow").onclick=siriSheet;
   for(const [jid,info] of Object.entries(S.jobs)) if(info.status==="running"||info.status==="waiting") poll(jid,info.item);
   syncJobs();
@@ -243,7 +245,7 @@ async function dailySheet(){
   const save=async b=>{try{d=await post("/api/daily",b);}catch(e){toast(e.message);}};
   const sw=(k,on)=>`<label class="switch"><input type="checkbox" data-dk="${k}" ${on?"checked":""}><span></span></label>`;
   let past=[]; try{past=(await api("/api/reports")).reports||[];}catch{}
-  sheet({title:"Every Day",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Daily report</h3><div class="list">
+  sheet({title:"Morning Letter",left:"Done",body:`<div class="section" style="margin-top:12px"><h3>Daily report</h3><div class="list">
       <label class="row"><span class="txt"><b>Morning</b></span><input class="inp t-in" type="time" id="dMorn" value="${esc(d.brief_morning||"")}"></label>
       <label class="row"><span class="txt"><b>Evening</b></span><input class="inp t-in" type="time" id="dEve" value="${esc(d.brief_evening||"")}"></label>
       <button class="row tap" id="dNow"><span class="txt"><b style="color:var(--tint)">Make a Report Now</b></span></button>

@@ -1,6 +1,8 @@
-"""Tasks that keep going (jobs.py): asked once, done again on a schedule in their chat; you hear only about
-something new; never two runs of the same one at once; never set up after a private read."""
+"""Routines (jobs.py): asked once, done again on a schedule; every run lands in the one Chat (reach.main_chat);
+you're told by the Notify setting; never two runs of the same one at once; the AI only offers one (the person taps
+Create), and never after a private read."""
 import asyncio
+import json
 import time
 from datetime import datetime
 from types import SimpleNamespace
@@ -42,14 +44,16 @@ class Core:
         return tid, 0
 
 
-def test_runs_in_its_chat_and_only_tells_you_whats_new(home, tmp_path):
+def test_runs_in_the_one_chat_and_only_tells_you_whats_new(home, tmp_path):
     db = DB(tmp_path / "y.db")
-    cid = db.create_chat("Flights")
+    old = db.create_chat("Flights")                                        # an older routine had its own chat
+    cid = db.create_chat()
+    db.set_setting("main_chat", str(cid))
     core, told = Core(db), []
 
     async def notify(t, b, u, tag):
         told.append((t, b, u))
-    j = jobs.add("Cheap flights", "Watch fares to Shanghai under $700", "hours", cid)
+    j = jobs.add("Cheap flights", "Watch fares to Shanghai under $700", "hours", old)
     now = time.time() + 120
     asyncio.run(jobs.tick(core, notify, now))
     assert len(core.sent) == 1 and core.sent[0][1] == cid and core.sent[0][2] == "Cheap flights"
@@ -84,7 +88,10 @@ def test_the_ai_sets_one_up_in_this_chat_but_not_after_a_private_read(home, tmp_
     tid = db.create_task(0, "watch fares for me", None, "web", None, cid)
     c = toolbox.Ctx(db=db, task_id=tid, identity=Identity(tmp_path))
     out = toolbox.call("keep_doing", {"title": "Cheap flights", "prompt": "Watch fares to Shanghai", "every": "hours"}, c)
-    assert "Set up “Cheap flights”" in out and jobs.items()[0]["chat_id"] == cid
+    card = json.loads(out[out.index("{"):])                                # a confirm card, nothing saved yet
+    assert card["type"] == "routine" and card["when"] == "Every 6 hours" and card["notify"] == "important"
+    assert card["act"] == "ask" and jobs.items() == []
+    jobs.add(card["title"], card["prompt"], card["every"], cid)            # the person tapped Create
     assert "Cheap flights" in toolbox.call("kept_tasks", {}, c)
     assert "BAD_ARGS" in toolbox.call("keep_doing", {"title": "x", "prompt": "y", "every": "monthly"}, c)
     c.flag["on"] = True
@@ -116,3 +123,116 @@ def test_change_a_task_in_place(home):
     assert jobs.edit("nope", "a", "b", "daily") is None
     with pytest.raises(ValueError):
         jobs.edit(j["id"], "", "b", "daily")
+
+
+def test_weekdays_and_older_routines_read_with_defaults(home):
+    fri9 = datetime(2026, 10, 30, 9, 0).timestamp()             # a Friday, after 8:00
+    w = jobs.add("Events near me", "Find events", "weekdays", 1, "08:00", now=fri9)
+    assert datetime.fromtimestamp(w["next_at"]) == datetime(2026, 11, 2, 8, 0)   # skips the weekend: Monday
+    assert jobs.when(w) == "Every weekday at 8 AM"
+    rows = jobs.items()
+    for k in ("notify", "act", "hist"):                         # a routine saved before these fields existed
+        rows[0].pop(k)
+    jobs._save(rows)
+    v = jobs.view()[0]
+    assert v["notify"] == "important" and v["act"] == "ask" and v["hist"] == [] and v["ok"] is True
+
+
+def test_notify_setting_and_history(home, tmp_path):
+    db = DB(tmp_path / "y.db")
+    core, told = Core(db), []
+
+    async def notify(t, b, u, tag):
+        told.append(t)
+
+    def run(j, status, result):
+        jobs.update(j["id"], next_at=0)
+        asyncio.run(jobs.tick(core, notify, time.time() + 1))
+        db.update_task(core.sent[-1][0], status=status, result=result)
+        asyncio.run(jobs.tick(core, notify, time.time() + 2))
+    a = jobs.add("Always", "Check", "daily", 0, notify="always")
+    n = jobs.add("Never", "Check", "daily", 0, notify="never")
+    i = jobs.add("Important", "Check", "daily", 0)
+    run(a, "done", "Nothing new.")
+    run(n, "done", "Found a $40 drop.")
+    run(i, "done", "Nothing new.")
+    run(i, "failed", "The page didn't load.")
+    assert told == ["Always"]                                   # never: quiet; important: only when it found something
+    run(i, "done", "Found a $40 drop.")
+    assert told == ["Always", "Important"]
+    h = next(j for j in jobs.view() if j["id"] == i["id"])["hist"]
+    assert [x["ok"] for x in h] == [True, False, True] and h[0]["line"] == "Nothing new" and "didn't load" in h[1]["line"]
+    assert "What you told me the last times: Nothing new | Found a $40 drop." in jobs.wrap(jobs.items()[2])
+
+
+def test_can_act_never_skips_approvals(home):
+    j = jobs.add("Inbox", "Sort my inbox", "daily", 0, act="do")
+    p = jobs.wrap(j)
+    assert "without asking me first" in p and "always comes to me as an approval card" in p
+    assert "ask me with a choices card" in jobs.wrap(jobs.add("Ask", "Sort", "daily", 0))
+    assert jobs.add("Bad", "x", "daily", 0, notify="loud", act="buy")["act"] == "ask"
+
+
+def test_before_each_meeting(home, tmp_path, monkeypatch):
+    db = DB(tmp_path / "y.db")
+    core = Core(db)
+    evs = [{"id": "e1", "title": "1:1 with Sam", "start": "2026-11-02T10:00", "attendees": ["Sam Lee <sam@example.org>"]}]
+    monkeypatch.setattr(jobs, "_meetings", lambda now, before: list(evs))
+
+    async def notify(*a):
+        pass
+    j = jobs.add("Meeting brief", "Catch me up on the people coming", "meeting", 0, before=30)
+    assert jobs.when(j) == "30 min before each meeting"
+    asyncio.run(jobs.tick(core, notify, time.time() + 61))
+    assert len(core.sent) == 1 and "Sam Lee" in db.get_task(core.sent[0][0])["prompt"]
+    db.update_task(core.sent[0][0], status="done", result="Sam asked about the budget.")
+    asyncio.run(jobs.tick(core, notify, time.time() + 200))
+    assert len(core.sent) == 1                                  # the same meeting: once
+    evs.clear()
+    asyncio.run(jobs.tick(core, notify, time.time() + 400))
+    assert len(core.sent) == 1                                  # no meeting coming: nothing runs
+
+
+class Req:
+    def __init__(self, body, jid="", method="POST"):
+        self.body, self.match_info, self.method = body, {"jid": jid}, method
+
+    async def json(self):
+        return self.body
+
+
+def _web(db):
+    from yolkee import web
+    w = web.WebFrontend.__new__(web.WebFrontend)
+    w.core = SimpleNamespace(db=db)
+
+    async def notify(*a):
+        pass
+    w._notify = notify
+    return w
+
+
+def test_created_from_the_card_runs_in_the_one_chat_and_settings_stick(home, tmp_path):
+    db = DB(tmp_path / "y.db")
+    main = db.create_chat()
+    db.set_setting("main_chat", str(main))
+    w = _web(db)
+    r = asyncio.run(w.jobs_add(Req({"title": "Weekly review", "prompt": "Review my week", "every": "weekly", "day": "fri",
+                                    "at": "16:00", "notify": "always", "act": "do", "now": False})))
+    j = json.loads(r.body)["job"]
+    assert j["chat_id"] == main and j["notify"] == "always" and j["act"] == "do" and len(db.list_chats()) == 1
+    asyncio.run(w.jobs_op(Req({"op": "set", "notify": "never"}, j["id"])))
+    assert jobs.items()[0]["notify"] == "never" and jobs.items()[0]["act"] == "do"
+    r = asyncio.run(w.jobs_op(Req({"op": "set", "act": "buy"}, j["id"])))
+    assert r.status == 400 and jobs.items()[0]["act"] == "do"
+
+
+def test_morning_letter_is_the_first_routine_and_pauses_in_place(home, tmp_path):
+    from yolkee import switches
+    w = _web(DB(tmp_path / "y.db"))
+    switches.put("brief_morning", "07:30")
+    assert w._letter()["on"] and w._letter()["at"] == "07:30"
+    asyncio.run(w.jobs_op(Req({"op": "pause"}, "letter")))
+    assert switches.get("brief_morning") == "" and w._letter() == {"on": False, "at": "07:30", "last": "", "last_date": ""}
+    asyncio.run(w.jobs_op(Req({"op": "resume"}, "letter")))
+    assert switches.get("brief_morning") == "07:30"

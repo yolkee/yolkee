@@ -43,14 +43,22 @@ async function pluginsSheet(){let d;try{d=await api("/api/plugins");}catch(e){to
     sh.querySelectorAll("[data-pcat]").forEach(b=>b.onclick=()=>{const p=d.catalog.find(x=>x.id===b.dataset.pcat);if(p)confirm(p,{id:p.id},sh,redraw);});
     const f=sh.querySelector("#plFile");if(f)f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;if(file.size>32000)return toast("That file is too big for a plugin.");
       try{const text=await file.text();const j=await post("/api/plugins",{manifest:text,check:true});confirm(j.plugin,{manifest:text},sh,redraw);}catch(e){toast(e.message);}f.value="";};};bind();}});}
-/* ---- Skills: know-how in SKILL.md files (yours in ~/Yolkee/skills, and built in). A switch each, nothing else ---- */
-async function skillsSheet(){let d;try{d=await api("/api/skills");}catch(e){toast(e.message);return;}
+/* ---- Skills: know-how in SKILL.md files (yours in ~/Yolkee/skills, and built in), a switch each; and what it learned on
+   sites (an order that went through in your Chrome, usuals.py): read it, or let it go ---- */
+async function skillsSheet(){let d,us=[];try{[d,us]=await Promise.all([api("/api/skills"),api("/api/usuals").then(j=>j.usuals||[]).catch(()=>[])]);}catch(e){toast(e.message);return;}
   const row=s=>`<div class="row">${ico("plugins")}<span class="txt"><b>${esc(s.title)}</b><small>${s.source==="yours"?"Yours":"Built In"}</small></span>
       <label class="switch"><input type="checkbox" data-skon="${esc(s.name)}" ${s.on?"checked":""}><span></span></label></div>`;
+  const site=u=>`<button class="row tap" data-usite="${esc(u.id)}">${ico("plugins")}<span class="txt"><b>${esc(u.title)}</b><small>${esc(u.site)}</small></span>${CHEV}</button>`;
   const body=()=>`<div class="section" style="margin-top:8px"><div class="list">${d.skills.map(row).join("")}</div>
-      <p class="foot">Add your own in ${esc(d.folder)}</p></div>`;
-  sheet({title:"Skills",left:"Done",body:body(),onOpen:sh=>{
-    sh.querySelectorAll("[data-skon]").forEach(c=>c.onchange=async()=>{try{d=await post("/api/skills",{name:c.dataset.skon,on:c.checked});}catch(e){toast(e.message);c.checked=!c.checked;}});}});}
+      <p class="foot">Add your own in ${esc(d.folder)}</p></div>${us.length?`<div class="section">${secH("Sites")}<div class="list">${us.map(site).join("")}</div></div>`:""}`;
+  const open=(u,sh)=>sheet({title:u.title,left:"Done",body:`<div class="section" style="margin-top:8px"><div class="list"><div class="row"><span class="txt"><b>${esc(u.what)}</b><small>${esc(u.site)}</small></span></div>
+      ${(u.steps||[]).map((s,i)=>`<div class="row"><span class="txt">${i+1}. ${esc(s)}</span></div>`).join("")}</div></div>
+      <div class="section"><div class="list"><button class="row" data-usrm style="color:var(--red);justify-content:center">Forget</button></div></div>`,
+    onOpen:(s2,close)=>{s2.querySelector("[data-usrm]").onclick=()=>actionSheet({message:`Forget ${u.title}?`,actions:[{label:"Forget",style:"destructive",fn:async()=>{
+      try{await del("/api/usuals/"+u.id);us=us.filter(x=>x.id!==u.id);close?.();sh.querySelector(".sheet-body").innerHTML=body();bind(sh);}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});}});
+  const bind=sh=>{sh.querySelectorAll("[data-skon]").forEach(c=>c.onchange=async()=>{try{d=await post("/api/skills",{name:c.dataset.skon,on:c.checked});}catch(e){toast(e.message);c.checked=!c.checked;}});
+    sh.querySelectorAll("[data-usite]").forEach(b=>b.onclick=()=>{const u=us.find(x=>x.id===b.dataset.usite);if(u)open(u,sh);});};
+  sheet({title:"Skills",left:"Done",body:body(),onOpen:bind});}
 /* ---- Computers that share files with Yolkee (python -m yolkee.node). Each one decides what it allows; they're listed under Devices ---- */
 function nodeFact(n){   // what it is, in a few words: "Shares Documents · Online"
   const sh=n.shares||[], base=x=>String(x).replace(/\/+$/,"").split("/").pop()||x;

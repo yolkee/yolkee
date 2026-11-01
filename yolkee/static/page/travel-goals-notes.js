@@ -304,9 +304,9 @@ function liveHTML(){   // today's count, live: how many came in, how many are fo
   const live=ago!=null&&ago<600;
   const by=w.by||{}, n3=w.groups||{mail:Object.entries(by).filter(([k])=>!["messages","calls"].includes(k)).reduce((t,[,v])=>t+v,0),messages:by.messages||0,calls:by.calls||0};
   const any=true;   // always show where things come from, even at zero
-  return `<div class="ib-live"><div class="ib-top"><div class="ib-num"><b id="ibSeen">${w.seen||0}</b><span>today</span></div>
+  return `<div class="ib-live"><div class="ib-top"><button class="ib-num" data-ibgo="all"><b id="ibSeen">${w.seen||0}</b><span>today</span></button>
       ${any?`<div class="ib-src">${[["mail","Email"],["messages","Messages"],["calls","Calls"]].map(([k,l])=>`<span class="ib-s" title="${l}">${srcIcon(k,34)}<b>${n3[k]}</b></span>`).join("")}</div>`:""}</div>
-    <div class="ib-split"><span class="ib-k"><i></i>${w.kept||0} for you</span><span>${w.filtered||0} filtered</span>${w.sorting?`<span class="ib-sort">${w.sorting} sorting…</span>`:""}</div>
+    <div class="ib-split"><button class="ib-k" data-ibgo="kept"><i></i>${w.kept||0} for you</button><button data-ibgo="filtered">${w.filtered||0} filtered</button>${w.sorting?`<span class="ib-sort">${w.sorting} sorting…</span>`:""}</div>
     <div class="ib-beat ${live&&w.mail_open!==false?"on":""}"><i></i>${w.mail_open===false?`Mail is closed on your Mac <button class="linkbtn" onclick="flip('keep_mail',true)">Open It</button>`:live?"Live":"Waiting for your Mac"}${when?" · "+esc(when):""}</div></div>`;}
 setInterval(()=>{const b=$("#inboxLive");if(b&&tab()==="inbox"&&S.watchStats)b.innerHTML=liveHTML();},30000);
 async function loadSendFrom(){   // which address your emails and texts go out from, and the choice when there's more than one
@@ -330,13 +330,19 @@ async function loadMailRec(){   // what was filtered stays folded away: one row,
   box.innerHTML=n?`<div class="section"><div class="list"><button class="row tap" id="mrOpen"><span class="txt"><b style="font-weight:400">Filtered today</b></span><span class="val">${n}</span>${CHEV}</button></div></div>`:"";
   const o=$("#mrOpen"); if(o) o.onclick=()=>filteredSheet();
 }
-function filteredSheet(){
-  const d=S.mailRec||{items:[]}, L=d.items.filter(e=>e.state!=="kept");
+// the counts at the top are doors: today → everything screened today, filtered → what was set aside, for you → For you
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-ibgo]");if(!b)return;const k=b.dataset.ibgo;
+  if(k==="kept"){document.querySelector("#needsYou")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
+  if(!S.mailRec)try{S.mailRec=await api("/api/mail-log");}catch{}
+  filteredSheet(k==="all");});
+function filteredSheet(all){
+  const d=S.mailRec||{items:[]}, L=d.items.filter(e=>all||e.state!=="kept");
   const t=x=>new Date(x*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
   const ic={email:I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>'),text:I('<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/>'),call:I('<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>')};
   const who=e=>esc(e.from||(e.src==="call"?"Missed call":"Message"));
-  sheet({title:"Filtered Today",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${L.map((e,i)=>`<div class="row ny-row ny-${esc(e.src||"email")}">
-      <${e.src==="email"?`button class="txt ny-open" data-mid="${esc(e.id)}"`:e.src==="text"?`button class="txt ny-open" data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:'span class="txt"'}><b style="font-weight:400"><span class="ny-ic">${ic[e.src]||ic.email}</span>${who(e)}<em class="ny-t">${t(e.ts)}</em></b><small>${esc([e.subject,e.why].filter(Boolean).join(" · "))}</small></${e.src==="email"||e.src==="text"?"button":"span"}>
+  if(!L.length){toast(all?"Nothing came in today yet":"Nothing filtered today");return;}
+  sheet({title:all?"Today":"Filtered Today",left:"Done",body:`<div class="section" style="margin-top:12px"><div class="list">${L.map((e,i)=>`<div class="row ny-row ny-${esc(e.src||"email")}">
+      <${e.src==="email"?`button class="txt ny-open" data-mid="${esc(e.id)}"`:e.src==="text"?`button class="txt ny-open" data-th="${esc(e.handle||"")}" data-tw="${esc(e.from||"")}" data-tm="${msgIdOf(e.id)}"`:'span class="txt"'}><b style="font-weight:400"><span class="ny-ic">${ic[e.src]||ic.email}</span>${who(e)}<em class="ny-t">${t(e.ts)}</em></b><small>${esc([all&&e.state==="kept"?"For you":"",e.subject,e.why].filter(Boolean).join(" · "))}</small></${e.src==="email"||e.src==="text"?"button":"span"}>
       <span class="ny-acts">${e.src==="email"&&e.state==="filtered"?iconBtn(`data-falways="${i}"`,"Always Tell Me",NUDGE_I):""}${e.src==="call"?(e.handle?iconBtn(`href="${esc(telOf(e.handle))}"`,"Call",CALL_I,"a"):""):iconBtn(`data-freply="${i}"`,"Reply",REPLY_I)}</span></div>`).join("")}</div></div>
     <p class="foot" style="padding:6px 20px 0">Tap the bell on an email to always hear about mail from that sender.</p>`,
     onOpen:sh=>{sh.querySelectorAll("[data-mid]").forEach(b=>{b.onclick=()=>openInMail(b.dataset.mid);mailLink(b.dataset.mid);});

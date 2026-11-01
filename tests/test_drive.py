@@ -118,3 +118,31 @@ def test_a_pdf_in_any_drive_opens(my_drive, tmp_path):
             assert (await c.get(finder.link_for(str(tmp_path / "secret.txt")))).status == 404   # outside: no
     (tmp_path / "secret.txt").write_text("x")
     asyncio.run(go())
+
+
+def test_a_pdf_opens_as_pages_inside_yolkee(my_drive, tmp_path, monkeypatch):
+    """The phone's Home Screen app can't show a PDF itself: the Mac draws each page, the page shows them with Done."""
+    import asyncio
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from aiohttp.test_utils import TestClient, TestServer
+    from test_core import make_cfg
+    from yolkee import finder, pdfpages
+    from yolkee.core import Core
+    from yolkee.web import WebFrontend
+    monkeypatch.setattr(pdfpages, "count", lambda path: 2)                     # tests never call into macOS itself
+    monkeypatch.setattr(pdfpages, "page_png", lambda path, n, mtime=0: b"\x89PNG-page" if 1 <= n <= 2 else b"")
+
+    async def go():
+        fe = WebFrontend(Core(make_cfg(tmp_path)))
+        async with TestClient(TestServer(fe.app)) as c:
+            fe.core.db.add_login_code("c1")
+            await c.post("/api/login", json={"code": "c1"})
+            link = finder.link_for(str(my_drive / "Lab" / "protocol.pdf"))
+            assert (await (await c.get(link + "?pages=1")).json())["pages"] == 2
+            r = await c.get(link + "?page=2")
+            assert r.status == 200 and r.content_type == "image/png" and (await r.read()) == b"\x89PNG-page"
+            assert (await c.get(link + "?page=3")).status == 404
+            assert (await c.get(finder.link_for(str(my_drive / "notes.txt")) + "?page=1")).status == 200   # not a PDF: the file
+    asyncio.run(go())

@@ -11,10 +11,15 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
  const top=()=>[...d.querySelectorAll(".sheet")].pop(), closeAll=async()=>{while(d.querySelector(".sheet")){d.querySelector(".scrim")?.click();await W(80);}};
  for(let round=1;round<=3;round++){
    if(round>1){w.eval("renderSettings()");await W(200);}
-   const ids=["addAi","defAi","macRow","addDevice","allowAll","devRow","dailyRow","siriRow"];const res=[];
+   const ids=["addAi","defAi","macRow","addDevice","allowAll","devRow","rtAllRow","siriRow"];const res=[];
    for(const id of ids){const els=d.querySelectorAll("#"+id);res.push(id+(els.length!==1?"(x"+els.length+")":"")+":"+(els.length?(els[0].onclick?"wired":"DEAD"):"missing"));}
    const pv=[...d.querySelectorAll("[data-prov]")];res.push("providers:"+pv.map(x=>x.onclick?"wired":"DEAD").join(","));
    const sw=[...d.querySelectorAll("[data-sw]")];res.push("switches:"+sw.filter(x=>x.onchange).length+"/"+sw.length);
    d.querySelector("#addAi").click();await W(300);res.push("AddAI opens:"+(top()?.querySelector(".sheet-nav b")?.textContent||"NOTHING"));await closeAll();
    console.log("render",round,res.join(" "));if(res.some(r=>/DEAD|missing|NOTHING/.test(r)))console.log("Error: a button stopped working on render",round);}
+ // Siri and Text Me are ways to reach Yolkee, not routines; the morning letter's row lives in Routines now
+ const rp=d.querySelector('[data-pf="routines"]'),reach=rp?.querySelector(".rt-reach")?.nextElementSibling;
+ console.log(reach&&/Siri/.test(reach.textContent)&&/Text Me/.test(reach.textContent)&&/Reach Yolkee/.test(rp.textContent)&&!/Every Day/.test(rp.textContent)
+   ?"ok   Siri and Text Me under Reach Yolkee":"Error: Siri and Text Me should be under Reach Yolkee");
+ d.querySelector("#rtAllRow").click();await W(200);console.log(w.location.hash==="#/tasks"?"ok   Routines row opens Routines":"Error: Routines row");
  process.exit(0);})();

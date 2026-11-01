@@ -170,6 +170,17 @@ class NewsRoutes:
         dirs = list(self.cfg.allowed_dirs) + await asyncio.to_thread(drive.folders)
         if not path.is_file() or not (inside(cache) or any(inside(d.expanduser().resolve()) for d in dirs)):
             return web.Response(status=404, text="Not found.")
+        from .. import pdfpages
+        if pdfpages.is_pdf(path) and ("pages" in request.query or "page" in request.query):   # Yolkee's own PDF viewer
+            try:
+                if "pages" in request.query:
+                    return web.json_response({"pages": await asyncio.to_thread(pdfpages.count, str(path)), "name": path.name})
+                png = await asyncio.to_thread(pdfpages.page_png, str(path), int(request.query["page"]), path.stat().st_mtime)
+            except (ValueError, ImportError, OSError):
+                png = b""
+            if not png:
+                return web.Response(status=404, text="No such page.")
+            return web.Response(body=png, content_type="image/png", headers={"Cache-Control": "private, max-age=600"})
         from urllib.parse import quote
         import mimetypes
         typ = mimetypes.guess_type(path.name)[0] or ""

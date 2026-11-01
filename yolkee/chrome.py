@@ -255,6 +255,26 @@ GROUP_COLOR = {"yellow": "yellow", "blue": "blue", "purple": "purple", "pink": "
                "green": "green", "teal": "green", "gray": "grey", "rainbow": "yellow"}
 
 
+# The card a checkout says it will charge ("Visa ending in 4242", "Mastercard •••• 1234"): only the brand and the last
+# four the page itself shows, so the approval card can say which card. Never more digits than that.
+CARD_SHOWN_JS = r"""() => {
+  const txt = (document.body ? document.body.innerText : '').slice(0, 30000);
+  const re = /(visa|master ?card|amex|american express|discover|jcb|union ?pay|diners)?[^\n\d]{0,24}?(?:ending(?: in)?|ends in|[•*·x]{2,})\s?(\d{4})(?!\d)/ig;
+  let best = null, m;
+  while ((m = re.exec(txt))) { if (m[1]) return m[1] + '|' + m[2]; if (!best) best = '|' + m[2]; }
+  return best;
+}"""
+CARD_BRANDS = {"visa": "Visa", "mastercard": "Mastercard", "amex": "Amex", "americanexpress": "Amex", "discover": "Discover",
+               "jcb": "JCB", "unionpay": "UnionPay", "diners": "Diners"}
+
+
+def card_label(raw) -> str:
+    m = re.fullmatch(r"([A-Za-z ]{0,20})\|(\d{4})", str(raw or "").strip())
+    if not m:
+        return ""
+    return f"{CARD_BRANDS.get(m.group(1).replace(' ', '').lower(), 'Card')} •••• {m.group(2)}"
+
+
 def color() -> str:
     from .identity import Identity
     try:
@@ -355,8 +375,8 @@ class ChromeLink:
         log.info("chrome: connected%s", " (signed in)" if self.email else "")
         try:                                     # the extension names its tab group after your assistant
             from .identity import Identity
-            await ws.send_json({"agent": Identity(switches.home()).fields().get("name") or "Yolkee",
-                                "color": GROUP_COLOR.get(color(), "yellow")})
+            self._agent = (Identity(switches.home()).fields().get("name") or "Yolkee", GROUP_COLOR.get(color(), "yellow"))
+            await ws.send_json({"agent": self._agent[0], "color": self._agent[1], "state": self._state or ""})
         except Exception:
             pass
         pinger = asyncio.create_task(self._ping(ws))
@@ -500,6 +520,7 @@ class ChromeLink:
                 if isinstance(n, int) and n != t:      # the page opened its sign-in (or anything) in a new tab: follow it
                     log.info("chrome: task %s follows its page into a new tab", task)
                     self.tabs[task] = t = n
+                    self._mine(task, n)
                     getattr(self, "_focus", set()).discard(n)
                 return t
             except Blocked:
@@ -510,6 +531,7 @@ class ChromeLink:
             try:
                 await self.call("tab", tab=t0, timeout=10)
                 self.tabs[task] = t0
+                self._mine(task, t0)
                 return t0
             except Exception:
                 pass
@@ -518,11 +540,90 @@ class ChromeLink:
         front = await asyncio.to_thread(_front_app)
         t = int((await self.call("newTab", url="about:blank"))["tab"])
         self.tabs[task] = t
+        self._mine(task, t)
         asyncio.get_running_loop().run_in_executor(None, _keep_front, front)
         return t
 
     def has(self, task: int) -> bool:
         return self.connected and task in self.tabs
+
+    _agent = ("Yolkee", "yellow")             # the tab group's name and colour, sent along with each state
+    _state: str | None = None                  # the state its tab group shows now (None: not told yet)
+
+    @property
+    def opened(self) -> dict[int, set[int]]:
+        """Task -> every tab it worked in (Close Tabs closes them once it's done)."""
+        return self.__dict__.setdefault("_opened", {})
+
+    def _mine(self, task: int, t: int) -> None:
+        if task != self.YOU:
+            self.opened.setdefault(task, set()).add(t)
+
+    async def task_tabs(self, task: int) -> set[int]:
+        """The tabs a task opened that are still open and not another task's page now (those aren't its to close)."""
+        if task == self.YOU or not self.opened.get(task) or not self.connected:
+            return set()
+        others = {t for k, t in self.tabs.items() if k != task}
+        try:                                          # what's really still open in Chrome (you may have closed some)
+            still = set((await self.call("tabs", timeout=5)).get("tabs") or [])
+        except Exception:
+            still = {t for t, _ in self.parked.values()} | ({self.tabs[task]} if task in self.tabs else set())
+        mine = {t for t in self.opened[task] if t in still and t not in others}
+        if not mine:
+            self.opened.pop(task, None)
+        return mine
+
+    async def close_task(self, task: int) -> int:
+        """Close Tabs, on a finished task: the tabs it opened close (with the pages they opened), nothing else."""
+        mine = await self.task_tabs(task)
+        for th, (t, _) in list(self.parked.items()):
+            if t in mine:
+                self.parked.pop(th, None)
+        if self.tabs.get(task) in mine:
+            self.tabs.pop(task, None)
+        self.opened.pop(task, None)
+        for t in mine:
+            try:
+                await self.call("close", tab=t, tree=True, timeout=10)
+            except Exception:
+                pass
+        return len(mine)
+
+    # ---- the state its tab group shows: the same four words as the app -------------------------------------------
+    WORKING, NEEDS, DRIVING, DONE = "Working", "Needs you", "You're driving", "Done"
+
+    def task_state(self, task: int, running) -> str:
+        if task not in running:
+            return self.DONE
+        if task in self.held:
+            return self.DRIVING
+        try:
+            if self.browser.waiting(task):        # an OK, a sign-in, a card: it waits for you
+                return self.NEEDS
+        except Exception:
+            pass
+        return self.WORKING
+
+    def group_state(self, running) -> str:
+        """One word for the whole group: what needs you first, then you driving, then working; Done once all are."""
+        tasks = [t for t in self.tabs if t != self.YOU]
+        states = {self.task_state(t, running) for t in tasks}
+        for s in (self.NEEDS, self.DRIVING, self.WORKING):
+            if s in states:
+                return s
+        return self.DONE if tasks or self.parked else ""
+
+    async def sync_state(self, running) -> None:
+        """Tell the extension when the group's state changes. It rides along with the name and colour, so an older
+        extension simply keeps its plain name."""
+        s = self.group_state(set(running))
+        if s == self._state or not self.connected:
+            return
+        self._state = s
+        try:
+            await self.ws.send_json({"agent": self._agent[0], "color": self._agent[1], "state": s})
+        except Exception:
+            pass
 
     PARK = 20 * 60                                    # a page waits this long for your answer, then closes
 
@@ -556,6 +657,10 @@ class ChromeLink:
                 await self.call("close", tab=t, timeout=10)
             except Exception:
                 pass
+        for task in list(self.opened):               # closed by themselves: no longer anyone's to close
+            self.opened[task] -= set(close)
+            if not self.opened[task]:
+                self.opened.pop(task)
 
     async def _settle(self, tab: int, first: float = 0.6) -> None:
         await asyncio.sleep(first)
@@ -792,8 +897,12 @@ class ChromeLink:
     async def checkout_facts(self, task: int) -> dict:
         t = await self.tab(task)
         url = await self._url(t)
+        try:                                          # which card the page will charge, for the approval card
+            card = await self.eval(t, CARD_SHOWN_JS)
+        except Blocked:
+            card = None
         return {"url": url, "host": host_of(url), "total": await self.eval(t, TOTAL_JS),
-                "applepay": bool(await self.eval(t, APPLE_PAY_JS))}
+                "applepay": bool(await self.eval(t, APPLE_PAY_JS)), "card": card_label(card)}
 
     async def state(self, task: int) -> dict:
         t = await self.tab(task, create=False)

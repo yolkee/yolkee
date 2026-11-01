@@ -158,6 +158,8 @@ def browser_request_purchase(db, task_id: int, site: str, summary: str, total: s
         payload["page_total"] = str(facts["total"])[:40]
     if facts.get("applepay"):
         payload["applepay"] = True
+    if facts.get("card"):                      # "Visa •••• 4242", as the checkout page shows it (your Chrome)
+        payload["card"] = str(facts["card"])[:30]
     try:                                       # the price the user picked in Shopping, to compare with the page
         from . import shopping
         o = next((o for o in shopping.view({}, {})["orders"] if o.get("task") == task_id), None)

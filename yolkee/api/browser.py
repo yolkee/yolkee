@@ -237,6 +237,7 @@ class BrowserRoutes:
                 if a["status"] == "pending" and a["kind"] == "takeover":
                     self.core.db.finish_approval(a["id"], "done", "Done.")
                     await self.core.emit("approval", task, approval_id=a["id"], status="done", message="Done.")
+        await self.chrome.sync_state(set(self.core.running))   # its tab group says who's driving, right away
         return web.json_response({"ok": True, "held": sorted(self.chrome.held)})
 
     async def chrome_url(self, request: web.Request) -> web.Response:
@@ -260,6 +261,8 @@ class BrowserRoutes:
         if url and task == self.chrome.YOU:          # on a kept site: next time it opens on this page
             from .. import kept
             await asyncio.to_thread(kept.seen, url)
+        if request.query.get("tabs") and task not in self.core.running:   # a finished task: how many tabs Close Tabs closes
+            return web.json_response({"url": url, "tabs": len(await self.chrome.task_tabs(task))})
         return web.json_response({"url": url})
 
     async def chrome_sites(self, request: web.Request) -> web.Response:
@@ -285,6 +288,16 @@ class BrowserRoutes:
         from ..browser import Blocked
         ch, op, task = self.chrome, str(b.get("op", "")), self._chrome_task(b.get("task"))
         try:
+            if op == "close_tabs":                    # Close Tabs on a finished task: only the tabs that task opened
+                try:
+                    done = int(b.get("task"))
+                except (TypeError, ValueError):
+                    return {"error": "Which task?"}, 400
+                if done in self.core.running:
+                    return {"error": "Still working"}, 409
+                n = await ch.close_task(done)
+                await ch.sync_state(set(self.core.running))
+                return {"ok": True, "closed": n}, 200
             if op == "open":
                 return await ch.show(ch.YOU, str(b.get("url", ""))[:500]), 200
             if op in ("tap", "type", "scroll") and task != ch.YOU and task not in ch.held:
