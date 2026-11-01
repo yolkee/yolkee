@@ -545,3 +545,15 @@ button.ib-num,.ib-split button{background:none;border:0;padding:0;font:inherit;c
 .ai-opt .ai-ck svg{width:20px;height:20px;stroke-width:2.4}
 .ai-opt .pill-btn{margin-left:auto}
 .steps li.by{margin-top:4px;color:var(--label3,var(--label2))}
+
+/* Device control */
+.ctl-desk #macScr,.ctl-desk #ncScr{width:auto!important;max-width:100%;max-height:calc(100vh - 230px);display:block;margin:0 auto}
+.ctl-desk-wrap{outline:0;cursor:default}.ctl-desk-wrap:focus-visible{box-shadow:0 0 0 2px var(--tint);border-radius:8px}
+.ctl-full{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.ctl-full .ctl-top{display:flex;align-items:center;gap:10px;min-height:44px}.ctl-full .ctl-top b{font-size:var(--t-headline);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctl-full .ctl-top span{font-size:var(--t-footnote);color:var(--label2)}
+.ctl-full .ctl-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;margin:6px 0}
+.ctl-full .scr-wrap{max-width:100%;max-height:100%}.ctl-full #ncScr{max-width:100%;max-height:calc(100vh - 190px);display:block;border-radius:8px}
+.ctl-full .scr-msg{position:absolute;inset:auto 0 50% 0;text-align:center;color:var(--label2)}
+.ctl-full .ctl-type{margin-top:8px}
+.ctl-wait{display:flex;flex-direction:column;align-items:center;gap:14px;padding:34px 16px 40px;text-align:center}.ctl-wait b{font:700 var(--t-title3,20px)/1.2 var(--rounded,inherit)}

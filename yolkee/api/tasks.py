@@ -7,6 +7,16 @@ from .common import (  # shared with every part of the web app (yolkee/api/commo
 FACE_FRESH = 5 * 60    # with Face ID Lock on: a Face ID in the last 5 minutes is enough to send an email or a message
 
 
+# New Routine opens a chat where Yolkee interviews you, then offers the routine on a card (keep_doing)
+ROUTINE_HINT = ("(We're setting up a routine together. Find out, one short question at a time and only what you don't "
+                "know yet: what it should do and why; when or how often; where the information comes from and whether "
+                "you need anything from me for it (an account to connect, a token, a site, a list) — ask only for what "
+                "you really need, and if something isn't connected yet, say so and offer to set it up first; how I want "
+                "the results (each time, only when something's worth it, or never). Then call keep_doing with a short "
+                "title, the full instruction for each run (including the sources), when, notify, act, and `uses` "
+                "listing what it relies on. Nothing runs until I tap Create.)")
+
+
 class TaskRoutes:
     # ------------------------------------------------------------------ tasks
     async def health(self, request: web.Request) -> web.Response:
@@ -79,6 +89,10 @@ class TaskRoutes:
         the AI to search that app's own catalog first. Only reviewed, connected apps; '' otherwise."""
         from .. import connectors, preset, stores
         key = f"chat_app:{thread}" if thread else ""
+        if app == "routine" and key:
+            self.core.db.set_setting(key, "routine")
+        if key and self.core.db.get_setting(key) == "routine":
+            return ROUTINE_HINT
         if app and key and (stores.is_store(app) or preset.is_public(app)) and (connectors.entry(app) or {}).get("connected"):
             self.core.db.set_setting(key, app)
         app = (self.core.db.get_setting(key) or "") if key else ""

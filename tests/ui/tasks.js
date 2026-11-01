@@ -41,7 +41,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
   w.location.hash="#/tasks";await W(600);ok(pane.hidden,"the panel belongs to Chat only");
   const v=d.querySelector("#v-tasks");ok(!v.hidden&&!/Working Now|Finding hiking trails/.test(v.textContent),"Routines: nothing from Chat (that's in the chat)");
   ok(/Cheap flights/.test(v.textContent)&&/Every 6 hours/.test(v.textContent),"…only what keeps going");
-  v.querySelector("#tkNew").click();await W(300);const sh=d.querySelector(".sheet");
+  w.eval("taskNew()");await W(300);const sh=d.querySelector(".sheet");   // the form (New Routine itself is a chat now)
   sh.querySelector("#tkP").value="Watch flights to Shanghai under $700";sh.querySelector('[data-ev="hours"]').click();
   ok(sh.querySelector("#tkAtW").hidden,"every few hours needs no time");
   sh.querySelector(".navbtn.r").click();await W(400);

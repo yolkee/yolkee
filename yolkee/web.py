@@ -450,6 +450,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/control/input", self.control_input)
         r.add_post("/api/control/end", self.control_end)
         r.add_get("/api/control", self.control_state)
+        r.add_get("/api/control/asks", self.control_asks)
+        r.add_post("/api/control/allow", self.control_allow)
         r.add_delete("/api/devices/{did}", self.drop_device)
         r.add_post("/api/passkey/challenge", self.passkey_challenge)
         r.add_post("/api/passkey/register", self.passkey_register)

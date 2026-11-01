@@ -52,12 +52,9 @@ async function loadTasks(){
       <span class="txt"><b><span class="rt-when">${w.kind==="below"?`Under $${esc(w.value)}`:w.kind==="text"?`When it says “${esc(w.value)}”`:"When it changes"} · </span>${esc(w.label)}</b><small>Watching the page</small></span>
       <button class="pill-btn" data-wstop="${esc(w.id)}">Stop</button></div>`).join("");
   el.innerHTML=`<div class="large">Routines</div>
-    ${J.length?"":`<div class="section">${secH("Start With")}<div class="tk-ideas">${TASK_IDEAS.map((x,i)=>`<button class="tk-idea" data-tkidea="${i}">
-      <span class="tk-ie" aria-hidden="true">${x.e}</span><b>${esc(x.t)}</b><small>${esc(tkEvery(x))}</small></button>`).join("")}</div></div>`}
-    <div class="section">${J.length?"":secH("Yours")}<div class="list">${rows}
+    <div class="section"><div class="list">${rows}
       <button class="row tap add-row rt-add" id="tkNew"><span class="txt"><b>New Routine</b></span></button></div></div>`;
-  el.querySelector("#tkNew").onclick=()=>taskNew();
-  el.querySelectorAll("[data-tkidea]").forEach(b=>b.onclick=()=>{const x=TASK_IDEAS[+b.dataset.tkidea];taskNew(x.p==="EVENTS"?{...x,p:eventsPrompt()}:x);});
+  el.querySelector("#tkNew").onclick=()=>appChat({id:"routine",name:"New Routine"},"routine");   // made by talking it through
   const flip=(r,path,label)=>{const s=r.querySelector("[data-jsw] input");s.onchange=async()=>{   // a tap is the answer: on or paused, right away
     r.classList.toggle("off",!s.checked);try{await post(path,{op:s.checked?"resume":"pause"});loadTasks();}
     catch(e){toast(e.message);s.checked=!s.checked;r.classList.toggle("off",!s.checked);}};};
@@ -123,6 +120,7 @@ function rtCardHTML(c,tid){   // an offer further up stays open: tap Create when
     <div class="rt-eye">${I(RT_IC)}New Routine</div><div class="rt-ttl">${esc(card.title)}</div>
     <div class="rt-f"><span>When</span><b>${esc(tkEvery(card))}</b></div>
     <div class="rt-f"><span>What</span><b class="rt-p">${esc(card.prompt)}</b></div>
+    ${(c.uses||[]).length?`<div class="rt-f"><span>Uses</span><b>${(c.uses||[]).map(esc).join(" · ")}</b></div>`:""}
     <div class="rt-f"><span>Notify</span>${rtSeg("",RT_NOTIFY,n,"rcn")}</div>
     <div class="rt-f"><span>Can Act</span>${rtSeg("",RT_ACT,a,"rca")}</div>
     ${made?`<button class="fm-go rt-done" data-rtopen>${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}Created</button>`:`<button class="fm-go" data-rtgo>Create</button>`}</div>`;}

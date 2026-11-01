@@ -1385,7 +1385,7 @@ def usuals_list(ctx: Ctx) -> str:
 # ---- tasks that keep going (jobs.py) ------------------------------------------------------------------------------
 @tool("keep", "web", say=lambda a: f"Keep doing: {short(a.get('title'), 40)}")
 def keep_doing(ctx: Ctx, title: str, prompt: str, every: str, at: str = "", day: str = "", before: int = 30,
-               notify: str = "important", act: str = "ask") -> str:
+               notify: str = "important", act: str = "ask", uses: list[str] | None = None) -> str:
     """Offer a routine: something done again and again for the user ("every Friday, check…", "each morning…",
     "30 min before each meeting…"): watch for a cheap flight, plan the week every Monday, sum up spending every
     Sunday. This writes the confirm card the user taps Create on; nothing runs until they do. prompt: the full
@@ -1393,12 +1393,14 @@ def keep_doing(ctx: Ctx, title: str, prompt: str, every: str, at: str = "", day:
     hours, for prices), "daily", "weekdays", "weekly" or "meeting" (before each meeting; before: minutes, default
     30); at: "HH:MM" (24h); day: mon…sun for weekly. title: a short name ("Cheap flights to Shanghai"). notify:
     "always", "important" (only when a run finds something) or "never". act: "ask" or "do" (reading and drafting
-    without asking; sending, buying, paying and deleting are always approval cards). Use watch_page for one page."""
+    without asking; sending, buying, paying and deleting are always approval cards). uses: the few sources or
+    accounts each run relies on, in plain words ("GitHub's trending page", "your GitHub account"), shown on the card.
+    Use watch_page for one page."""
     if ctx.tainted():
         return "This task read private data, so Yolkee doesn't set up a repeating task now. Ask the user to say it again in a new chat."
     from . import jobs
     try:
-        c = jobs.proposal(title, prompt, every, at, day, before, notify, act)
+        c = jobs.proposal(title, prompt, every, at, day, before, notify, act, uses)
     except ValueError as e:
         raise ToolError("BAD_ARGS", str(e), "Give a title, the full prompt and when it runs.") from None
     return ("Not set up yet: the user confirms it. Put this card, exactly as is, in your cards block and say in one line "

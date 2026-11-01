@@ -4,7 +4,8 @@ function refresh(){clearTimeout(rT);rT=setTimeout(()=>{loadState();devCheck();co
   if(matchMedia("(max-width:899px)").matches&&t!=="chats")loadChats().catch(()=>{});},250);}   // the phone has no sidebar: still hear when a chat is done
 function connectStream(){if(es)es.close();const s=es=new EventSource("/api/stream");
   s.onopen=()=>{S.online=true;paint();if(s.back)refresh();s.back=1;};   // back after a drop: catch up on what finished meanwhile
-  es.onmessage=ev=>{const m=JSON.parse(ev.data);if(m.type==="mail"){if(m.new)SND.play("in");loadImportant();loadMailRec();
+  es.onmessage=ev=>{const m=JSON.parse(ev.data);if(m.type==="control_ask"){ctlAskCheck();return;}   // another of your devices asks to take control
+    if(m.type==="mail"){if(m.new)SND.play("in");loadImportant();loadMailRec();
     if(document.querySelector("[data-reg]")){const t=tab();if(t==="calendar"){CAL.cache={};loadCalendar();}else if(t==="home")loadHome();}   // a confirmation may have brought the Join link
     return;}
     if(m.type==="step"&&/^Ask you to (approve|sign in)/.test(m.text||""))SND.play("ask");

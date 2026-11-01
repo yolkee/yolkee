@@ -206,11 +206,15 @@ function renderSettings(){
       <div class="list">
         <div class="row">${ico("link")}<span class="txt"><b>Private link</b><small>${esc(linkDone?"On":link.detail)}</small><div class="out" id="out-tailscale"></div></span>
           ${linkDone?`<span class="status ok">✓</span>`:p?`<button class="pill-btn fill" data-action="${p.action}" data-arg="${esc(p.arg||"")}" data-item="tailscale">${esc(p.label)}</button>`:""}</div>
-        <button class="row tap devrow" id="macRow">${ico("mac")}<span class="txt"><b>${esc(D.mac||"Mac")}</b><small>${[D.here?"Main Mac · this device":"Main Mac · reads your mail, calendar and files",permsLine()].filter(Boolean).join(" · ")}</small></span>${CHEV}</button>
+        ${!D.here&&it("screen")?.status==="ok"   // from another device: what you can do with it, and one tap to see it
+          ?`<div class="row tap devrow" id="macRow" role="button">${ico("mac")}<span class="txt"><b>${esc(D.mac||"Mac")}</b><small>Main Mac · Screen and control</small></span><button class="pill-btn" id="macShow">Show Screen</button></div>`
+          :`<button class="row tap devrow" id="macRow">${ico("mac")}<span class="txt"><b>${esc(D.mac||"Mac")}</b><small>${[D.here?"Main Mac · this device":"Main Mac · reads your mail, calendar and files",permsLine()].filter(Boolean).join(" · ")}</small></span>${CHEV}</button>`}
         ${(S.macs?.mains||[]).map(m=>`<div class="row">${ico("mac")}<span class="txt"><b style="color:var(--orange,#ff9500)">${esc(m.mac!=="Mac"?m.mac:m.name)} has its own Yolkee too</b><small>Keep one main Mac, so nothing is done twice: on ${esc(m.name)}, choose Start Over, then Use ${esc(D.mac||"this Mac")}.</small></span></div>`).join("")}
         ${devGroups(D).map((g,i)=>{const win=g.sessions.some(x=>/ · window$/.test(x.name||""));
           return `<button class="row tap devrow" data-devg="${i}">${ico(/Mac|Browser/.test(g.kind)?"mac":"phone")}<span class="txt"><b>${esc(g.kind)}</b><small>${[win?"Opens Yolkee here · its files aren't read":"",g.current?"This device":"Last used "+when(g.last_seen)].filter(Boolean).join(" · ")}</small></span>${CHEV}</button>`;}).join("")}
-        ${(S.nodes||[]).map(n=>`<button class="row tap devrow" data-node="${esc(n.id)}">${ico("mac")}<span class="txt"><b>${esc(n.name)}</b><small>${esc(nodeFact(n))}</small></span>${CHEV}</button>`).join("")}
+        ${(S.nodes||[]).map(n=>nodeCanShow(n)
+          ?`<div class="row tap devrow" data-node="${esc(n.id)}" role="button">${ico("mac")}<span class="txt"><b>${esc(n.name)}</b><small>${esc(nodeFact(n))}</small></span><button class="pill-btn" data-nshow="${esc(n.id)}">Show Screen</button></div>`
+          :`<button class="row tap devrow" data-node="${esc(n.id)}">${ico("mac")}<span class="txt"><b>${esc(n.name)}</b><small>${esc(nodeFact(n))}</small></span>${CHEV}</button>`).join("")}
         ${linkDone?`<button class="row tap add-row" id="addDevice"><span class="txt"><b style="color:var(--tint)">Add a Device…</b></span>${CHEV}</button>`:""}
       </div></div>
 
@@ -249,6 +253,8 @@ function renderSettings(){
   const ad=$("#addDevice"); if(ad) ad.onclick=addDeviceSheet;
   el.querySelectorAll("[data-node]").forEach(b=>b.onclick=()=>{const n=(S.nodes||[]).find(x=>x.id===b.dataset.node);
     if(n)nodeSheet(n,()=>{S.nodes=S.nodes.filter(x=>x.id!==n.id);renderSettings();});});
+  el.querySelectorAll("[data-nshow]").forEach(b=>b.onclick=e=>{e.stopPropagation();const n=(S.nodes||[]).find(x=>x.id===b.dataset.nshow);if(n)nodeScreen(n);});
+  {const ms=$("#macShow");if(ms)ms.onclick=e=>{e.stopPropagation();screenSheet();};}
   const pa=$("#allowAll"); if(pa) pa.onclick=allowAllSheet;
   {const a=$("#actRow");if(a)a.onclick=()=>activitySheet();const pl=$("#plugRow");if(pl)pl.onclick=()=>pluginsSheet();const sk=$("#skillRow");if(sk)sk.onclick=()=>skillsSheet();}
   $("#devRow").onclick=()=>devSheet();
@@ -506,7 +512,7 @@ async function loadMac(){
   const el=$("#v-mac"), my=++macLoop;
   try{[S.setup,S.dev]=await Promise.all([api("/api/setup"),api("/api/devices")]);S.macName=S.dev.mac;S.here=S.dev.here;paint();}catch{}
   if(S.here)S.macSeg="browser";
-  if(IS_PHONE)S.macSeg="screen";   // the iPhone: your Mac's screen only (no Browser on the phone)
+  if(IS_PHONE){S.macSeg="screen";ctlAskCheck();}   // opened from "Allow … to control?": ask right here   // the iPhone: your Mac's screen only (no Browser on the phone)
   const seg=S.here||IS_PHONE?"":`<div class="seg hx-seg mac-seg"><button data-mseg="screen" class="${S.macSeg!=="browser"?"on":""}">Screen</button><button data-mseg="browser" class="${S.macSeg==="browser"?"on":""}">Browser</button></div>`;
   el.classList.toggle("br-wide",S.macSeg==="browser");document.body.classList.toggle("mac-br",S.macSeg==="browser");
   if(S.macSeg==="browser"){el.innerHTML=`${seg}<div class="section" style="margin-top:12px"><div id="webBox"></div></div><div style="height:24px"></div>`;
@@ -532,7 +538,8 @@ async function loadMac(){
   if(!on) return;
   const img=$("#macScr"), msg=$("#macMsg"), box=$("#macBox"), wrap=$("#macWrap"); let url="";
   try{const c=await api("/api/control");CTL.on=!!c.active;CTL.left=c.left||0;}catch{CTL.on=false;}
-  S.macRot=CTL.on?false:(S.macRot??(matchMedia("(orientation: portrait)").matches&&innerWidth<700));
+  const desk=CTL_DESK();box.classList.toggle("ctl-desk",desk);
+  S.macRot=CTL.on||desk?false:(S.macRot??(matchMedia("(orientation: portrait)").matches&&innerWidth<700));
   const can=$("#macCan");
   const fit=()=>{
     can.hidden=!S.macRot; wrap.hidden=!!S.macRot;
@@ -549,10 +556,11 @@ async function loadMac(){
   can.onclick=()=>{S.macRot=false;fit();setZoom(2);};
   const setZoom=z=>{CTL.zoom=z;img.style.width=(z*100)+"%";img.classList.toggle("zoom",z>1);};
   const tools=()=>{const t=$("#macTools");if(!t)return;
-    t.innerHTML=CTL.on?`<button class="pill-btn" id="macZoom">${CTL.zoom>1?"Fit":"Zoom"}</button><button class="pill-btn" id="ctlKb">⌨︎ Keyboard</button><button class="pill-btn" id="ctlEnd" style="color:var(--red)">End</button>`
+    t.innerHTML=desk?(CTL.on?`<button class="pill-btn" id="ctlEnd" style="color:var(--red)">End</button>`:`<button class="pill-btn fill" id="ctlGo">Take Control</button>`)   // a desktop window: the screen fits, no Rotate or Zoom
+      :CTL.on?`<button class="pill-btn" id="macZoom">${CTL.zoom>1?"Fit":"Zoom"}</button><button class="pill-btn" id="ctlKb">⌨︎ Keyboard</button><button class="pill-btn" id="ctlEnd" style="color:var(--red)">End</button>`
       :`<button class="pill-btn" id="macRot">${ROT_SVG} Rotate</button><button class="pill-btn" id="macZoom">Zoom</button><button class="pill-btn fill" id="ctlGo">Take Control</button>`;
     const r=$("#macRot"); if(r) r.onclick=()=>{S.macRot=!S.macRot;setZoom(1);fit();};
-    $("#macZoom").onclick=()=>{if(S.macRot){S.macRot=false;fit();}setZoom(CTL.zoom>1?1:2.2);};
+    const z=$("#macZoom"); if(z) z.onclick=()=>{if(S.macRot){S.macRot=false;fit();}setZoom(CTL.zoom>1?1:2.2);};
     const g=$("#ctlGo"); if(g) g.onclick=()=>ctlStart();
     const e=$("#ctlEnd"); if(e) e.onclick=()=>ctlEnd();
     const k=$("#ctlKb"); if(k) k.onclick=()=>{const i=$("#ctlType");if(i){i.focus();}};
@@ -560,6 +568,11 @@ async function loadMac(){
   const drawBar=()=>{const bar=$("#ctlBar");if(!bar)return;
     if(!CTL.on){bar.innerHTML="";return;}
     const take=CTL.takeover;
+    if(desk){bar.innerHTML=`${take?`<div class="ctl-note"><b>${esc(take.reason||"Your turn")}</b></div>`:""}<div class="ctl-keys">${CTL_KEYS.map(([l],i)=>`<button data-ck="${i}">${l}</button>`).join("")}</div>
+        ${take?`<button class="btn-wide" id="ctlDone" style="margin-top:10px">Done, Continue</button>`:""}`;
+      bar.querySelectorAll("[data-ck]").forEach(x=>x.onclick=()=>{const [,k,m]=CTL_KEYS[+x.dataset.ck];ctlSend({type:"key",key:k,mods:m||[]});wrap.focus();});
+      const d=$("#ctlDone"); if(d) d.onclick=async()=>{try{await post(`/api/approvals/${take.id}/approve`,{hash:take.hash});toast(`Thanks! ${name()} is continuing.`,true);}catch(err){toast(err.message);}CTL.takeover=null;ctlEnd();};
+      setTimeout(()=>wrap.focus(),0);return;}
     bar.innerHTML=`<div class="ctl-note">${take?`<b>${esc(take.reason||"Your turn")}</b> · `:""}Tap = click · double-tap · hold = right-click · two fingers = scroll</div>
       <input id="ctlType" class="ctl-type" placeholder="Type on the Mac…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
       <div class="ctl-keys">${CTL_KEYS.map(([l],i)=>`<button data-ck="${i}">${l}</button>`).join("")}</div>
@@ -593,8 +606,9 @@ async function loadMac(){
     const now=Date.now(),p=pt(t0.x,t0.y),x0=t0.x,y0=t0.y;t0=null;e.preventDefault();dot(x0,y0);
     if(now-lastTap<320){clearTimeout(tapT);lastTap=0;ctlSend({type:"double",...p});}
     else{lastTap=now;tapT=setTimeout(()=>ctlSend({type:"click",...p}),260);}},{passive:false});
-  wrap.addEventListener("click",e=>{if(!CTL.on||"ontouchstart" in window)return;const p=pt(e.clientX,e.clientY);dot(e.clientX,e.clientY);ctlSend({type:e.detail>=2?"double":"click",...p});});   // a mouse or trackpad (iPad)
-  wrap.addEventListener("contextmenu",e=>{if(!CTL.on)return;e.preventDefault();const p=pt(e.clientX,e.clientY);ctlSend({type:"right",...p});});
+  if(desk)ctlDesk(wrap,img);
+  wrap.addEventListener("click",e=>{if(!CTL.on||desk||"ontouchstart" in window)return;const p=pt(e.clientX,e.clientY);dot(e.clientX,e.clientY);ctlSend({type:e.detail>=2?"double":"click",...p});});   // a mouse or trackpad (iPad)
+  wrap.addEventListener("contextmenu",e=>{if(!CTL.on||desk)return;e.preventDefault();const p=pt(e.clientX,e.clientY);ctlSend({type:"right",...p});});
   CTL.redraw=()=>{tools();setZoom(CTL.zoom||1);};
   CTL.refresh=()=>{CTL.kick=true;};
   tools(); setZoom(CTL.on?(CTL.zoom||1):1); fit();
@@ -613,29 +627,152 @@ async function loadMac(){
   }
   if(url)URL.revokeObjectURL(url);
 }
-const CTL={on:false,left:0,zoom:1,q:[],busy:false,takeover:null,redraw:()=>{},refresh:()=>{}};
+/* ---------- control: the same for your main Mac (/api/control) and another Mac of yours (/api/nodes/<id>/control) ---------- */
+function ctlLink(base){return {base,on:false,left:0,zoom:1,q:[],busy:false,takeover:null,scrollT:null,moveT:null,redraw:()=>{},refresh:()=>{}};}
+const CTL=ctlLink("/api/control");
 const CTL_KEYS=[["esc","escape"],["tab","tab"],["⌘Tab","tab",["cmd"]],["⌘C","c",["cmd"]],["⌘V","v",["cmd"]],["⌘Z","z",["cmd"]],["⌘A","a",["cmd"]],["⌘W","w",["cmd"]],["⌘Space","space",["cmd"]],["⌫","delete"],["←","left"],["↑","up"],["↓","down"],["→","right"],["return","return"]];
+const CTL_DESK=()=>!IS_PHONE&&!matchMedia("(pointer: coarse)").matches;   // a mouse and a keyboard: a Mac window, a computer's browser
+// Every start is your tap, confirmed: Face ID here, or (this device has no Face ID) Allow on the iPhone that has it
+async function ctlBegin(url){
+  const j=await withFace(f=>post(url,f));
+  if(!j.waiting)return j;
+  return await new Promise((res,rej)=>{let done=false;
+    const sh=sheet({title:"",left:"Cancel",body:`<div class="ctl-wait">${yolkee(72,"idle")}<b>Allow on Your iPhone</b></div>`});
+    const stop=(e,k)=>{if(done)return;done=true;sh.close();e?rej(e):res(k);};
+    const quiet=()=>{const e=new Error("");e.quiet=true;stop(e);};
+    sh.el.querySelector(".navbtn.l").onclick=quiet;if(sh.el.previousSibling)sh.el.previousSibling.onclick=quiet;
+    (async()=>{for(let i=0;i<60&&!done;i++){await new Promise(r=>setTimeout(r,2000));if(done)return;
+        try{const k=await post(url,{ask:j.ask});if(!k.waiting)return stop(null,k);}catch(e){return stop(e);}}
+      stop(new Error("Not allowed in time."));})();});
+}
+// On the iPhone with Face ID: another of your devices asks to take control. Allow is Face ID; Not Now ends the ask.
+async function ctlAskCheck(){
+  if(ctlAskCheck.busy)return;ctlAskCheck.busy=1;ctlAskCheck.seen=ctlAskCheck.seen||{};
+  try{const a=((await api("/api/control/asks")).asks||[]).find(x=>!ctlAskCheck.seen[x.id]);
+    if(a){ctlAskCheck.seen[a.id]=1;
+      actionSheet({title:`${a.device} wants to control ${a.name}`,actions:[
+        {label:"Allow",fn:async()=>{await withFace(f=>post("/api/control/allow",{ask:a.id,...f}));toast("Allowed",true);}},
+        {label:"Not Now",style:"cancel",fn:()=>post("/api/control/allow",{ask:a.id,yes:false}).catch(()=>{})}]});}}
+  catch{}
+  ctlAskCheck.busy=0;
+}
 async function ctlStart(){
-  try{const j=await withFace(f=>post("/api/control/start",f));CTL.on=true;CTL.left=j.left;CTL.zoom=1;S.macRot=false;toast("You're in control. The Mac shows a banner while you are.",true);loadMac();}
-  catch(e){if(e.data?.need==="accessibility")actionSheet({title:"One more permission",message:e.message+" Then come back and tap Try Again.",actions:[{label:"Try Again",fn:()=>ctlStart()},{label:"Cancel",style:"cancel"}]});
-    else if(e.data?.face)toast(e.message,false,{label:"Turn On",fn:()=>flip("dev:face",true)});else toast(e.message);}
+  try{const j=await ctlBegin("/api/control/start");CTL.on=true;CTL.left=j.left;CTL.zoom=1;S.macRot=false;toast("You're in control. The Mac shows a banner while you are.",true);loadMac();}
+  catch(e){if(e.quiet)return;if(e.data?.need==="accessibility")actionSheet({title:"One more permission",message:e.message+" Then come back and tap Try Again.",actions:[{label:"Try Again",fn:()=>ctlStart()},{label:"Cancel",style:"cancel"}]});
+    else if(e.data?.face&&FACE.ok())toast(e.message,false,{label:"Turn On",fn:()=>flip("dev:face",true)});else toast(e.message);}
 }
-async function ctlEnd(){CTL.on=false;CTL.q=[];try{await post("/api/control/end",{});}catch{}CTL.redraw();toast("Control ended");}
-async function ctlSend(ev){CTL.q.push(ev);ctlFlush();}
-let ctlScrollT=null;
-function ctlQueue(ev){   // scrolls are merged so the Mac isn't flooded
-  const last=CTL.q[CTL.q.length-1];
-  if(last&&last.type==="scroll"){last.dx+=ev.dx;last.dy+=ev.dy;}else CTL.q.push(ev);
-  clearTimeout(ctlScrollT);ctlScrollT=setTimeout(ctlFlush,40);
+async function ctlEnd(L=CTL){L.on=false;L.q=[];try{await post(L.base+"/end",{});}catch{}L.redraw();toast("Control ended");}
+async function ctlSend(ev,L=CTL){   // typed characters in a row travel as one
+  const last=L.q[L.q.length-1];
+  if(ev.type==="text"&&last&&last.type==="text"&&last.text.length<500)last.text+=ev.text;else L.q.push(ev);
+  ctlFlush(L);}
+function ctlQueue(ev,L=CTL){   // scrolls are merged so the Mac isn't flooded
+  const last=L.q[L.q.length-1];
+  if(last&&last.type==="scroll"){last.dx+=ev.dx;last.dy+=ev.dy;last.x=ev.x;last.y=ev.y;}else L.q.push(ev);
+  clearTimeout(L.scrollT);L.scrollT=setTimeout(()=>ctlFlush(L),40);
 }
-async function ctlFlush(){
-  if(CTL.busy||!CTL.q.length)return;CTL.busy=true;
-  const events=CTL.q.splice(0,20);
-  try{const j=await post("/api/control/input",{events});CTL.left=j.left;}
-  catch(e){if(e.data?.ended){CTL.on=false;CTL.redraw();}toast(e.message);}
-  CTL.busy=false;setTimeout(()=>CTL.refresh(),120);
-  if(CTL.q.length)ctlFlush();
-}function screenSheet(){ nav("#/mac"); }
+function ctlMove(p,L=CTL){   // the pointer, at most a few times a second (menus and tooltips need it)
+  const last=L.q[L.q.length-1];
+  if(last&&last.type==="move"){last.x=p.x;last.y=p.y;}else L.q.push({type:"move",...p});
+  if(!L.moveT)L.moveT=setTimeout(()=>{L.moveT=null;ctlFlush(L);},150);
+}
+async function ctlFlush(L=CTL){
+  if(L.busy||!L.q.length)return;L.busy=true;
+  const events=L.q.splice(0,20);
+  try{const j=await post(L.base+"/input",{events});L.left=j.left;}
+  catch(e){if(e.data?.ended){L.on=false;L.q=[];L.redraw();}toast(e.message);}
+  L.busy=false;setTimeout(()=>L.refresh(),120);
+  if(L.q.length)ctlFlush(L);
+}
+// The physical keyboard → the other Mac. ⌘ shortcuts go by the key itself (KeyC → c), so they work on any layout;
+// ⌃⌘Q isn't sent (it would lock that Mac, and nothing can unlock it from here). The browser keeps a few (⌘W, ⌘Q, ⌘Tab):
+// those are buttons under the screen.
+const CTL_NAMED={Enter:"return",Tab:"tab",Backspace:"delete",Delete:"forwarddelete",Escape:"escape",ArrowLeft:"left",ArrowRight:"right",
+  ArrowUp:"up",ArrowDown:"down",Home:"home",End:"end",PageUp:"pageup",PageDown:"pagedown"};
+const CTL_CODES={Minus:"-",Equal:"=",BracketLeft:"[",BracketRight:"]",Semicolon:";",Quote:"'",Comma:",",Period:".",Slash:"/",Backslash:"\\",Backquote:"`",Space:"space"};
+function ctlKey(e){
+  if(e.isComposing||["Meta","Control","Alt","Shift","CapsLock","Fn","OS"].includes(e.key))return null;
+  const mods=[e.metaKey&&"cmd",e.ctrlKey&&"ctrl",e.altKey&&"opt",e.shiftKey&&"shift"].filter(Boolean), c=e.code||"";
+  if(e.metaKey&&e.ctrlKey&&(c==="KeyQ"||e.key.toLowerCase()==="q"))return null;
+  const named=CTL_NAMED[e.key]||(/^F([1-9]|1[0-2])$/.test(e.key)?e.key.toLowerCase():"");
+  if(named)return {type:"key",key:named,mods};
+  if(e.metaKey||e.ctrlKey){const k=/^Key[A-Z]$/.test(c)?c[3].toLowerCase():/^Digit\d$/.test(c)?c[5]:CTL_CODES[c]||(e.key===" "?"space":e.key.length===1?e.key.toLowerCase():"");
+    return k?{type:"key",key:k,mods}:null;}
+  return e.key.length===1?{type:"text",text:e.key}:null;   // Shift and Option give their own character
+}
+// A mouse on the picture: click, double-click, drag, right-click, scroll, the pointer; keys once the picture is clicked
+function ctlDesk(wrap,img,L=CTL){
+  const pt=(cx,cy)=>{const r=img.getBoundingClientRect(),cl=v=>Math.min(1,Math.max(0,v));return {x:cl((cx-r.left)/(r.width||1)),y:cl((cy-r.top)/(r.height||1))};};
+  let down=null;wrap.tabIndex=0;wrap.classList.add("ctl-desk-wrap");
+  wrap.addEventListener("mousedown",e=>{if(!L.on||e.button!==0)return;e.preventDefault();wrap.focus();down={x:e.clientX,y:e.clientY,p:pt(e.clientX,e.clientY)};});
+  wrap.addEventListener("mousemove",e=>{if(L.on&&!down)ctlMove(pt(e.clientX,e.clientY),L);});
+  wrap.addEventListener("mouseup",e=>{if(!L.on||!down||e.button!==0)return;const p=pt(e.clientX,e.clientY),d=down;down=null;
+    if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>4)ctlSend({type:"drag",x0:d.p.x,y0:d.p.y,...p},L);
+    else ctlSend({type:e.detail>=2?"double":"click",...p},L);});
+  wrap.addEventListener("mouseleave",()=>{down=null;});
+  wrap.addEventListener("contextmenu",e=>{if(!L.on)return;e.preventDefault();wrap.focus();ctlSend({type:"right",...pt(e.clientX,e.clientY)},L);});
+  wrap.addEventListener("wheel",e=>{if(!L.on)return;e.preventDefault();const k=e.deltaMode===1?16:e.deltaMode===2?400:1;
+    ctlQueue({type:"scroll",dx:-e.deltaX*k,dy:-e.deltaY*k,...pt(e.clientX,e.clientY)},L);},{passive:false});
+  wrap.addEventListener("keydown",e=>{if(!L.on)return;const ev=ctlKey(e);if(!ev)return;e.preventDefault();e.stopPropagation();ctlSend(ev,L);});
+}
+// Fingers on the picture (another Mac, from the iPhone): tap, double-tap, hold = right-click, two fingers = scroll
+function ctlTouch(wrap,img,L){
+  const pt=(cx,cy)=>{const r=img.getBoundingClientRect();return {x:(cx-r.left)/(r.width||1),y:(cy-r.top)/(r.height||1)};};
+  let t0=null,hold=null,two=null,moved=false,lastTap=0,tapT=null;
+  wrap.addEventListener("touchstart",e=>{if(!L.on)return;
+    if(e.touches.length===1){const t=e.touches[0];t0={x:t.clientX,y:t.clientY};moved=false;
+      hold=setTimeout(()=>{if(!moved&&t0){ctlSend({type:"right",...pt(t0.x,t0.y)},L);t0=null;}},550);}
+    else if(e.touches.length===2){clearTimeout(hold);t0=null;const [a,c]=e.touches;two={x:(a.clientX+c.clientX)/2,y:(a.clientY+c.clientY)/2};e.preventDefault();}},{passive:false});
+  wrap.addEventListener("touchmove",e=>{if(!L.on)return;
+    if(t0&&e.touches.length===1){const t=e.touches[0];if(Math.hypot(t.clientX-t0.x,t.clientY-t0.y)>10){moved=true;clearTimeout(hold);}}
+    if(two&&e.touches.length===2){e.preventDefault();const [a,c]=e.touches,mx=(a.clientX+c.clientX)/2,my=(a.clientY+c.clientY)/2;
+      ctlQueue({type:"scroll",dx:(mx-two.x)*2.5,dy:(my-two.y)*2.5,...pt(mx,my)},L);two.x=mx;two.y=my;}},{passive:false});
+  wrap.addEventListener("touchend",e=>{if(!L.on)return;clearTimeout(hold);
+    if(two&&e.touches.length===0){two=null;return;}
+    if(!t0||moved){t0=null;return;}
+    const p=pt(t0.x,t0.y),now=Date.now();t0=null;e.preventDefault();
+    if(now-lastTap<320){clearTimeout(tapT);lastTap=0;ctlSend({type:"double",...p},L);}
+    else{lastTap=now;tapT=setTimeout(()=>ctlSend({type:"click",...p},L),260);}},{passive:false});
+}
+// Show Screen on another Mac of yours (it allowed it there): the tap starts it (Face ID, or Allow on the iPhone),
+// then the screen fills the window, live, until End, 10 idle minutes, or Stop on that Mac
+async function nodeScreen(n){
+  const base=`/api/nodes/${encodeURIComponent(n.id)}`, L=ctlLink(base+"/control");
+  try{const j=await ctlBegin(base+"/control/start");L.on=true;L.left=j.left||0;}
+  catch(e){if(!e.quiet)toast(e.message);return null;}
+  const desk=CTL_DESK(), box=document.createElement("div");
+  box.className="ctl-full"+(desk?" ctl-desk":"");
+  box.innerHTML=`<div class="ctl-top"><i class="ctl-live"></i><b>${esc(n.name)}</b><span id="ncLeft"></span><button class="pill-btn" id="ncEnd" style="color:var(--red)">End</button></div>
+    <div class="ctl-stage"><div class="scr-wrap" id="ncWrap"><img id="ncScr" alt="" draggable="false"></div><div class="scr-msg" id="ncMsg">Connecting…</div></div>
+    ${desk?"":`<input id="ncType" class="ctl-type" placeholder="Type on ${esc(n.name)}…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">`}
+    <div class="ctl-keys">${CTL_KEYS.map(([l],i)=>`<button data-ck="${i}">${l}</button>`).join("")}</div>`;
+  document.body.appendChild(box);
+  const img=box.querySelector("#ncScr"),wrap=box.querySelector("#ncWrap"),msg=box.querySelector("#ncMsg");
+  let url="",open=true;
+  const close=async why=>{if(!open)return;open=false;box.remove();if(url)URL.revokeObjectURL(url);
+    if(L.on){L.on=false;try{await post(base+"/control/end",{});}catch{}}if(why)toast(why);};
+  L.redraw=()=>{if(!L.on)close("Control ended");};L.refresh=()=>{L.kick=true;};L.close=close;
+  box.querySelector("#ncEnd").onclick=()=>close("Control ended");
+  box.querySelectorAll("[data-ck]").forEach(x=>x.onclick=()=>{const [,k,m]=CTL_KEYS[+x.dataset.ck];ctlSend({type:"key",key:k,mods:m||[]},L);});
+  if(desk){ctlDesk(wrap,img,L);setTimeout(()=>wrap.focus(),0);}else ctlTouch(wrap,img,L);
+  const t=box.querySelector("#ncType");
+  if(t){t.addEventListener("beforeinput",e=>{
+      if(e.inputType==="insertText"&&e.data&&!e.isComposing){e.preventDefault();ctlSend({type:"text",text:e.data},L);}
+      else if(e.inputType==="deleteContentBackward"){e.preventDefault();ctlSend({type:"key",key:"delete"},L);}
+      else if(e.inputType==="insertLineBreak"||e.inputType==="insertParagraph"){e.preventDefault();ctlSend({type:"key",key:"return"},L);}});
+    t.addEventListener("compositionend",e=>{if(e.data)ctlSend({type:"text",text:e.data},L);setTimeout(()=>{t.value="";},0);});}
+  (async()=>{while(open){
+      try{const r=await fetch(base+"/screen?t="+Date.now(),{credentials:"same-origin",headers:{"X-Yolkee":"1"}});
+        if(r.ok){const u=URL.createObjectURL(await r.blob());img.src=u;if(url)URL.revokeObjectURL(url);url=u;msg.hidden=true;}
+        else{const j=await r.json().catch(()=>({}));if(j.ended){L.on=false;close(j.error||"Control ended");break;}msg.textContent=j.error||"Can't see the screen right now.";msg.hidden=false;}}
+      catch{msg.textContent="Offline";msg.hidden=false;}
+      const lf=box.querySelector("#ncLeft");if(lf)lf.textContent=L.left?`${Math.ceil(L.left/60)} min left`:"";
+      const wait=document.hidden?4000:350;
+      for(let w=0;w<wait&&!L.kick&&open;w+=50)await new Promise(r=>setTimeout(r,50));
+      L.kick=false;}})();
+  return L;
+}
+function screenSheet(){ nav("#/mac"); }
 /* Yolkee's own browser: watch it, tap it, type into it. Only this browser window, never the rest of your Mac. */
 let webLoop=0;
 

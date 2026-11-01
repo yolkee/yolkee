@@ -62,11 +62,12 @@ async function skillsSheet(){let d,us=[];try{[d,us]=await Promise.all([api("/api
 /* ---- Computers that share files with Yolkee (python -m yolkee.node). Each one decides what it allows; they're listed under Devices ---- */
 function nodeFact(n){   // what it is, in a few words: "Shares Documents · Online"
   const sh=n.shares||[], base=x=>String(x).replace(/\/+$/,"").split("/").pop()||x;
-  const what=n.can.includes("sandbox")?"Runs a sandbox":n.can.includes("run")?"Files and commands"
+  const what=n.can.includes("screen")?"Screen and control":n.can.includes("sandbox")?"Runs a sandbox":n.can.includes("run")?"Files and commands"
     :!n.can.includes("fs.read")?"Nothing shared":sh.length===1?"Shares "+base(sh[0]):sh.length?`Shares ${sh.length} folders`:"Shares files";
   return what+" · "+(n.online?"Online":"Offline");}
-function nodeSheet(n,after){   // tap a computer: what it shares, and Remove
-  actionSheet({title:n.name,message:(n.shares||[]).join("\n"),actions:[{label:"Remove",style:"destructive",fn:async()=>{try{await del("/api/nodes/"+n.id);after?.();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});}
+const nodeCanShow=n=>!!(n&&n.online&&(n.can||[]).includes("screen"));
+function nodeSheet(n,after){   // tap a computer: Show Screen (if it allows it and is on), what it shares, and Remove
+  actionSheet({title:n.name,message:(n.shares||[]).join("\n"),actions:[...(nodeCanShow(n)?[{label:"Show Screen",fn:()=>nodeScreen(n)}]:[]),{label:"Remove",style:"destructive",fn:async()=>{try{await del("/api/nodes/"+n.id);after?.();}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]});}
 function nodeInviteSheet(){   // a one-time code (Face ID first if it's on) and the one command to run on that computer
   sheet({title:"Share a Computer",right:"Next",body:`<div class="section" style="margin-top:12px"><div class="list" style="padding:0 16px">
       <input class="inp" id="ndName" placeholder="Name, like Office PC" maxlength="40"></div></div>`,onOpen:s2=>setTimeout(()=>s2.querySelector("#ndName").focus(),100),

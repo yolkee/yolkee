@@ -236,3 +236,11 @@ def test_morning_letter_is_the_first_routine_and_pauses_in_place(home, tmp_path)
     assert switches.get("brief_morning") == "" and w._letter() == {"on": False, "at": "07:30", "last": "", "last_date": ""}
     asyncio.run(w.jobs_op(Req({"op": "resume"}, "letter")))
     assert switches.get("brief_morning") == "07:30"
+
+
+def test_a_routine_offer_says_what_it_uses():
+    from yolkee import jobs
+    c = jobs.proposal("GitHub trending", "Each morning, the hottest repos on GitHub and what each one does.", "daily",
+                      "08:00", uses=["GitHub's trending page", " ", "x" * 99])
+    assert c["uses"][0] == "GitHub's trending page" and len(c["uses"]) == 2 and len(c["uses"][1]) == 60
+    assert "uses" not in jobs.proposal("Plain", "Do it", "daily", "08:00")

@@ -1,7 +1,9 @@
-"""Control your Mac from your phone: taps become clicks, the keyboard types on the Mac.
+"""Control your Mac from your phone or another of your devices: taps and clicks become clicks, the keyboard types on the Mac.
 
-Only after you start it (with Face ID when you've set it up), only from that phone, and only for 10 minutes
-without a touch. While it's on, a banner at the top of the Mac's screen says so, and the Mac stays awake.
+Only after you start it (with Face ID when you've set it up, or allowed from the iPhone that has it), only from that
+device, and only for 10 minutes without a touch. While it's on, a banner at the top of the Mac's screen says so (with
+a Stop button), and the Mac stays awake. The same code runs on another Mac of yours that joined as a node and allowed
+it there (node.py), with its own banner.
 Clicks and keys are sent with macOS's own input events (System Settings → Privacy & Security → Accessibility
 → Yolkee). It can't unlock a locked Mac: macOS doesn't let apps type on the lock screen.
 """
@@ -25,8 +27,14 @@ KEYS = {"return": 36, "enter": 36, "tab": 48, "space": 49, "delete": 51, "backsp
         "pageup": 116, "pagedown": 121,
         "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13,
         "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45,
-        "m": 46, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25, "0": 29}
+        "m": 46, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25, "0": 29,
+        "-": 27, "=": 24, "[": 33, "]": 30, ";": 41, "'": 39, ",": 43, ".": 47, "/": 44, "\\": 42, "`": 50,
+        "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109,
+        "f11": 103, "f12": 111}
 MODS = {"cmd": 0x100000, "shift": 0x20000, "opt": 0x80000, "alt": 0x80000, "ctrl": 0x40000}
+# Not sent: ⌃⌘Q locks the Mac, and nothing can type on the lock screen, so control would be lost for good
+BLOCKED = {("q", frozenset({"cmd", "ctrl"}))}
+ASK_TTL = 120
 
 
 class RemoteError(Exception):
@@ -154,6 +162,9 @@ def key(name: str, mods: list[str] | None = None) -> None:
     code = KEYS.get(str(name).lower())
     if code is None:
         raise RemoteError(f"Unknown key {name}.")
+    names = frozenset("opt" if str(m).lower() == "alt" else str(m).lower() for m in mods or [])
+    if (str(name).lower(), names) in BLOCKED:
+        raise RemoteError("That would lock the Mac, and control can't unlock it.")
     import Quartz
     flags = 0
     for m in mods or []:
@@ -172,18 +183,23 @@ ObjC.import('Cocoa');
 function run(argv) {
   const stop = argv[0], label = argv[1];
   const app = $.NSApplication.sharedApplication; app.setActivationPolicy(1);
-  const scr = $.NSScreen.mainScreen.frame, W = 470, H = 34;
-  const win = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect((scr.size.width - W) / 2, scr.size.height - H - 34, W, H), 0, 2, false);
-  win.level = 25; win.opaque = false; win.hasShadow = true; win.ignoresMouseEvents = true;
+  const fm = $.NSFileManager.defaultManager;
+  ObjC.registerSubclass({name: 'YolkeeStop', methods: {'stop:': {types: ['void', ['id']], implementation: function (s) {
+    fm.removeItemAtPathError(stop, null); }}}});
+  const scr = $.NSScreen.mainScreen.frame, W = 520, H = 34;
+  const win = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect((scr.size.width - W) / 2, scr.size.height - H - 34, W, H), 128, 2, false);
+  win.level = 25; win.opaque = false; win.hasShadow = true; win.becomesKeyOnlyIfNeeded = true;
   win.collectionBehavior = 1 | 16 | 256;
   win.backgroundColor = $.NSColor.clearColor;
   const t = $.NSTextField.labelWithString(label);
   t.font = $.NSFont.systemFontOfSizeWeight(13, 0.3); t.textColor = $.NSColor.whiteColor; t.alignment = 1;
-  t.frame = $.NSMakeRect(0, 8, W, 18); win.contentView.addSubview(t);
+  t.frame = $.NSMakeRect(10, 8, W - 90, 18); win.contentView.addSubview(t);
+  const target = $.YolkeeStop.alloc.init;
+  const b = $.NSButton.buttonWithTitleTargetAction('Stop', target, 'stop:');
+  b.frame = $.NSMakeRect(W - 76, 4, 68, 26); win.contentView.addSubview(b);
   win.contentView.wantsLayer = true; win.contentView.layer.cornerRadius = 10;
   win.contentView.layer.backgroundColor = $.NSColor.colorWithSRGBRedGreenBlueAlpha(0.13, 0.13, 0.15, 0.92).CGColor;
   win.orderFrontRegardless;
-  const fm = $.NSFileManager.defaultManager;
   while (true) {
     $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.5));
     if (!fm.fileExistsAtPath(stop)) break;
@@ -193,10 +209,12 @@ function run(argv) {
 
 
 class Control:
-    """One phone at a time can control the Mac."""
+    """One device at a time can control the Mac. local=False: the gateway's record of who controls another Mac of
+    yours (that Mac shows its own banner and keeps its own time limit too)."""
 
-    def __init__(self):
-        self.owner = ""            # the phone's sign-in session
+    def __init__(self, local: bool = True):
+        self.local = local
+        self.owner = ""            # the controlling device's sign-in session
         self.last = 0.0
         self.started = 0.0
         self._banner = None
@@ -207,23 +225,28 @@ class Control:
     def active(self, owner: str = "") -> bool:
         if self.owner and time.time() - self.last > IDLE:
             self.end("idle")
+        if self.owner and self._stopfile and not os.path.exists(self._stopfile):
+            self.end("stopped on the Mac")          # Stop on the banner
         return bool(self.owner) and (not owner or owner == self.owner)
 
     def remaining(self) -> int:
         return max(0, int(IDLE - (time.time() - self.last))) if self.owner else 0
 
     def start(self, owner: str, device: str = "your iPhone") -> None:
+        self.active()                               # an idle or stopped one ends first (and its banner goes)
         with self._lock:
             if self.owner and self.owner != owner and time.time() - self.last < IDLE:
                 raise RemoteError("Another device is controlling the Mac right now.")
+            same = self.owner == owner
             self.owner, self.last, self.started = owner, time.time(), time.time()
-            self._show_banner(f"{device} is controlling this Mac  ·  Yolkee")
-            self._keep_awake()
+            if self.local and not same:
+                self._show_banner(f"{device} is controlling this Mac  ·  Yolkee")
+                self._keep_awake()
         log.info("remote control started")
 
     def touch(self) -> None:
         self.last = time.time()
-        if not self._awake or self._awake.poll() is not None:
+        if self.local and (not self._awake or self._awake.poll() is not None):
             self._keep_awake()
 
     def end(self, why: str = "") -> None:
@@ -236,6 +259,7 @@ class Control:
                     os.remove(self._stopfile)
                 except OSError:
                     pass
+                self._stopfile = ""
             if self._awake and self._awake.poll() is None:
                 self._awake.terminate()
             self._awake = None
@@ -254,8 +278,9 @@ class Control:
             d = Path(tempfile.gettempdir())
             js = d / "yolkee-banner.js"
             js.write_text(BANNER_JS)
-            self._stopfile = str(d / f"yolkee-control-{os.getpid()}")
-            Path(self._stopfile).write_text("on")
+            stop = str(d / f"yolkee-control-{os.getpid()}")
+            Path(stop).write_text("on")
+            self._stopfile = stop
             self._banner = subprocess.Popen(["/usr/bin/osascript", "-l", "JavaScript", str(js), self._stopfile, label],
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError as e:
@@ -263,6 +288,51 @@ class Control:
 
 
 control = Control()
+
+
+# ------------------------------------------------------------------------------------------------ allowed from the iPhone
+# A device without Face ID (a Mac window, a browser on another computer) asks; the iPhone that has Face ID Lock sees
+# "Allow?" and confirms with Face ID; then that one device may start, once, within two minutes.
+ASKS: dict[str, dict] = {}
+
+
+def ask_for(by: str, target: str, device: str, target_name: str) -> str:
+    import secrets
+    now = time.time()
+    for k in [k for k, a in ASKS.items() if a["until"] < now or (a["by"] == by and a["target"] == target)]:
+        ASKS.pop(k, None)
+    aid = secrets.token_urlsafe(9)
+    ASKS[aid] = {"by": by, "target": target, "device": device[:60], "name": target_name[:60], "until": now + ASK_TTL,
+                 "ok": False}
+    return aid
+
+
+def asks_waiting(me: str) -> list[dict]:
+    now = time.time()
+    return [{"id": k, "device": a["device"], "name": a["name"]} for k, a in ASKS.items()
+            if a["until"] > now and not a["ok"] and a["by"] != me]
+
+
+def allow(aid: str, me: str, yes: bool = True) -> bool:
+    a = ASKS.get(str(aid))
+    if not a or a["until"] < time.time() or a["by"] == me:   # never your own ask: it needs the other device
+        return False
+    if yes:
+        a["ok"] = True
+    else:
+        ASKS.pop(str(aid), None)
+    return True
+
+
+def take_ask(aid: str, by: str, target: str) -> str:
+    """'ok' (used up now), 'waiting', or '' (no such ask: expired, turned down, or someone else's)."""
+    a = ASKS.get(str(aid))
+    if not a or a["by"] != by or a["target"] != target or a["until"] < time.time():
+        return ""
+    if not a["ok"]:
+        return "waiting"
+    ASKS.pop(str(aid), None)
+    return "ok"
 
 
 def handle(ev: dict) -> None:

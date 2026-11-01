@@ -114,7 +114,7 @@ def _clean(title: str, prompt: str, every: str) -> tuple[str, str]:
 
 
 def proposal(title: str, prompt: str, every: str, at: str = "", day: str = "", before=None, notify: str = "",
-             act: str = "") -> dict:
+             act: str = "", uses: list | None = None) -> dict:
     """A routine checked and written out as the confirm card in Chat. Nothing is saved until the person taps Create."""
     title, prompt = _clean(title, prompt, every)
     day = (day or "").strip().lower()[:3]
@@ -124,6 +124,9 @@ def proposal(title: str, prompt: str, every: str, at: str = "", day: str = "", b
     if every == "meeting":
         c["before"] = _before(before)
     c["when"] = when(c)
+    u = [" ".join(str(x).split())[:60] for x in (uses or []) if str(x).strip()][:5]    # what it relies on (shown on the card)
+    if u:
+        c["uses"] = u
     return c
 
 

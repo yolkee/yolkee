@@ -157,7 +157,8 @@ async function askChat(prompt,label){
 /* tap a store, a travel or a food app: a new chat where Yolkee asks first; your answer goes with its question */
 const APP_ASK={store:a=>[`What are you looking for at ${a.name}?`,["Bestsellers","Something under $100","In my size"]],
   travel:a=>[`Where to, and when? I'll search ${a.name}.`,["This weekend","Next month","Cheapest dates"]],
-  food:a=>[`What are you in the mood for? I'll look on ${a.name}.`,["Near me","Something quick","My usual"]]};
+  food:a=>[`What are you in the mood for? I'll look on ${a.name}.`,["Near me","Something quick","My usual"]],
+  routine:()=>["What would you like me to do for you, again and again?",[]]};
 function appChat(a,kind){if(!a)return;const [ask,chips]=APP_ASK[kind](a);
   S.chatCtx={id:a.id,name:a.name,site:a.site||"",ask:`${ask}`,chips};setChat(null);S.chat=null;S.chatNew=true;S.msgs=[];
   nav("#/chat/new");setTimeout(()=>{try{renderChat();}catch{}input.focus();},30);}

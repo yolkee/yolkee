@@ -80,7 +80,15 @@ approval card; the output shows on the card). What a node returns is data, label
 A node that joined with `--sandbox` runs each command in a throwaway Docker container (`packaging/sandbox/`): no
 network, only its workspace folder, not root, read-only, a minute at most. The approval card says so.
 
-Next: screen and input on a node (computer use), its browser, and per-OS capabilities (Apple apps on another Mac).
+Screen and control, for you (not the AI): a Mac node that allowed it there (`python -m yolkee.node screen on`) offers
+`screen.start`, `screen.frame`, `screen.input` and `screen.end`, run with the same code as the main Mac's (`remote.py`)
+and checked against that Mac's own config on every request. Only the page's Show Screen reaches them
+(`/api/nodes/<id>/control/*`), never `/internal/nodes`. Every start, on the main Mac or a node, is your tap confirmed
+with Face ID (or Touch ID on the main Mac); a device without Face ID (a Mac window, a browser elsewhere) asks, and the
+iPhone that has it says Allow. One device at a time, 10 minutes without a touch at most, and a banner with Stop on the
+controlled Mac.
+
+Next: the AI using a node's screen (computer use), its browser, and per-OS capabilities (Apple apps on another Mac).
 
 ## AG-UI: other front ends
 

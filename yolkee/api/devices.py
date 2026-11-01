@@ -1,6 +1,6 @@
-"""Signed-in devices, Face ID, screen view and controlling the Mac. Part of the web app (web.py), as a mixin of WebFrontend."""
+"""Signed-in devices, Face ID, screen view and controlling the Mac (from any of your signed-in devices). Part of the web app (web.py), as a mixin of WebFrontend."""
 from .common import (  # shared with every part of the web app (yolkee/api/common.py)
-    COOKIE, LOCK_IDLE, SESSION_MAX_AGE, asyncio, device_name, json, secrets, subprocess,
+    COOKIE, LOCK_IDLE, SESSION_MAX_AGE, asyncio, device_name, json, log, secrets, subprocess,
     switches, time, web,
 )
 
@@ -222,6 +222,76 @@ class DeviceRoutes:
         return web.json_response({"active": remote.control.active(me), "busy": remote.control.active() and not remote.control.active(me),
                                   "left": remote.control.remaining()})
 
+    def _device_label(self, request: web.Request) -> str:
+        """Who is controlling, as the controlled Mac's banner says it: "Your iPhone", "Your MacBook Air"…"""
+        ua = request.headers.get("User-Agent", "")
+        if "iPad" in ua:
+            return "Your iPad"
+        if "iPhone" in ua:
+            return "Your iPhone"
+        row = self.core.db.session(request.cookies.get(COOKIE, ""))
+        name = str((row["name"] if row else "") or "").replace(" · window", "").strip()
+        if name and not name.startswith(("Mac · ", "Browser")):
+            return f"Your {name}"[:60]
+        return "Your other Mac" if "Macintosh" in ua else "Your PC" if "Windows" in ua else "Your browser"
+
+    async def _control_gate(self, request: web.Request, b: dict, target: str, target_name: str) -> web.Response | None:
+        """Every start of control is a tap by you, confirmed: Face ID on the iPhone that has it (or Touch ID on the
+        main Mac). A device without Face ID (a Mac window, a browser elsewhere) asks, and that iPhone allows it with
+        Face ID; then only the asking device may start, once, within two minutes. None means go ahead."""
+        from .. import remote
+        tok = request.cookies.get(COOKIE, "")
+        if b.get("ask"):
+            st = remote.take_ask(str(b["ask"]), tok, target)
+            if st == "ok":
+                return None
+            if st == "waiting":
+                return web.json_response({"waiting": True, "ask": str(b["ask"])}, status=202)
+            return web.json_response({"error": "Not allowed on your iPhone."}, status=403)
+        row = self.core.db.session(tok)
+        if not self.on_mac(request) and not (row and row["passkey"]) and any(r["passkey"] for r in self.core.db.list_sessions()):
+            device = self._device_label(request)
+            again = any(a["by"] == tok and a["until"] - remote.ASK_TTL > time.time() - 20 for a in remote.ASKS.values())
+            aid = remote.ask_for(tok, target, device, target_name)
+            if again:                                          # tapped twice: one notification is enough
+                return web.json_response({"waiting": True, "ask": aid}, status=202)
+            for q in list(self.clients):                       # the iPhone, if it's open, asks right away
+                if q.qsize() < 200:
+                    q.put_nowait({"type": "control_ask", "task_id": 0})
+            try:
+                await self._notify(self.core.identity.fields().get("name") or "Yolkee",
+                                   f"Allow {device} to control {target_name}?", "/#/mac", tag=f"ask-control-{aid}")
+            except Exception as e:
+                log.info("control ask notification: %s", e)
+            return web.json_response({"waiting": True, "ask": aid}, status=202)
+        err = await self._face_check(request, b, required=True)
+        if err:
+            return web.json_response({"error": err if "Face ID" in err or "confirmed" in err else
+                                      "Controlling a Mac needs Face ID Lock on your iPhone.", "face": True}, status=403)
+        return None
+
+    async def control_asks(self, request: web.Request) -> web.Response:
+        """For the iPhone with Face ID (or the main Mac): devices asking to take control right now."""
+        from .. import remote
+        tok = request.cookies.get(COOKIE, "")
+        row = self.core.db.session(tok)
+        if not (self.on_mac(request) or (row and row["passkey"])):
+            return web.json_response({"asks": []})
+        return web.json_response({"asks": remote.asks_waiting(tok)})
+
+    async def control_allow(self, request: web.Request) -> web.Response:
+        """Allow (with Face ID) or Not Now, for one device's ask. Never your own ask."""
+        from .. import remote
+        b = await request.json() if request.can_read_body else {}
+        yes = b.get("yes") is not False
+        if yes:
+            err = await self._face_check(request, b, required=True)
+            if err:
+                return web.json_response({"error": err, "face": True}, status=403)
+        if not remote.allow(str(b.get("ask", "")), request.cookies.get(COOKIE, ""), yes):
+            return web.json_response({"error": "That ask has ended."}, status=409)
+        return web.json_response({"ok": True})
+
     async def control_start(self, request: web.Request) -> web.Response:
         from .. import remote
         if self.on_mac(request):
@@ -229,18 +299,15 @@ class DeviceRoutes:
         if not switches.get("screen"):
             return web.json_response({"error": "Turn on Screen View first.", "need": "screen"}, status=400)
         b = await request.json() if request.can_read_body else {}
-        err = await self._face_check(request, b, required=True)
-        if err:
-            return web.json_response({"error": err if "Face ID" in err else "Controlling your Mac needs Face ID Lock on this iPhone.",
-                                      "face": True}, status=403)
+        stop = await self._control_gate(request, b, "mac", self.mac_name())
+        if stop is not None:
+            return stop
         if not await asyncio.to_thread(remote.trusted):
             await asyncio.to_thread(remote.ask)
             return web.json_response({"error": "On your Mac, turn on Yolkee in System Settings → Privacy & Security → "
                                                "Accessibility (it just opened there), then try again.", "need": "accessibility"}, status=400)
-        ua = request.headers.get("User-Agent", "")
-        device = "Your iPad" if "iPad" in ua else "Your iPhone" if "iPhone" in ua else "Your phone"
         try:
-            await asyncio.to_thread(remote.control.start, request.cookies.get(COOKIE, ""), device)
+            await asyncio.to_thread(remote.control.start, request.cookies.get(COOKIE, ""), self._device_label(request))
         except remote.RemoteError as e:
             return web.json_response({"error": str(e)}, status=409)
         return web.json_response({"ok": True, "left": remote.control.remaining()})
@@ -262,5 +329,5 @@ class DeviceRoutes:
     async def control_end(self, request: web.Request) -> web.Response:
         from .. import remote
         if remote.control.active(request.cookies.get(COOKIE, "")):
-            await asyncio.to_thread(remote.control.end, "by phone")
+            await asyncio.to_thread(remote.control.end, "by the controlling device")
         return web.json_response({"ok": True})

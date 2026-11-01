@@ -792,7 +792,7 @@ const SPEAK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 // Chat, before the first message: who you're talking to (the shortcuts sit above the field, in one place)
 function chatEmptyHTML(){   // a new chat greets you by name, and asks what a friend who knows you would ask (from memory)
   const A=S.chatCtx;   // opened from a store, a travel or a food app: it asks first, and you just answer
-  if(A)return `<div class="ce ce-app">${siteBadge(A.site,56,A.name)}<p data-opener>${esc(A.ask)}</p><div class="ce-chips">${A.chips.map(c=>`<button class="chip" data-cechip="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`;
+  if(A)return `<div class="ce ce-app">${A.site?siteBadge(A.site,56,A.name):yolkee(64,"happy")}<p data-opener>${esc(A.ask)}</p>${A.chips.length?`<div class="ce-chips">${A.chips.map(c=>`<button class="chip" data-cechip="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}</div>`;
   const op=S.home?.opener||"";
   if(!S.home&&!chatEmptyHTML.asked){chatEmptyHTML.asked=1;api("/api/home").then(j=>{S.home=S.home||j;if(j.opener&&document.querySelector("#msgs .ce"))renderChat();}).catch(()=>{});}
   return `<div class="ce">${yolkee(72,"happy")}<h1>Hi${S.youName?", "+esc(S.youName):""}</h1>${op?`<p data-opener>${esc(op)}</p>`:`<p>What's on your mind?</p>`}</div>`;}

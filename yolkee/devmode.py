@@ -753,14 +753,14 @@ AUTO_NO = re.compile(r"(^|/)(tests?/|conftest\.py$|pytest\.ini$|setup\.cfg$|pypr
                      r"packaging/|security/|\.github/|chrome_ext/|yolkee/api/|"
                      # the parts that keep you safe: a change to them waits for your tap, never installs by itself
                      r"yolkee/(devmode|devtool|runners|gate_mcp|netguard|browser\w*|chrome|web|secret|vault|macauth|"
-                     r"connectors|agent|toolbox|models|taskstate|route|when|identity|privacy|masks|apple_tools|accounts|mailer|report_bug|core|webauthn|pair|remote|perms|"
+                     r"connectors|agent|toolbox|models|taskstate|route|when|identity|privacy|masks|apple_tools|accounts|mailer|report_bug|core|webauthn|pair|remote|node|nodes|perms|"
                      r"healthrecords|siri|config|keychain|logins|wallet|otp|updater|push|start|errors|__main__|__init__|"
                      r"db|messages|calls|textme|files_ops|screen|mirror|money|booking|plugins|friends|providers|feed|localai)\.py$|"
                      r"yolkee/static/sw\.js$)")
 # The page can call every part of Yolkee, so a change to it installs by itself only when none of its new lines reach
 # the parts that keep you safe: approvals, passwords and payments, remote control, other web addresses, code from text.
 UI_FILES = re.compile(r"(^|/)yolkee/static/(page/)?[^/]+\.(html|js|css)$")
-UI_RISKY = re.compile(r"/api/(approvals|vault|logins|wallet|passkey|control|screen|dev|devices|update|mirror|"
+UI_RISKY = re.compile(r"/api/(approvals|vault|logins|wallet|passkey|control|screen|nodes|dev|devices|update|mirror|"
                       r"connectors|accounts|purchases|privacy|perms|send|login|logout)\b|https?://|\beval\s*\(|"
                       r"\bFunction\s*\(|importScripts|document\.cookie|serviceWorker|\.\.\/|webauthn|credentials\.(get|create)")
 

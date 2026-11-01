@@ -28,7 +28,7 @@ LEARNED = "## Learned from you"
 NEVER = re.compile(r"^/api/(login|logins|vault|wallet|passkey|push|devices|setup|start/|control|browser|verify|otp|private|"
                    r"money/(link|plaid|keys|exchange)|plaid|health/(records|portal|apple-export|setup)|insurance/doc|files|uploads|"
                    r"mirror|journal|switch|perms|update|siri|shortcuts|connect|accounts|ai/|localai|usage|snapshot|people/photo|"
-                   r"mac|screen|remote|chunk|identity/export|activity/clear|tasks/\d+/(cancel|stop))")
+                   r"mac|screen|remote|nodes|chunk|identity/export|activity/clear|tasks/\d+/(cancel|stop))")
 SECRET_KEY = re.compile(r"pass|secret|token|card|cvv|cvc|otp|code|pin|ssn|key|account_number|routing", re.I)
 KEEP = ("title", "text", "prompt", "q", "status", "topics", "note", "kind", "name", "birthday", "done", "hidden", "depth",
         "lang", "value", "answer", "why", "times", "days", "place", "start", "end", "add", "remove", "loves", "avoid",

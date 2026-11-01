@@ -408,3 +408,34 @@ def test_a_chat_opened_from_a_store_searches_that_store(net, tmp_path, monkeypat
     assert l1 == "In my size" and f'apps_call(app="{sid}"' in p1 and "only" in p1
     assert f'apps_call(app="{sid}"' in p2                                        # the chat's next message too
     assert p3 == "Hi"                                                             # not a store: nothing added
+
+
+def test_new_routine_is_an_interview(tmp_path, monkeypatch):
+    """New Routine opens a chat: every message there tells the AI to ask what's needed, then offer the card."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from aiohttp.test_utils import TestClient, TestServer
+    from test_core import make_cfg
+    from yolkee.core import Core
+    from yolkee.web import WebFrontend
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    seen = []
+
+    async def go():
+        core = Core(make_cfg(tmp_path))
+        fe = WebFrontend(core)
+
+        async def fake_submit(prompt, *a, **k):
+            seen.append((prompt, k.get("label")))
+            return 1, 0
+        core.submit = fake_submit
+        async with TestClient(TestServer(fe.app)) as c:
+            core.db.add_login_code("c1")
+            await c.post("/api/login", json={"code": "c1"})
+            j = await (await c.post("/api/tasks", headers={"X-Yolkee": "1"}, json={"prompt": "GitHub trending, explained", "new_chat": True, "app": "routine"})).json()
+            await c.post("/api/tasks", headers={"X-Yolkee": "1"}, json={"prompt": "Every morning", "chat_id": j["chat_id"]})
+    asyncio.run(go())
+    (p1, l1), (p2, _) = seen
+    assert l1 == "GitHub trending, explained" and "keep_doing" in p1 and "one short question at a time" in p1
+    assert "keep_doing" in p2

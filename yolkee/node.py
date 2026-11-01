@@ -1,8 +1,9 @@
 """A Yolkee node: run this on another computer (macOS, Linux or Windows) so your Yolkee can use it.
 
-    python -m yolkee.node join https://<your-mac>.<tailnet>.ts.net CODE [--share FOLDER ...] [--allow-run]
+    python -m yolkee.node join https://<your-mac>.<tailnet>.ts.net CODE [--share FOLDER ...] [--allow-run] [--allow-screen]
     python -m yolkee.node run                  stay connected (start it at login to keep it on)
     python -m yolkee.node show                 what this computer allows
+    python -m yolkee.node screen on|off        a Mac: allow your devices to see and control this screen (or stop)
 
 Needs Python 3.10+ and aiohttp (`pip install aiohttp`). Only this file is needed on the node.
 
@@ -15,10 +16,16 @@ This computer decides what it allows, in ~/.yolkee-node/config.json, whatever th
   network, nothing of this computer but its own workspace folder (~/.yolkee-node/workspace, which is also the one
   shared folder), not as root, read-only apart from that folder, and stopped after a minute. Good for letting the AI
   write and run scripts without reaching anything else. The image is packaging/sandbox/Dockerfile (or any you name).
+- `screen` (a Mac only, with Yolkee installed; `screen on` or join with --allow-screen; off unless you say): your own
+  signed-in devices may see this screen and control it, like your main Mac. Each start is your tap on that device,
+  confirmed with Face ID; this Mac shows a banner with a Stop button while it lasts, and it ends after 10 minutes
+  without a touch. Checked again here on every frame and input, so `screen off` stops it at once.
+  The AI can't ask for it: only the Show Screen button can.
 """
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import platform
@@ -80,9 +87,17 @@ def note(line: str) -> None:
         f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line.replace("\n", " ")[:500] + "\n")
 
 
+def screen_allowed(c: dict) -> bool:
+    """This Mac allows screen and control: in the config it started with AND (if there's a file) the file right now,
+    so turning it off here takes effect at once, even while connected."""
+    if sys.platform != "darwin" or not c.get("screen"):
+        return False
+    return not config_file().exists() or bool(load().get("screen"))
+
+
 def caps(c: dict) -> list[str]:
     return ["info"] + (["fs.list", "fs.read"] if c.get("shares") else []) + (["run"] if c.get("allow_run") else []) \
-        + (["sandbox"] if c.get("sandbox") else [])
+        + (["sandbox"] if c.get("sandbox") else []) + (["screen"] if screen_allowed(c) else [])
 
 
 def hello(c: dict) -> dict:
@@ -105,9 +120,52 @@ def _inside(c: dict, path: str) -> Path:
     return p
 
 
+def _remote():
+    try:
+        from yolkee import remote
+        return remote
+    except ImportError:
+        raise PermissionError("Screen and control needs Yolkee installed on this Mac.")
+
+
+def _screen(c: dict, op: str, args: dict) -> str:
+    """Your device sees and controls this Mac (after your confirmed tap on it), with this Mac's own banner and limit."""
+    remote = _remote()
+    if op == "screen.start":
+        if not remote.trusted():
+            remote.ask()
+            raise PermissionError("On this Mac, allow the app running yolkee.node (Terminal or Python) in System "
+                                  "Settings → Privacy & Security → Accessibility, then try again.")
+        from yolkee import screen
+        if not screen.allowed():
+            screen.ask()
+            raise PermissionError("On this Mac, allow the app running yolkee.node in System Settings → Privacy & "
+                                  "Security → Screen Recording, then try again.")
+        remote.control.start("gateway", " ".join(str(args.get("device") or "Your device").split())[:60])
+        return "ok"
+    if op == "screen.end":
+        remote.control.end("by your device")
+        return "ok"
+    if not remote.control.active():
+        raise PermissionError("Control ended on this Mac.")
+    if op == "screen.frame":
+        return base64.b64encode(remote.frame(0.45)).decode()
+    if op == "screen.input":
+        for ev in (args.get("events") or [])[:20]:
+            remote.handle(ev)
+        remote.control.touch()
+        return "ok"
+    raise ValueError(f"Unknown action {op}.")
+
+
 def do(c: dict, op: str, args: dict) -> str:
-    if op not in caps(c):
-        raise PermissionError(f"This computer doesn't allow {op}.")
+    need = "screen" if op.startswith("screen.") else op
+    if need not in caps(c):
+        if need == "screen" and "yolkee.remote" in sys.modules:      # turned off here while on: it ends now
+            sys.modules["yolkee.remote"].control.end("not allowed here any more")
+        raise PermissionError(f"This computer doesn't allow {need}.")
+    if need == "screen":
+        return _screen(c, op, args)
     if op == "info":
         return json.dumps({"os": f"{platform.system()} {platform.release()}", "machine": platform.machine(),
                            "host": socket.gethostname(), "python": platform.python_version(), "shares": c.get("shares", []),
@@ -155,7 +213,8 @@ def do(c: dict, op: str, args: dict) -> str:
 
 
 # ---------------------------------------------------------------------------------------------- link
-async def join(url: str, code: str, shares: list[str], allow_run: bool, sandbox: bool = False, image: str = "") -> dict:
+async def join(url: str, code: str, shares: list[str], allow_run: bool, sandbox: bool = False, image: str = "",
+               allow_screen: bool = False) -> dict:
     import aiohttp
     url = url.rstrip("/")
     if not url.startswith("https://") and not url.startswith("http://127.0.0.1") and not url.startswith("http://localhost"):
@@ -171,7 +230,8 @@ async def join(url: str, code: str, shares: list[str], allow_run: bool, sandbox:
         shares, allow_run = [str(workspace())], True
     c = {"gateway": url, "id": j["id"], "name": j["name"], "key": j["key"],
          "shares": [str(Path(x).expanduser().resolve()) for x in shares], "allow_run": bool(allow_run),
-         "sandbox": bool(sandbox), **({"image": image} if image else {})}
+         "sandbox": bool(sandbox), "screen": bool(allow_screen) and sys.platform == "darwin",
+         **({"image": image} if image else {})}
     save(c)
     note(f"joined {url} as {j['name']}")
     return c
@@ -195,7 +255,8 @@ async def serve_once(c: dict, stop: asyncio.Event | None = None) -> None:
                     continue
                 m = json.loads(msg.data)
                 op, args = str(m.get("op", "")), m.get("args") or {}
-                note(f"{op} {json.dumps(args)[:300]}")
+                if op not in ("screen.frame", "screen.input"):    # what's typed on this screen isn't written down
+                    note(f"{op} {json.dumps(args)[:300]}")
                 try:
                     out = {"id": m.get("id"), "result": await asyncio.to_thread(do, c, op, args)}
                 except Exception as e:
@@ -224,10 +285,12 @@ def main(argv: list[str]) -> int:
     if len(args) >= 3 and args[0] == "join":
         shares = [args[i + 1] for i, a in enumerate(args) if a == "--share" and i + 1 < len(args)]
         image = next((args[i + 1] for i, a in enumerate(args) if a == "--image" and i + 1 < len(args)), "")
-        c = asyncio.run(join(args[1], args[2], shares, "--allow-run" in args, "--sandbox" in args, image))
+        c = asyncio.run(join(args[1], args[2], shares, "--allow-run" in args, "--sandbox" in args, image,
+                             "--allow-screen" in args))
         how = ("in a sandbox: no network, only " + str(workspace())) if c.get("sandbox") else \
             ("allowed (each one asks on your phone)" if c["allow_run"] else "off")
-        print(f"Joined as {c['name']}. Shares: {', '.join(c['shares']) or 'none'}. Commands: {how}.\n"
+        print(f"Joined as {c['name']}. Shares: {', '.join(c['shares']) or 'none'}. Commands: {how}. "
+              f"Screen and control: {'on' if c.get('screen') else 'off'}.\n"
               "Now run: python -m yolkee.node run")
         return 0
     if args == ["run"]:
@@ -239,6 +302,21 @@ def main(argv: list[str]) -> int:
             asyncio.run(run_forever(c))
         except KeyboardInterrupt:
             pass
+        return 0
+    if len(args) == 2 and args[0] == "screen" and args[1] in ("on", "off"):
+        c = load()
+        if not c.get("key"):
+            print("Join first: python -m yolkee.node join URL CODE")
+            return 2
+        if args[1] == "on" and sys.platform != "darwin":
+            print("Screen and control is for a Mac.")
+            return 2
+        c["screen"] = args[1] == "on"
+        save(c)
+        note(f"screen and control turned {args[1]}")
+        print("Screen and control: on. Your devices show Show Screen for this Mac; each start asks you first.\n"
+              "Restart `python -m yolkee.node run` if it's running." if c["screen"] else
+              "Screen and control: off (at once, even while connected).")
         return 0
     if args == ["show"]:
         c = load()
