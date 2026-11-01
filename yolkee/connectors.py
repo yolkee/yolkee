@@ -905,7 +905,7 @@ def _yours(site: str) -> bool:
     return any(s == m or s.endswith("." + m) or m.endswith("." + s) for m in mine if m)
 
 
-def _google_icon(site: str) -> tuple[bytes, str] | None:
+def _google_icon(site: str, least: int = 48) -> tuple[bytes, str] | None:
     """Many big sites turn away anything that isn't a real browser. Google keeps every site's icon; ask it
     (only the site's name is sent, e.g. doordash.com). 404 means it has none."""
     if _yours(site):                            # your own logins and health accounts: Google isn't told you use them
@@ -916,16 +916,20 @@ def _google_icon(site: str) -> tuple[bytes, str] | None:
         st, _, b = _http(u, headers={"User-Agent": BROWSER_UA}, timeout=12)
     except Exception:
         return None
-    if st < 400 and _kind(b) and (_px(b) or 0) >= 48:
+    if st < 400 and _kind(b) and (_px(b) or 0) >= least:
         return b, _kind(b)
     return None
 
 
 def _fetch_icon(site: str) -> tuple[bytes, str] | None:
-    return _fetch_own_icon(site) or _google_icon(site)
+    # a small official icon still beats a letter: many shops turn non-browsers away and only offer a 32 px favicon
+    own = _fetch_own_icon(site, 32)
+    if own and (_px(own[0]) or 64) >= 48:
+        return own
+    return _google_icon(site) or own or _google_icon(site, 32)
 
 
-def _fetch_own_icon(site: str) -> tuple[bytes, str] | None:
+def _fetch_own_icon(site: str, least: int = 48) -> tuple[bytes, str] | None:
     """The site's own icon, the sharpest one it offers: its app manifest icons, its Apple touch icon, then the
     favicon. Tiny icons (that would look blurry) are skipped; then the app shows a letter instead."""
     from . import netguard
@@ -987,7 +991,7 @@ def _fetch_own_icon(site: str) -> tuple[bytes, str] | None:
             return b, _kind(b)
         if not best or px > best[0]:
             best = (px, b, _kind(b))
-    if best and best[0] >= 48:
+    if best and best[0] >= least:
         return best[1], best[2]
     return None
 

@@ -89,3 +89,32 @@ def test_the_four_drives_light_up_when_found(my_drive, tmp_path):
 
 def test_a_meeting_link_typed_without_https():
     assert invites.check_link("zoom", "zoom.us/j/5550001234") == "https://zoom.us/j/5550001234"
+
+
+def test_a_pdf_in_any_drive_opens(my_drive, tmp_path):
+    """Tapping a PDF in Drive opens it (any drive Drive shows, not only Documents/Desktop/Downloads), unsandboxed so
+    Chrome's PDF viewer can draw it; other files keep the sandbox."""
+    import asyncio
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from aiohttp.test_utils import TestClient, TestServer
+    from test_core import make_cfg
+    from yolkee import finder
+    from yolkee.core import Core
+    from yolkee.web import WebFrontend
+
+    async def go():
+        cfg = make_cfg(tmp_path)
+        cfg.allowed_dirs = [tmp_path / "elsewhere"]                    # the drive isn't in the usual folders
+        fe = WebFrontend(Core(cfg))
+        async with TestClient(TestServer(fe.app)) as c:
+            fe.core.db.add_login_code("c1")
+            await c.post("/api/login", json={"code": "c1"})
+            r = await c.get(finder.link_for(str(my_drive / "Lab" / "protocol.pdf")))
+            assert r.status == 200 and "sandbox" not in r.headers["Content-Security-Policy"]
+            r = await c.get(finder.link_for(str(my_drive / "notes.txt")))
+            assert r.status == 200 and "sandbox" in r.headers["Content-Security-Policy"]
+            assert (await c.get(finder.link_for(str(tmp_path / "secret.txt")))).status == 404   # outside: no
+    (tmp_path / "secret.txt").write_text("x")
+    asyncio.run(go())

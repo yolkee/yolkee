@@ -166,14 +166,17 @@ class NewsRoutes:
                 return True
             except ValueError:
                 return False
-        if not path.is_file() or not (inside(cache) or any(inside(d.expanduser().resolve()) for d in self.cfg.allowed_dirs)):
+        from .. import drive                              # iCloud Drive, Dropbox, OneDrive: the folders Drive shows
+        dirs = list(self.cfg.allowed_dirs) + await asyncio.to_thread(drive.folders)
+        if not path.is_file() or not (inside(cache) or any(inside(d.expanduser().resolve()) for d in dirs)):
             return web.Response(status=404, text="Not found.")
         from urllib.parse import quote
         import mimetypes
         typ = mimetypes.guess_type(path.name)[0] or ""
         shown = typ.startswith(("image/", "video/", "audio/")) and typ != "image/svg+xml" or typ in ("application/pdf", "text/plain")
         return web.FileResponse(path, headers={"Cache-Control": "private, max-age=600",          # pages and scripts never run here
-                                               "Content-Disposition": f"{'inline' if shown else 'attachment'}; filename*=UTF-8''{quote(path.name)}"})
+                                               "Content-Disposition": f"{'inline' if shown else 'attachment'}; filename*=UTF-8''{quote(path.name)}",
+                                               **({"Content-Type": typ} if typ else {})})     # known now, for the headers
 
     # ------------------------------------------------------------------ daily briefs and alerts: settings
     async def daily_view(self, request: web.Request) -> web.Response:

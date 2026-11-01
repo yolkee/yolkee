@@ -99,6 +99,14 @@ def kind(name: str, is_dir: bool = False) -> str:
     return next((k for k, ext in KINDS.items() if n.endswith(ext)), "file")
 
 
+def folders() -> list[Path]:
+    """Every drive folder shown in Drive (with the switch on): files in them open from Drive, read-only."""
+    try:
+        return [Path(r["path"]) for r in roots()] if switches.get("drive") else []
+    except Exception:
+        return []
+
+
 def _root(rid: str) -> Path:
     rs = roots()
     r = next((x for x in rs if x["id"] == str(rid)), None) if rid else (rs[0] if rs else None)

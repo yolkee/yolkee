@@ -779,7 +779,9 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         resp.headers["Referrer-Policy"] = "no-referrer"
         resp.headers["X-Frame-Options"] = "DENY"
         if request.path.startswith(("/api/files/", "/api/uploads/", "/api/file/", "/api/health/records/", "/api/report", "/f/")):
-            resp.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+            pdf = (resp.content_type or "") == "application/pdf"     # a sandboxed PDF shows blank in Chrome's viewer
+            resp.headers["Content-Security-Policy"] = ("default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
+                                                       + ("" if pdf else "; sandbox"))
         if request.path in ("/", "/login", "/setup"):
             resp.headers["Content-Security-Policy"] = (
                 "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.plaid.com; style-src 'self' 'unsafe-inline'; "

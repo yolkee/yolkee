@@ -364,6 +364,9 @@ def test_icon_when_the_site_turns_us_away(tmp_path, monkeypatch):
     monkeypatch.setattr(connectors, "_http", fake)
     assert connectors.site_icon("doordash.com")[0] == big
     assert all("Safari" in ua for _, ua in asked)                      # looks like a normal browser to the site
+    small = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (32).to_bytes(4, "big") + b"z" * 300
+    monkeypatch.setattr(connectors, "_http", lambda url, **k: (200, {}, small) if "gstatic.com" in url else (429, {}, b"slow down"))
+    assert connectors.site_icon("shop.example.com")[0] == small        # only a small official icon: still better than a letter
 
 
 def test_keep_login_after_it_worked(tmp_path, monkeypatch):
