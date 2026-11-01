@@ -662,8 +662,8 @@ class Core:
             return False, "This approval was already handled or its content changed. Nothing was sent."
         p = json.loads(a["payload"])
         self._lesson(a, "approved")
-        if a["kind"] in ("private_info", "private_notes", "signin", "purchase", "card", "takeover"):   # the waiting task continues by itself
-            msg = {"private_info": f"Allowed once: {p.get('label', 'private info')}.",
+        if a["kind"] in ("private_info", "private_notes", "signin", "purchase", "card", "takeover", "app_share"):   # the waiting task continues by itself
+            msg = {"private_info": f"Allowed once: {p.get('label', 'private info')}.", "app_share": f"Sent to {p.get('app_name', 'the app')}.",
                    "private_notes": f"Shared your {p.get('label', 'private notes')} for this task.", "signin": "Thanks, continuing.",
                    "purchase": "Approved. Placing the order…", "card": "Thanks, continuing.", "takeover": "Thanks, continuing."}[a["kind"]]
             await self.emit("approval", a["task_id"], approval_id=aid, status="approved", message=msg)
@@ -788,7 +788,7 @@ class Core:
             return True, msg
         msg = ("Left as it is." if a["kind"] in ("calendar_tidy", "add_event", "calendar_change", "files_change", "call", "shortcut") else
                "Not sent." if a["kind"] == "send_message" else
-               "Not allowed." if a["kind"] in ("private_info", "private_notes", "signin", "card") else "OK, I'll leave it." if a["kind"] == "takeover" else "Order not placed." if a["kind"] == "purchase"
+               "Not allowed." if a["kind"] in ("private_info", "private_notes", "signin", "card", "app_share") else "OK, I'll leave it." if a["kind"] == "takeover" else "Order not placed." if a["kind"] == "purchase"
                else f"Approval #{aid} cancelled. The email will not be sent.")
         await self.emit("approval", a["task_id"], approval_id=aid, status="rejected", message=msg)
         return True, msg

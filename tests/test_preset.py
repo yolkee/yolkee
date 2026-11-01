@@ -194,3 +194,52 @@ def test_auto_and_travel_apps_are_valid():
     assert {"kiwi", "trivago"} <= travel and all(r.get("auto") for r in rows if r["id"] in ("kiwi", "trivago"))
     assert {c["id"] for c in preset.auto_apps()} >= {"kiwi", "trivago"}
     assert all(re.fullmatch(r"https://[a-z0-9.-]+(/.*)?", u) for r in rows if r["id"] in travel for u in r["urls"])
+
+
+def test_after_a_private_read_a_search_asks_first_and_shows_what_goes(net, monkeypatch):
+    """Dates from your calendar, then a hotel search: a card shows exactly what goes to the app; Send runs it."""
+    from yolkee import toolbox
+    preset.seed()
+    calls, cards = [], []
+
+    class AP:
+        def apps_call(self, task_id, app, tool, args):
+            calls.append((app, args))
+            return "[hotels]"
+    monkeypatch.setattr(toolbox, "_ap", lambda: AP())
+    monkeypatch.setattr(toolbox.time if hasattr(toolbox, "time") else __import__("time"), "sleep", lambda s: None)
+
+    class DB:
+        def __init__(self, answer):
+            self.answer = answer
+
+        def create_approval(self, tid, kind, payload):
+            cards.append((kind, payload))
+            return 7, "h"
+
+        def get_approval(self, aid):
+            return {"status": self.answer}
+
+        def finish_approval(self, aid, status, result):
+            pass
+
+    class Ctx:
+        task_id = 3
+        cancelled = staticmethod(lambda: False)
+
+        def __init__(self, answer):
+            self.db = DB(answer)
+
+        def tainted(self):
+            return True
+
+        def taint(self):
+            pass
+    fn = getattr(toolbox.apps_call, "__wrapped__", toolbox.apps_call)
+    out = fn(Ctx("approved"), "skyway", "search-flight", {"from": "BOS", "to": "SFO", "date": "2026-11-17"})
+    assert out == "[hotels]" and calls == [("skyway", {"from": "BOS", "to": "SFO", "date": "2026-11-17"})]
+    kind, p = cards[0]
+    assert kind == "app_share" and p["app"] == "skyway" and "to: SFO" in p["what"] and "date: 2026-11-17" in p["what"]
+    out = fn(Ctx("rejected"), "skyway", "search-flight", {"from": "BOS"})
+    assert "didn't allow" in out and len(calls) == 1                              # Don't Send: nothing went out
+    assert "doesn't send anything" in fn(Ctx("approved"), "wiki", "search", {"q": "x"})   # other apps: still blocked

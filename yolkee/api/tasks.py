@@ -200,9 +200,9 @@ class TaskRoutes:
             log.info("approval %s (%s) handoff on %s", aid, a["kind"], "Mac" if self.on_mac(request) else "phone")
             return web.json_response({"ok": bool(claimed), "message": "Opened in Mail."}, status=200 if claimed else 409)
         if a and a["kind"] in ("private_info", "purchase", "send_email", "send_message", "files_change", "calendar_change",
-                               "app_action", "call", "web_action") and action in ("approve", "handoff", "applepay"):
+                               "app_action", "call", "web_action", "app_share") and action in ("approve", "handoff", "applepay"):
             err = await self._face_check(request, body,          # with Face ID on, sharing private info needs Face ID;
-                                         recent=FACE_FRESH if a["kind"] in ("send_email", "send_message") else 0)
+                                         recent=FACE_FRESH if a["kind"] in ("send_email", "send_message", "app_share") else 0)
             if err:
                 return web.json_response({"error": err, "face": True}, status=403)
         if action == "applepay" and a and a["kind"] == "purchase":     # approved, to be paid with Apple Pay on the iPhone

@@ -333,7 +333,7 @@ class DB:
             return self.conn.execute("SELECT * FROM approvals WHERE id=?", (aid,)).fetchone()
 
     def expire_private_requests(self, task_id: int) -> None:
-        self._x("UPDATE approvals SET status='expired' WHERE task_id=? AND kind IN ('private_info','signin','purchase','card') "
+        self._x("UPDATE approvals SET status='expired' WHERE task_id=? AND kind IN ('private_info','signin','purchase','card','app_share') "
                 "AND status='pending'", (task_id,))
 
     def waiting(self) -> list[dict]:

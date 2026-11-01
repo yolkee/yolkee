@@ -338,6 +338,11 @@ function card(a,from){
       <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>${done?`Private · ${tag}`:"Private"}</div>
       <div class="body"><b>Share your ${esc(p.label)}?</b>${p.reason?`<br><span style="color:var(--label2)">${esc(p.reason)}</span>`:""}</div>
       ${done?"":`<div class="acts"><button class="no" data-act="reject">Not Now</button><button data-act="always">Always</button><button class="go" data-act="approve">Allow</button></div>`}</div>`;}
+  if(a.kind==="app_share"){const p=a.payload,done=a.status!=="pending",tag={approved:"Sent",used:"Sent",rejected:"Not sent",expired:"Expired"}[a.status]||"";   // after a private read: exactly what goes to the app
+    return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="app_share">
+      <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h12M12 6l6 6-6 6"/></svg>${esc(p.app_name)}${done?` · ${tag}`:""}</div>
+      <div class="body"><b>Send this to ${esc(p.app_name)}?</b>${(p.what||[]).map(x=>`<br><span style="color:var(--label2)">${esc(x)}</span>`).join("")}</div>
+      ${done?"":`<div class="acts"><button class="no" data-act="reject">Don't Send</button><button class="go" data-act="approve">Send</button></div>`}</div>`;}
   if(a.kind==="private_info"){const p=a.payload,done=a.status!=="pending",tag={approved:"Allowed",used:"Allowed",rejected:"Not allowed",expired:"Expired"}[a.status]||"";
     return `<div class="card ${done?"done":""}" data-aid="${a.id}" data-hash="${a.hash}" data-kind="private_info">
       <div class="head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>${done?`Private · ${tag}`:"Private"}</div>
@@ -433,7 +438,7 @@ function bindCards(root, after){
       if(kind==="takeover") return go();
       if(kind.startsWith("friend_")) return act==="pick"?go({slot:+b.dataset.slot}):go();
       if(kind==="private_notes") return act==="always"?post(`/api/approvals/${aid}/always`,{hash}).then(j=>{toast(j.message||"Shared",true);after?.();loadState();}).catch(e=>toast(e.message)):go();
-      if(kind==="private_info"||kind==="app_action"||kind==="add_event"||kind==="calendar_tidy"||kind==="calendar_change"||kind==="files_change"||kind==="send_message"||kind==="shortcut"||kind==="money_check") return go();
+      if(kind==="private_info"||kind==="app_share"||kind==="app_action"||kind==="add_event"||kind==="calendar_tidy"||kind==="calendar_change"||kind==="files_change"||kind==="send_message"||kind==="shortcut"||kind==="money_check") return go();
       if(kind==="signin"){
         if(act==="signin"){const all=[...(S.msgs||[]).flatMap(m=>m.approvals||[])];const a=all.find(x=>String(x.id)===aid)||{id:+aid,hash,payload:{site:c.querySelector(".head").textContent.split(" · ")[0]}};return loginCard({site:(a.payload||{}).site||"",url:(a.payload||{}).url||"",aid:a.status==="pending"?a.id:0,hash:a.hash,task:a.task_id||0});}
         return go();}
