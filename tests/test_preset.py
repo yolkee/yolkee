@@ -373,3 +373,38 @@ def test_the_food_page_gets_its_apps(food, monkeypatch):
     preset.seed()
     r = asyncio.run(HealthRoutes.food_view(None, None))
     assert [a["id"] for a in json.loads(r.body)["apps"]] == ["tabletop"]
+
+
+def test_a_chat_opened_from_a_store_searches_that_store(net, tmp_path, monkeypatch):
+    """Tap a store, say "In my size": the AI is told to search that store's own catalog (and keeps that for the chat's
+    next messages); your bubble shows only what you said."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from aiohttp.test_utils import TestClient, TestServer
+    from test_core import make_cfg
+    from yolkee.core import Core
+    from yolkee.web import WebFrontend
+    preset.seed()
+    sid = next(s["id"] for s in stores.listing() if s["connected"])
+    seen = []
+
+    async def go():
+        core = Core(make_cfg(tmp_path))
+        fe = WebFrontend(core)
+
+        async def fake_submit(prompt, *a, **k):
+            seen.append((prompt, k.get("label")))
+            return 1, 0
+        core.submit = fake_submit
+        async with TestClient(TestServer(fe.app)) as c:
+            core.db.add_login_code("c1")
+            await c.post("/api/login", json={"code": "c1"})
+            j = await (await c.post("/api/tasks", headers={"X-Yolkee": "1"}, json={"prompt": "In my size", "new_chat": True, "app": sid})).json()
+            await c.post("/api/tasks", headers={"X-Yolkee": "1"}, json={"prompt": "Shoes", "chat_id": j["chat_id"]})
+            await c.post("/api/tasks", headers={"X-Yolkee": "1"}, json={"prompt": "Hi", "new_chat": True, "app": "wiki"})
+    asyncio.run(go())
+    (p1, l1), (p2, _), (p3, _) = seen
+    assert l1 == "In my size" and f'apps_call(app="{sid}"' in p1 and "only" in p1
+    assert f'apps_call(app="{sid}"' in p2                                        # the chat's next message too
+    assert p3 == "Hi"                                                             # not a store: nothing added

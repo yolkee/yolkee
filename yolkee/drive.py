@@ -99,6 +99,22 @@ def kind(name: str, is_dir: bool = False) -> str:
     return next((k for k, ext in KINDS.items() if n.endswith(ext)), "file")
 
 
+def allow_cloud_downloads() -> bool:
+    """Let this process bring a file down from iCloud Drive (or another cloud drive) when it reads one that's only in
+    the cloud. macOS refuses that to background programs by default ("Resource deadlock avoided", errno 11), which
+    is why Finder opens such a file and Yolkee couldn't. Apple's own switch, for this process only."""
+    import ctypes
+    import sys
+    if sys.platform != "darwin":
+        return False
+    try:
+        libc = ctypes.CDLL(None)
+        # IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES = 3, IOPOL_SCOPE_PROCESS = 0, IOPOL_MATERIALIZE_DATALESS_FILES_ON = 2
+        return libc.setiopolicy_np(3, 0, 2) == 0
+    except (OSError, AttributeError):
+        return False
+
+
 def folders() -> list[Path]:
     """Every drive folder shown in Drive (with the switch on): files in them open from Drive, read-only."""
     try:

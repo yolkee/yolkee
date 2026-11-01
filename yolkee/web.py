@@ -545,6 +545,9 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         self._later(41, lambda: (_context.loop(self.core)))
         identity_mod_own = __import__("yolkee.identity", fromlist=["own_contact"]).own_contact
         self._later(5, lambda: asyncio.to_thread(identity_mod_own))   # your phone/email from this Mac, ready for forms
+        from . import drive as _drive                      # files only in iCloud open from Drive (macOS downloads them)
+        if not os.environ.get("PYTEST_CURRENT_TEST"):
+            log.info("cloud drive downloads: %s", "on" if _drive.allow_cloud_downloads() else "not available")
         try:                                     # the Chrome extension folder, always current with this version
             from . import chrome as _chrome
             _chrome.make_folder(self.cfg.web_port)

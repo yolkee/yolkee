@@ -146,3 +146,18 @@ def test_a_pdf_opens_as_pages_inside_yolkee(my_drive, tmp_path, monkeypatch):
             assert (await c.get(link + "?page=3")).status == 404
             assert (await c.get(finder.link_for(str(my_drive / "notes.txt")) + "?page=1")).status == 200   # not a PDF: the file
     asyncio.run(go())
+
+
+def test_files_only_in_the_cloud_can_be_opened(monkeypatch):
+    """macOS refuses to bring an iCloud-only file down for a background program unless it asks (errno 11)."""
+    import ctypes
+    import sys
+    calls = []
+
+    class Libc:
+        def setiopolicy_np(self, *a):
+            calls.append(a)
+            return 0
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(ctypes, "CDLL", lambda name: Libc())
+    assert drive.allow_cloud_downloads() and calls == [(3, 0, 2)]
