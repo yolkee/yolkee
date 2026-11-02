@@ -17,9 +17,11 @@ import json
 import logging
 import re
 import secrets
+import shutil
 import threading
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from . import switches
 
@@ -138,7 +140,7 @@ def add(title: str, prompt: str, every: str, chat_id: int, at: str = "", day: st
         day = DAYS[datetime.fromtimestamp(now or time.time()).weekday()]
     h, m = _at(at)
     j = {"id": secrets.token_hex(4), "title": title, "prompt": prompt, "every": every, "at": f"{h:02d}:{m:02d}",
-         "day": day if every == "weekly" else "", "chat_id": int(chat_id or 0), "on": True,
+         "day": day if every == "weekly" else "", "chat_id": int(chat_id or 0), "from_chat": int(chat_id or 0), "on": True,
          "created": now or time.time(), "last_at": 0, "last_task": 0, "last": "", "runs": 0,
          **_settings(notify, act), "hist": []}
     if every == "meeting":
@@ -222,6 +224,23 @@ def wrap(j: dict, extra: str = "") -> str:
     return (j["prompt"] + (f"\n{extra}" if extra else "")
             + f"\n\n(This is my routine “{j['title']}”, {when(j).lower()}.{past} {ACT_LINE[s['act']]} Sending, buying, "
               f"paying or deleting always comes to me as an approval card. {end})")
+
+
+def bring_files(work_root, j: dict, cid: int) -> list[str]:
+    """Runs land in your one Chat, but a routine may lean on a file from the chat it was made in ("use the template in
+    the chat folder"): each file its words name comes along into the run's folder, newer copies replacing older."""
+    src = Path(work_root) / "chats" / f"chat-{int(j.get('from_chat') or 0):04d}"
+    dst = Path(work_root) / "chats" / f"chat-{int(cid):04d}"
+    if not work_root or not j.get("from_chat") or int(j["from_chat"]) == int(cid) or not src.is_dir():
+        return []
+    took = []
+    for f in src.iterdir():
+        if (f.is_file() and not f.name.startswith(".") and f.name in j.get("prompt", "") and f.stat().st_size < 20 << 20
+                and not ((dst / f.name).exists() and (dst / f.name).stat().st_mtime >= f.stat().st_mtime)):
+            dst.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, dst / f.name)
+            took.append(f.name)
+    return took
 
 
 def quiet(text: str) -> bool:
@@ -321,6 +340,10 @@ async def _tick(core, notify, now: float | None = None) -> None:
                 update(j["id"], seen=(seen + [_meeting_key(evs[0])])[-50:])
                 extra = _meeting_line(evs[0])
         cid = reach.main_chat(core.db)                          # every run lands in your one Chat (older routines too)
+        try:
+            bring_files(getattr(core.cfg, "work_root", None) or "", j, cid)
+        except OSError as e:
+            log.warning("routine %s: files from its chat didn't come along: %s", j["id"], e)
         try:
             tid, _ = await core.submit(wrap(j, extra), "job", core.cfg.allowed_user_id or 0, thread_id=cid,
                                        label=j["title"])
