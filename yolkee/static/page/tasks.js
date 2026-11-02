@@ -133,7 +133,7 @@ document.addEventListener("click",async e=>{const c=e.target.closest?.("[data-rt
   let card;try{card=JSON.parse(c.dataset.rt);}catch{return;}
   const notify=c.querySelector("[data-rcn].on")?.dataset.rcn||"important",act=c.querySelector("[data-rca].on")?.dataset.rca||"ask";
   go.disabled=true;
-  try{const r=await post("/api/jobs",{...card,notify,act,now:false});(S.rtMade=S.rtMade||{})[c.dataset.rtc+":"+card.title]=1;
+  try{const r=await post("/api/jobs",{...card,notify,act,now:false,from_task:c.dataset.rtc});(S.rtMade=S.rtMade||{})[c.dataset.rtc+":"+card.title]=1;
     S.jobsAll=[...(S.jobsAll||[]),r.job||{title:card.title,prompt:card.prompt}];
     c.classList.add("made");c.querySelector(".rt-check")?.remove();go.outerHTML=`<button class="fm-go rt-done" data-rtopen>${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}Created</button>`;toast("Created",true);}
   catch(err){toast(err.message);go.disabled=false;}});

@@ -133,14 +133,14 @@ def proposal(title: str, prompt: str, every: str, at: str = "", day: str = "", b
 
 
 def add(title: str, prompt: str, every: str, chat_id: int, at: str = "", day: str = "", now: float | None = None,
-        notify: str = "", act: str = "", before=None) -> dict:
+        notify: str = "", act: str = "", before=None, from_chat: int = 0) -> dict:
     title, prompt = _clean(title, prompt, every)
     day = (day or "").strip().lower()[:3]
     if every == "weekly" and day not in DAYS:
         day = DAYS[datetime.fromtimestamp(now or time.time()).weekday()]
     h, m = _at(at)
     j = {"id": secrets.token_hex(4), "title": title, "prompt": prompt, "every": every, "at": f"{h:02d}:{m:02d}",
-         "day": day if every == "weekly" else "", "chat_id": int(chat_id or 0), "from_chat": int(chat_id or 0), "on": True,
+         "day": day if every == "weekly" else "", "chat_id": int(chat_id or 0), "from_chat": int(from_chat or chat_id or 0), "on": True,
          "created": now or time.time(), "last_at": 0, "last_task": 0, "last": "", "runs": 0,
          **_settings(notify, act), "hist": []}
     if every == "meeting":
@@ -226,21 +226,50 @@ def wrap(j: dict, extra: str = "") -> str:
               f"paying or deleting always comes to me as an approval card. {end})")
 
 
-def bring_files(work_root, j: dict, cid: int) -> list[str]:
-    """Runs land in your one Chat, but a routine may lean on a file from the chat it was made in ("use the template in
-    the chat folder"): each file its words name comes along into the run's folder, newer copies replacing older."""
-    src = Path(work_root) / "chats" / f"chat-{int(j.get('from_chat') or 0):04d}"
-    dst = Path(work_root) / "chats" / f"chat-{int(cid):04d}"
-    if not work_root or not j.get("from_chat") or int(j["from_chat"]) == int(cid) or not src.is_dir():
+def folder(jid: str) -> Path:
+    """A routine's own folder (~/Yolkee/routines/<id>): the files it leans on, and in made/ what its runs made.
+    Clearing chats removes their folders, never this one."""
+    return switches.home() / "routines" / jid
+
+
+def _copy_newer(f: Path, dst: Path) -> bool:
+    if (dst / f.name).exists() and (dst / f.name).stat().st_mtime >= f.stat().st_mtime:
+        return False
+    dst.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(f, dst / f.name)
+    return True
+
+
+def keep_files(work_root, j: dict) -> list[str]:
+    """Each file the routine's words name ("use the template in the chat folder"), from the chat it was made in, kept
+    in its own folder: so a run still finds it after that chat is cleared. Newer copies replace older."""
+    src = Path(work_root or "") / "chats" / f"chat-{int(j.get('from_chat') or 0):04d}"
+    if not work_root or not j.get("from_chat") or not src.is_dir():
         return []
-    took = []
-    for f in src.iterdir():
-        if (f.is_file() and not f.name.startswith(".") and f.name in j.get("prompt", "") and f.stat().st_size < 20 << 20
-                and not ((dst / f.name).exists() and (dst / f.name).stat().st_mtime >= f.stat().st_mtime)):
-            dst.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(f, dst / f.name)
-            took.append(f.name)
-    return took
+    return [f.name for f in src.iterdir()
+            if f.is_file() and not f.name.startswith(".") and f.name in j.get("prompt", "") and f.stat().st_size < 20 << 20
+            and _copy_newer(f, folder(j["id"]))]
+
+
+def bring_files(work_root, j: dict, cid: int) -> list[str]:
+    """Runs land in your one Chat: the files the routine keeps come along into the run's folder."""
+    keep_files(work_root, j)
+    own = folder(j["id"])
+    if not work_root or not own.is_dir():
+        return []
+    dst = Path(work_root) / "chats" / f"chat-{int(cid):04d}"
+    return [f.name for f in own.iterdir() if f.is_file() and not f.name.startswith(".") and _copy_newer(f, dst)]
+
+
+def keep_made(j: dict, t: dict) -> list[str]:
+    """What a run made (the day's brief), kept in the routine's made/ folder: it outlives the chat it landed in."""
+    try:
+        wd, names = Path(t.get("workdir") or ""), json.loads(t.get("files") or "[]")
+    except (TypeError, ValueError):
+        return []
+    made = folder(j["id"]) / "made"
+    return [n for n in names if t.get("workdir") and (wd / n).is_file() and not Path(n).name.startswith(".")
+            and _copy_newer(wd / n, made)]
 
 
 def quiet(text: str) -> bool:
@@ -313,6 +342,10 @@ async def _tick(core, notify, now: float | None = None) -> None:
             t = dict(t) if t else None
             if t and t["status"] in ("done", "awaiting_approval", "failed"):
                 update(j["id"], told=True, **_record(j, t))
+                try:
+                    keep_made(j, t)
+                except OSError as e:
+                    log.warning("routine %s: what it made wasn't kept: %s", j["id"], e)
                 if t["status"] == "awaiting_approval" or (t["status"] == "done" and not quiet(t.get("result"))):
                     update(j["id"], new_at=time.time())          # a dot on Routines until you've seen it (tabnews.py)
                 if tell(j, t):

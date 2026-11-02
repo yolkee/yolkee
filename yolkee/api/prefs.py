@@ -157,12 +157,17 @@ class PrefsRoutes:
         b = await request.json()
         from .. import reach
         cid = reach.main_chat(self.core.db)                 # its runs land in your one Chat
+        t = self.core.db.get_task(int(b["from_task"])) if str(b.get("from_task", "")).isdigit() else None
         try:
             j = jobs.add(str(b.get("title", "")), str(b.get("prompt", "")), str(b.get("every", "")), cid,
                          str(b.get("at", "")), str(b.get("day", "")), notify=str(b.get("notify", "")),
-                         act=str(b.get("act", "")), before=b.get("before"))
+                         act=str(b.get("act", "")), before=b.get("before"), from_chat=(t["thread_id"] if t else 0) or cid)
         except ValueError as e:
             return web.json_response({"error": str(e)}, status=400)
+        try:
+            jobs.keep_files(getattr(getattr(self.core, "cfg", None), "work_root", None), j)   # kept while that chat is here
+        except OSError:
+            pass
         if b.get("now", True):                              # the first one right away, so you see it working
             jobs.update(j["id"], next_at=0)
             asyncio.create_task(jobs.tick(self.core, self._notify))

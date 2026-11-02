@@ -267,14 +267,24 @@ def test_after_a_private_read_the_routine_card_still_comes_but_asks_to_check():
     assert "check" not in plain and flagged["check"] is True and flagged["prompt"] == plain["prompt"]
 
 
-def test_a_file_from_the_chat_it_was_made_in_comes_along(home, tmp_path):
+def test_a_file_from_the_chat_it_was_made_in_outlives_that_chat(home, tmp_path):
+    import shutil
     work = tmp_path / "work"
     made = work / "chats" / "chat-0027"
     made.mkdir(parents=True)
     (made / "poster-template.html").write_text("<h1>layout</h1>")
     (made / "notes.txt").write_text("not named")
-    j = jobs.add("Daily poster", "Use poster-template.html from the chat folder as the layout", "daily", 27, "06:00")
+    j = jobs.add("Daily poster", "Use poster-template.html from the chat folder as the layout", "daily", 16, "06:00",
+                 from_chat=27)
+    assert jobs.keep_files(work, j) == ["poster-template.html"]                 # kept when the routine is made
+    shutil.rmtree(made)                                                         # then you clear that chat
     assert jobs.bring_files(work, j, 16) == ["poster-template.html"]
     assert (work / "chats" / "chat-0016" / "poster-template.html").read_text() == "<h1>layout</h1>"
     assert not (work / "chats" / "chat-0016" / "notes.txt").exists()          # only what its words name
-    assert jobs.bring_files(work, j, 16) == [] and jobs.bring_files(work, j, 27) == []   # already there; same chat
+    assert jobs.bring_files(work, j, 16) == []                                  # already there
+    run = work / "chats" / "chat-0016"
+    (run / "poster-2026-11-02.html").write_text("<h1>today</h1>")
+    assert jobs.keep_made(j, {"workdir": str(run), "files": '["poster-2026-11-02.html"]'}) == ["poster-2026-11-02.html"]
+    shutil.rmtree(run)                                                          # the one Chat is cleared too
+    assert (jobs.folder(j["id"]) / "made" / "poster-2026-11-02.html").read_text() == "<h1>today</h1>"
+    assert jobs.bring_files(work, j, 30) == ["poster-template.html"]           # a new Chat still gets the template
