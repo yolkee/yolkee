@@ -59,10 +59,13 @@ async function loadTasks(){
     r.classList.toggle("off",!s.checked);try{await post(path,{op:s.checked?"resume":"pause"});loadTasks();}
     catch(e){toast(e.message);s.checked=!s.checked;r.classList.toggle("off",!s.checked);}};};
   el.querySelectorAll("[data-job]").forEach(r=>{const j=J.find(x=>x.id===r.dataset.job);
-    r.onclick=e=>{if(e.target.closest("[data-jsw]"))return;taskMenu(j);};flip(r,"/api/jobs/"+j.id);});
+    r.onclick=e=>{if(e.target.closest("[data-jsw]"))return;rtChat(j);};flip(r,"/api/jobs/"+j.id);});
   const lr=el.querySelector("[data-letter]");if(lr){lr.onclick=e=>{if(e.target.closest("[data-jsw]"))return;dailySheet();};flip(lr,"/api/jobs/letter");}
   el.querySelectorAll("[data-wstop]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await del("/api/watches/"+b.dataset.wstop);loadTasks();}catch(e){toast(e.message);b.disabled=false;}});
 }
+// A routine is a conversation: its runs land in its own chat, and what you tell it there goes into its Memory
+async function rtChat(j){try{const r=await post("/api/jobs/"+j.id,{op:"chat"});const cid=r.job?.chat_id;if(!cid)return;
+  S.jobsAll=(S.jobsAll||[]).map(x=>x.id===j.id?{...x,...r.job}:x);S.jobsAt=Date.now();setChat(cid);nav("#/chat/"+cid);}catch(e){toast(e.message);}}
 function nextAt(at){const [h,m]=(at||"08:00").split(":").map(Number),d=new Date();d.setHours(h,m,0,0);if(d<=new Date())d.setDate(d.getDate()+1);return d/1000;}
 const rtSeg=(id,opts,cur,attr)=>`<div class="seg rt-seg"${id?` id="${id}"`:""}>${opts.map(([k,l])=>`<button type="button" data-${attr}="${k}" class="${k===cur?"on":""}">${esc(l)}</button>`).join("")}</div>`;
 // A routine's details: when it runs, Run Now, Notify and Can act (a tap saves), what it does, and how its runs went
@@ -74,15 +77,19 @@ function taskMenu(j){if(!j)return;
     <div class="section"><h3>Notify</h3>${rtSeg("rtN",RT_NOTIFY,j.notify||"important","rn")}</div>
     <div class="section"><h3>Can Act</h3>${rtSeg("rtA",RT_ACT,j.act||"ask","ra")}</div>
     <div class="section"><h3>What</h3><div class="list"><div class="row rt-what"><span class="txt">${esc(j.prompt||"")}</span></div></div></div>
+    <div class="section"><h3>Memory</h3><div class="list" id="rtMem">${(j.memory||[]).length?(j.memory||[]).slice().reverse().map(m=>`<div class="row rt-m ${m.check?"rt-wait":""}"><span class="txt">${esc(m.text)}</span>${m.check?`<button class="pill-btn fill" data-mkeep="${esc(m.id)}">Keep</button>`:""}<button class="rt-mx" data-mdel="${esc(m.id)}" aria-label="Forget">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`).join(""):`<div class="row"><span class="txt"><small>Tell it in its chat how to do better</small></span></div>`}</div></div>
     ${hist.length?`<div class="section"><h3>History</h3><div class="list">${hist.map(h=>`<div class="row rt-h ${h.ok?"":"rt-fail"}"><span class="rt-hk">${h.ok?"✓":"⚠"}</span><span class="txt"><b>${esc(day(h.at))}</b><small>${esc(h.line)}</small></span></div>`).join("")}</div></div>`:""}
     <div class="section"><div class="list"><button class="row tap" id="rtDel"><span class="txt"><b style="color:var(--red)">Delete Routine</b></span></button></div></div>`,
     onOpen:(el,close)=>{
       const rb=el.querySelector("#rtRun");rb.onclick=async()=>{rb.disabled=true;
-        try{await post("/api/jobs/"+j.id,{op:"run"});toast("Running · results in Chat",true);close();}catch(e){toast(e.message);rb.disabled=false;}};
+        try{await post("/api/jobs/"+j.id,{op:"run"});toast("Running",true);close();rtChat(j);}catch(e){toast(e.message);rb.disabled=false;}};
       const pick=(attr,key)=>el.querySelectorAll(`[data-${attr}]`).forEach(b=>b.onclick=async()=>{const was=j[key];
         el.querySelectorAll(`[data-${attr}]`).forEach(x=>x.classList.toggle("on",x===b));j[key]=b.dataset[attr];
         try{await post("/api/jobs/"+j.id,{op:"set",[key]:j[key]});loadTasks();}catch(e){toast(e.message);j[key]=was;}});
       pick("rn","notify");pick("ra","act");
+      el.querySelectorAll("[data-mdel],[data-mkeep]").forEach(b=>b.onclick=async()=>{const keep=!!b.dataset.mkeep;b.disabled=true;
+        try{const r=await post("/api/jobs/"+j.id,{op:keep?"keep":"forget",mid:b.dataset.mkeep||b.dataset.mdel});j.memory=r.job?.memory||[];
+          const row=b.closest(".rt-m");if(keep){row.classList.remove("rt-wait");b.remove();}else row.remove();loadTasks();}catch(e){toast(e.message);b.disabled=false;}});
       el.querySelector("#rtDel").onclick=()=>actionSheet({title:`Delete “${j.title}”?`,actions:[   // can't come back: one confirm
         {label:"Delete",style:"destructive",fn:async()=>{try{await del("/api/jobs/"+j.id);close();loadTasks();}catch(e){toast(e.message);}}},
         {label:"Cancel",style:"cancel"}]});},
@@ -137,8 +144,8 @@ document.addEventListener("click",async e=>{const c=e.target.closest?.("[data-rt
     S.jobsAll=[...(S.jobsAll||[]),r.job||{title:card.title,prompt:card.prompt}];
     c.classList.add("made");c.querySelector(".rt-check")?.remove();go.outerHTML=`<button class="fm-go rt-done" data-rtopen>${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}Created</button>`;toast("Created",true);}
   catch(err){toast(err.message);go.disabled=false;}});
-/* an older routine's own chat (from before runs went to the one Chat): a header that says it's a routine, with Run
-   Now; each run is a small line in the middle instead of a message from you. The one Chat never gets this header. */
+/* a routine's own chat: a header that says it's a routine, with Run Now and its Memory (⋯); each run is a small line
+   in the middle instead of a message from you. The one Chat never gets this header. */
 S.jobsAll=null;S.jobsAt=0;
 function jobOf(cid){if(!cid)return null;if(Date.now()-S.jobsAt>60000&&!S.jobsBusy){S.jobsBusy=true;
     api("/api/jobs").then(j=>{const had=JSON.stringify(S.jobsAll);S.jobsAll=j.jobs||[];S.jobsAt=Date.now();if(had!==JSON.stringify(S.jobsAll)&&tab()==="chat")renderChat();}).catch(()=>{}).finally(()=>{S.jobsBusy=false;});}
@@ -152,6 +159,7 @@ function taskHead(j){const nx=j.next_at?new Date(j.next_at*1000):null,today=nx&&
 function bindTaskHead(el,j){const r=el.querySelector("[data-tkrun]");if(r)r.onclick=async()=>{r.disabled=true;try{await post("/api/jobs/"+j.id,{op:"run"});toast("Starting",true);S.jobsAt=0;setTimeout(()=>loadChat(),1500);}catch(e){toast(e.message);}r.disabled=false;};
   const m=el.querySelector("[data-tkmore]");if(m)m.onclick=()=>actionSheet({title:j.title,actions:[
     {label:j.on?"Pause":"Resume",fn:async()=>{try{await post("/api/jobs/"+j.id,{op:j.on?"pause":"resume"});S.jobsAt=0;jobOf(j.chat_id);}catch(e){toast(e.message);}}},
+    {label:"Details & Memory",fn:()=>taskMenu((S.jobsAll||[]).find(x=>x.id===j.id)||j)},
     {label:"All Routines",fn:()=>nav("#/tasks")},
     {label:"Stop for Good",style:"destructive",fn:async()=>{try{await del("/api/jobs/"+j.id);S.jobsAt=0;S.jobsAll=(S.jobsAll||[]).filter(x=>x.id!==j.id);renderChat();}catch(e){toast(e.message);}}},
     {label:"Cancel",style:"cancel"}]});}

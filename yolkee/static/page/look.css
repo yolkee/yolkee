@@ -497,6 +497,8 @@ button.sh-card .sh-when small{white-space:normal;display:-webkit-box;-webkit-lin
 .rt-seg{margin:6px 16px 4px}
 .me-box .rt-seg{margin:0}
 .rt-what .txt{font-size:var(--t-subhead);color:var(--label2);white-space:pre-wrap}
+.rt-m{gap:8px}.rt-m .txt{font-size:var(--t-subhead);white-space:pre-wrap}.rt-m.rt-wait .txt{color:var(--label2)}
+.rt-mx{flex:none;width:28px;height:28px;border:0;border-radius:50%;background:var(--fill,rgba(120,120,128,.12));color:var(--label2);display:grid;place-items:center;cursor:pointer}.rt-mx svg{width:13px;height:13px}
 .rt-h{min-height:56px}.rt-hk{flex:none;width:22px;text-align:center;font-weight:700;color:var(--green,#34c759)}
 .rt-h.rt-fail .rt-hk{color:var(--orange,#ff9f0a)}
 .rt-h .txt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

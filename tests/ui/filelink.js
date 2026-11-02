@@ -25,6 +25,6 @@ const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
   ok(!web.prevented&&!(web.w.__p||[]).some(x=>x[0].endsWith("/api/share-link")),"in a browser the file opens as before");
   for(const u of ["yolkee://app/#/chat","http://127.0.0.1:8787/#/chat"]){
     const pg=await run(u,"/api/files/12/poster.html"),f=pg.w.document.querySelector(".sheet iframe.html-view");
-    ok(pg.prevented&&f&&f.getAttribute("sandbox")===""&&/Daily Poster/.test(f.srcdoc)&&!(pg.w.__p||[]).length,`a web page opens in a sandboxed sheet (${u.split(":")[0]})`);
+    ok(pg.prevented&&f&&f.getAttribute("sandbox")==="allow-same-origin"&&/Daily Poster/.test(f.srcdoc)&&!(pg.w.__p||[]).length,`a web page opens in a sandboxed sheet (${u.split(":")[0]})`);
     ok(pg.w.document.querySelector(".sheet-nav b")?.textContent==="poster.html","…titled with its name");}
   console.log(errs.length?`FAIL (${errs.length})`:"PASS");process.exit(errs.length?1:0);})();

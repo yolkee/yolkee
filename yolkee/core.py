@@ -605,6 +605,8 @@ class Core:
         n = 0
         from . import devmode
         dev = set(devmode.dev_chats())               # Developer requests aren't chats: they stay in the Developer tab
+        from . import jobs
+        dev |= {int(j["chat_id"]) for j in jobs.items() if j.get("own") and j.get("chat_id")}   # nor a routine's own chat
         for c in self.db.list_chats():
             if c["id"] in dev:
                 continue

@@ -52,7 +52,8 @@ Yolkee keeps memory, task state and permissions; a model only understands and pr
     and what would they want next (offer it, or do it if rule 9 allows). Both stay inside rules 1, 2 and 4. The
     agent's side is in `prompts.system_prompt` (CONTEXT FIRST, BE PROACTIVE).
 11. **One way to reach the person (`reach.py`).** What Yolkee has to say or ask is a message in the one Chat
-    (`reach.main_chat`), never a new conversation. What's true right now is on Home. A phone notification only when
+    (`reach.main_chat`), never a new conversation. The one exception is a routine: it has its own chat, where its
+    runs land and where what the person teaches it goes into its Memory (`jobs.own_chat`, `routine_remember`). What's true right now is on Home. A phone notification only when
     it's worth interrupting: every one goes through `_notify` (the `reach.Gate`: time-bound ones always, the rest
     wait out the night, a few a day, no repeats, in the person's language). Memory is summed up, not just listed:
     `digest.py` rewrites the About-you summary each night while the Mac is idle.

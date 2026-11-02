@@ -1409,11 +1409,53 @@ def keep_doing(ctx: Ctx, title: str, prompt: str, every: str, at: str = "", day:
 
 @tool("read", "web", say="Check your tasks")
 def kept_tasks(ctx: Ctx) -> str:
-    """The tasks Yolkee keeps doing for the user (keep_doing): what, how often, and the last result."""
+    """The tasks Yolkee keeps doing for the user (keep_doing, "routines"): what, how often, the last result and what
+    each has learned (memory)."""
     from . import jobs
     rows = jobs.view()
-    return json.dumps([{k: j.get(k) for k in ("id", "title", "when", "on", "last")} for j in rows],
-                      ensure_ascii=False) if rows else "No repeating tasks."
+    return json.dumps([{**{k: j.get(k) for k in ("id", "title", "when", "on", "last")}, "memory": jobs.lessons(j)}
+                       for j in rows], ensure_ascii=False) if rows else "No repeating tasks."
+
+
+@tool("keep", "web", say=lambda a: f"Remember for the routine: {short(a.get('note'), 50)}")
+def routine_remember(ctx: Ctx, id: str, note: str) -> str:
+    """Teach one of the user's routines a lasting lesson, so every later run does it that way: when the user says, in
+    any chat, how a routine should be done ("fewer items", "no crypto", "put the chart first", "write it in English").
+    id: the routine's id or name (kept_tasks). note: one short line in the user's own words and language. Save each
+    lesson once; not one-off requests ("redo today's")."""
+    from . import jobs
+    j = jobs.find(id)
+    if not j:
+        return ToolError("NOT_FOUND", "No routine by that id or name.", "Use kept_tasks.").text()
+    try:
+        jobs.remember(j["id"], note, check=ctx.tainted())
+    except ValueError as e:
+        raise ToolError("BAD_ARGS", str(e), "Give the lesson in one line.") from None
+    if ctx.tainted():                                      # after a private read: kept, but used only once the user keeps it
+        return (f"Saved to “{j['title']}”'s Memory as waiting: this chat read private info, so the user keeps it with "
+                "one tap (Routines → the routine → Memory). Say so in one line.")
+    return f"Remembered for “{j['title']}”: every run follows it from now on. Say so in a few words."
+
+
+@tool("keep", "web", say=lambda a: f"Change the routine {short(a.get('id'), 40)}")
+def routine_edit(ctx: Ctx, id: str, prompt: str = "", every: str = "", at: str = "", day: str = "",
+                 title: str = "") -> str:
+    """Change what one of the user's routines does or when (id or name from kept_tasks): prompt is the full new
+    instruction (keep what still holds), every/at/day as in keep_doing. Leave out what stays. For how it's done
+    (style, length, what to skip), routine_remember is enough."""
+    from . import jobs
+    j = jobs.find(id)
+    if not j:
+        return ToolError("NOT_FOUND", "No routine by that id or name.", "Use kept_tasks.").text()
+    if ctx.tainted():
+        return ToolError("NEEDS_USER", "This chat read private info, so changing a routine's instructions goes through "
+                         "the user.", "Tell them to tap Edit on the routine (Routines → the routine).").text()
+    try:
+        jobs.edit(j["id"], title or j["title"], prompt or j["prompt"], every or j["every"], at or j.get("at", ""),
+                  day or j.get("day", ""), before=j.get("before"))
+    except ValueError as e:
+        raise ToolError("BAD_ARGS", str(e), "Give every as hours, daily, weekdays, weekly or meeting.") from None
+    return f"Changed “{j['title']}”. Say what changed in one line."
 
 
 @tool("keep", "web", say="Stop a task")

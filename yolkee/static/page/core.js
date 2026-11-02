@@ -548,10 +548,13 @@ try{if(localStorage.getItem("yolkee.sidechats2")==="1")$("#side").classList.add(
 $("#sideFold").onclick=()=>{const o=!$("#side").classList.contains("chats-open");$("#side").classList.toggle("chats-open",o);try{localStorage.setItem("yolkee.sidechats2",o?"1":"0");}catch{}};
 async function newChat(){const {id}=await post("/api/chats",{});setChat(id);nav("#/chat/"+id);if(tab()==="chat")loadChat();setTimeout(()=>$("#input").focus(),50);}
 // A web page Yolkee made (a poster, a report) opens in a sheet right here: as a download it went nowhere on a phone.
-// Drawn from its text in a sandboxed frame, so its scripts never run.
+// Drawn from its text in a sandboxed frame, so its scripts never run; a page made wider than the phone is scaled to
+// fit its width, whole, so it can be read and screenshotted.
 async function htmlView(link,title){let src;
   try{const r=await fetch(link,{credentials:"same-origin"});if(!r.ok)throw new Error("Couldn't open this page.");src=await r.text();}catch(e){toast(e.message);return;}
-  const f=document.createElement("iframe");f.className="html-view";f.setAttribute("sandbox","");f.srcdoc=src;
+  const f=document.createElement("iframe");f.className="html-view";f.setAttribute("sandbox","allow-same-origin");f.srcdoc=src;
+  f.onload=()=>{try{const d=f.contentDocument,h=d.documentElement,w=Math.max(h.scrollWidth,d.body?.scrollWidth||0),k=f.clientWidth/w;
+    if(w>f.clientWidth+2&&k>0)h.style.zoom=String(k);}catch{}};
   sheet({title,left:"Done",body:"",onOpen:sh=>sh.querySelector(".sheet-body").append(f)});}
 document.addEventListener("click",e=>{
   const a=e.target.closest?.('a.file[href$=".html"],a.file[href$=".htm"]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();

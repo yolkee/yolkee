@@ -87,7 +87,17 @@ class TaskRoutes:
     def _app_hint(self, thread, app: str) -> str:
         """The store or travel/food app a chat was opened from (kept for the chat's later messages): a firm line for
         the AI to search that app's own catalog first. Only reviewed, connected apps; '' otherwise."""
-        from .. import connectors, preset, stores
+        from .. import connectors, jobs, preset, stores
+        rt = jobs.by_chat(thread) if thread else None
+        if rt:                                               # a routine's own chat: you're teaching it here
+            mem = jobs.lessons(rt)
+            return (f"(This chat belongs to my routine “{rt['title']}” (id {rt['id']}, {jobs.when(rt).lower()}); its runs "
+                    f"land here. What each run is asked: «{rt['prompt'][:1500]}»"
+                    + (" What it has learned so far: " + " | ".join(mem) + "." if mem else "")
+                    + " When I say how it should be done (style, length, sources, what to leave out or add), even in "
+                      f"passing, save each lasting lesson with routine_remember(id=\"{rt['id']}\", note=…): one short "
+                      "line in my own language, only what's new. A change to what it does or when goes through "
+                      "routine_edit. If I ask to redo the latest one, do it with the new lessons.)")
         key = f"chat_app:{thread}" if thread else ""
         if app == "routine" and key:
             self.core.db.set_setting(key, "routine")

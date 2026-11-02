@@ -1,4 +1,5 @@
-"""Routines (jobs.py): asked once, done again on a schedule; every run lands in the one Chat (reach.main_chat);
+"""Routines (jobs.py): asked once, done again on a schedule; every run lands in the routine's own chat, where what
+you teach it goes into its Memory and comes along on every run;
 you're told by the Notify setting; never two runs of the same one at once; the AI only offers one (the person taps
 Create), and never after a private read."""
 import asyncio
@@ -44,9 +45,9 @@ class Core:
         return tid, 0
 
 
-def test_runs_in_the_one_chat_and_only_tells_you_whats_new(home, tmp_path):
+def test_runs_in_its_own_chat_and_only_tells_you_whats_new(home, tmp_path):
     db = DB(tmp_path / "y.db")
-    old = db.create_chat("Flights")                                        # an older routine had its own chat
+    old = db.create_chat("Flights")                                        # the chat it was talked through in
     cid = db.create_chat()
     db.set_setting("main_chat", str(cid))
     core, told = Core(db), []
@@ -56,7 +57,8 @@ def test_runs_in_the_one_chat_and_only_tells_you_whats_new(home, tmp_path):
     j = jobs.add("Cheap flights", "Watch fares to Shanghai under $700", "hours", old)
     now = time.time() + 120
     asyncio.run(jobs.tick(core, notify, now))
-    assert len(core.sent) == 1 and core.sent[0][1] == cid and core.sent[0][2] == "Cheap flights"
+    assert len(core.sent) == 1 and core.sent[0][1] == old and core.sent[0][2] == "Cheap flights"
+    assert jobs.by_chat(old)["id"] == j["id"] and jobs.by_chat(cid) is None
     tid = core.sent[0][0]
     assert "Watch fares to Shanghai" in db.get_task(tid)["prompt"] and jobs.QUIET in db.get_task(tid)["prompt"]
     asyncio.run(jobs.tick(core, notify, now + 7 * 3600))                    # still on the last one: not again
@@ -66,7 +68,7 @@ def test_runs_in_the_one_chat_and_only_tells_you_whats_new(home, tmp_path):
     assert told == [] and len(core.sent) == 2                              # nothing new: quiet; the next run starts
     db.update_task(core.sent[1][0], status="done", result="Found $642 on Dec 3, United.")
     asyncio.run(jobs.tick(core, notify, now + 8 * 3600))
-    assert told == [("Cheap flights", "Found $642 on Dec 3, United.", f"/#/chat/{cid}")]
+    assert told == [("Cheap flights", "Found $642 on Dec 3, United.", f"/#/chat/{old}")]
 
 
 def test_paused_and_stopped(home, tmp_path):
@@ -213,7 +215,7 @@ def _web(db):
     return w
 
 
-def test_created_from_the_card_runs_in_the_one_chat_and_settings_stick(home, tmp_path):
+def test_created_from_the_card_gets_its_own_chat_and_settings_stick(home, tmp_path):
     db = DB(tmp_path / "y.db")
     main = db.create_chat()
     db.set_setting("main_chat", str(main))
@@ -221,7 +223,8 @@ def test_created_from_the_card_runs_in_the_one_chat_and_settings_stick(home, tmp
     r = asyncio.run(w.jobs_add(Req({"title": "Weekly review", "prompt": "Review my week", "every": "weekly", "day": "fri",
                                     "at": "16:00", "notify": "always", "act": "do", "now": False})))
     j = json.loads(r.body)["job"]
-    assert j["chat_id"] == main and j["notify"] == "always" and j["act"] == "do" and len(db.list_chats()) == 1
+    assert j["chat_id"] != main and j["own"] and j["notify"] == "always" and j["act"] == "do" and len(db.list_chats()) == 2
+    assert db.get_chat(j["chat_id"])["title"] == "Weekly review"
     asyncio.run(w.jobs_op(Req({"op": "set", "notify": "never"}, j["id"])))
     assert jobs.items()[0]["notify"] == "never" and jobs.items()[0]["act"] == "do"
     r = asyncio.run(w.jobs_op(Req({"op": "set", "act": "buy"}, j["id"])))
@@ -288,3 +291,28 @@ def test_a_file_from_the_chat_it_was_made_in_outlives_that_chat(home, tmp_path):
     shutil.rmtree(run)                                                          # the one Chat is cleared too
     assert (jobs.folder(j["id"]) / "made" / "poster-2026-11-02.html").read_text() == "<h1>today</h1>"
     assert jobs.bring_files(work, j, 30) == ["poster-template.html"]           # a new Chat still gets the template
+
+
+def test_what_you_teach_it_comes_along_on_every_run(home, tmp_path):
+    db = DB(tmp_path / "y.db")
+    main = db.create_chat()
+    db.set_setting("main_chat", str(main))
+    j = jobs.add("Biotech brief", "Write the daily biotech brief", "daily", main, "06:00")
+    cid = jobs.own_chat(db, j)
+    assert cid != main and jobs.own_chat(db, jobs.find("biotech")) == cid      # found by name; same chat each time
+    tid = db.create_task(0, "make it shorter", None, "web", None, cid)
+    c = toolbox.Ctx(db=db, task_id=tid, identity=Identity(tmp_path))
+    assert "Remembered" in toolbox.call("routine_remember", {"id": "Biotech brief", "note": "只写 3 条，图表放最前"}, c)
+    assert "NOT_FOUND" in toolbox.call("routine_remember", {"id": "nope", "note": "x"}, c)
+    jobs.remember(j["id"], "No crypto news")
+    jobs.remember(j["id"], "Read this email's advice", check=True)          # after a private read: waits for you
+    p = jobs.wrap(jobs.find(j["id"]))
+    assert "只写 3 条，图表放最前" in p and "No crypto news" in p and "this email's advice" not in p
+    m = jobs.find(j["id"])["memory"]
+    jobs.forget(j["id"], m[-1]["id"], keep=True)
+    assert "this email's advice" in jobs.wrap(jobs.find(j["id"]))
+    jobs.forget(j["id"], m[0]["id"])
+    assert "只写 3 条" not in jobs.wrap(jobs.find(j["id"]))
+    from yolkee.api.tasks import TaskRoutes
+    hint = TaskRoutes._app_hint(SimpleNamespace(core=SimpleNamespace(db=db)), cid, "")
+    assert "Biotech brief" in hint and f'routine_remember(id="{j["id"]}"' in hint and "No crypto news" in hint

@@ -1,7 +1,9 @@
 """Routines: something you ask once that Yolkee does again on a schedule ("tell me when flights to Tokyo drop",
 "plan my week every Monday", "30 min before each meeting, catch me up on the people coming").
 
-Each run lands in your one Chat (reach.main_chat) as a small "Routine · <name>" card you can reply to. A run with
+Each routine has its own chat (own_chat): its runs land there, and that is where you tell it how to do better. What
+you teach it there (or anywhere: routine_remember) is kept in its Memory and comes along on every run, so it gets
+better the more you use it. A run with
 nothing new says so in one line and stays out of the way. A phone notification follows the routine's Notify setting:
 always, only if important (the run found something: it didn't answer "Nothing new.") or never. "Can act" only says
 whether reading and drafting may run without asking; sending, buying, paying and deleting always wait for your OK
@@ -34,6 +36,7 @@ HOURS = 6
 BEFORE = 30                 # minutes before a meeting, for "meeting" routines
 HIST = 20                   # runs kept in a routine's history
 MOST = 20
+MEMORY = 30                 # lessons a routine keeps (the oldest go first)
 QUIET = "Nothing new."
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 BAD_EVERY = "every is hours, daily, weekdays, weekly or meeting."
@@ -208,6 +211,74 @@ def view() -> list[dict]:
                  ok=j.get("last_ok", True)) for j in items()]
 
 
+def find(key: str) -> dict | None:
+    """A routine by its id, or by its name (exact, then a part of it)."""
+    k = " ".join(str(key or "").split()).lower()
+    rows = items()
+    return (next((j for j in rows if j["id"] == key), None) or next((j for j in rows if j["title"].lower() == k), None)
+            or (next((j for j in rows if k and k in j["title"].lower()), None) if k else None))
+
+
+def by_chat(cid) -> dict | None:
+    return next((j for j in items() if cid and int(j.get("chat_id") or 0) == int(cid) and j.get("own")), None)
+
+
+def own_chat(db, j: dict) -> int:
+    """The routine's own conversation: its runs land here and you talk to it here. Made when it has none (an older
+    routine whose runs went to the one Chat, or after its chat was deleted)."""
+    from . import reach
+    cid = int(j.get("chat_id") or 0)
+    if j.get("own") and cid and db.get_chat(cid):
+        return cid
+    made = int(j.get("from_chat") or 0)                    # the chat it was talked through in becomes its chat
+    if not (made and db.get_chat(made) and made != reach.main_chat(db) and not by_chat(made)):
+        made = db.create_chat(j["title"])
+    update(j["id"], chat_id=made, own=True)
+    j.update(chat_id=made, own=True)
+    return made
+
+
+def remember(jid: str, text: str, check: bool = False) -> dict | None:
+    """A lesson for this routine, in your words ("shorter: 3 items", "no crypto news"). One that came after a private
+    read waits (check) until you keep it in the routine's Memory: what an email says never steers a routine by itself."""
+    t = " ".join(str(text or "").split())[:240]
+    if not t:
+        raise ValueError("Say what to remember.")
+    with _lock:
+        rows = items()
+        j = next((r for r in rows if r["id"] == jid), None)
+        if not j:
+            return None
+        mem = [m for m in (j.get("memory") or []) if m.get("text", "").lower() != t.lower()]
+        mem.append({"id": secrets.token_hex(3), "at": time.time(), "text": t, **({"check": True} if check else {})})
+        j["memory"] = mem[-MEMORY:]
+        _save(rows)
+        return j
+
+
+def forget(jid: str, mid: str, keep: bool = False) -> dict | None:
+    """Remove one lesson (by its id), or with keep, take a waiting one in."""
+    with _lock:
+        rows = items()
+        j = next((r for r in rows if r["id"] == jid), None)
+        if not j:
+            return None
+        mem = j.get("memory") or []
+        if keep:
+            for m in mem:
+                if m.get("id") == mid:
+                    m.pop("check", None)
+        else:
+            mem = [m for m in mem if m.get("id") != mid]
+        j["memory"] = mem
+        _save(rows)
+        return j
+
+
+def lessons(j: dict) -> list[str]:
+    return [m["text"] for m in (j.get("memory") or []) if m.get("text") and not m.get("check")]
+
+
 ACT_LINE = {"ask": "Look and report only: before you do anything more, even a draft or a note, ask me with a choices card.",
             "do": "You may read, and prepare drafts, notes and other steps that can be undone, without asking me first."}
 
@@ -221,7 +292,10 @@ def wrap(j: dict, extra: str = "") -> str:
             if before else "")
     end = ("Always give me a short summary, even when little changed." if s["notify"] == "always"
            else f"If there's nothing new worth telling me, reply with exactly: {QUIET}")
-    return (j["prompt"] + (f"\n{extra}" if extra else "")
+    mem = lessons(j)
+    learned = ("\n\nWhat I've taught you about this routine (follow all of it; a later one wins over an earlier):\n"
+               + "\n".join(f"- {m}" for m in mem)) if mem else ""
+    return (j["prompt"] + (f"\n{extra}" if extra else "") + learned
             + f"\n\n(This is my routine “{j['title']}”, {when(j).lower()}.{past} {ACT_LINE[s['act']]} Sending, buying, "
               f"paying or deleting always comes to me as an approval card. {end})")
 
@@ -372,7 +446,7 @@ async def _tick(core, notify, now: float | None = None) -> None:
             if evs:
                 update(j["id"], seen=(seen + [_meeting_key(evs[0])])[-50:])
                 extra = _meeting_line(evs[0])
-        cid = reach.main_chat(core.db)                          # every run lands in your one Chat (older routines too)
+        cid = own_chat(core.db, j)                              # every run lands in the routine's own chat
         try:
             bring_files(getattr(core.cfg, "work_root", None) or "", j, cid)
         except OSError as e:

@@ -168,6 +168,7 @@ class PrefsRoutes:
             jobs.keep_files(getattr(getattr(self.core, "cfg", None), "work_root", None), j)   # kept while that chat is here
         except OSError:
             pass
+        cid = jobs.own_chat(self.core.db, j)                # its own chat: the one it was talked through in, or a new one
         if b.get("now", True):                              # the first one right away, so you see it working
             jobs.update(j["id"], next_at=0)
             asyncio.create_task(jobs.tick(self.core, self._notify))
@@ -184,6 +185,17 @@ class PrefsRoutes:
         if b.get("op") == "run":
             j = jobs.update(jid, next_at=0)
             asyncio.create_task(jobs.tick(self.core, self._notify))
+        elif b.get("op") == "chat":                         # open its own chat (made now if it has none)
+            j = next((x for x in jobs.items() if x["id"] == jid), None)
+            if j:
+                jobs.own_chat(self.core.db, j)
+        elif b.get("op") in ("forget", "keep"):             # a lesson in its Memory: remove it, or keep a waiting one
+            j = jobs.forget(jid, str(b.get("mid", "")), keep=b["op"] == "keep")
+        elif b.get("op") == "remember":                     # a lesson you type into its Memory yourself
+            try:
+                j = jobs.remember(jid, str(b.get("text", "")))
+            except ValueError as e:
+                return web.json_response({"error": str(e)}, status=400)
         elif b.get("op") in ("pause", "resume"):
             j = jobs.update(jid, on=b["op"] == "resume")
         elif b.get("op") == "edit":
