@@ -1,19 +1,4 @@
 /* ---------- Routines: what Yolkee does again on its own (jobs.py), the morning letter, and pages it watches ---------- */
-// Starters: one tap fills the form; nothing tied to one country's apps
-const TASK_IDEAS=[
-  {e:"🗓️",t:"Weekly review",every:"weekly",day:"fri",at:"16:00",act:"do",p:"Look back at my week from my calendar, email and notes: what I got done, what slipped, and what's coming next week. Draft it short; don't send it."},
-  {e:"🏷️",t:"Price watch",every:"daily",at:"09:00",p:"Check the price of the item I name on its store page and tell me when it drops, with the link."},
-  {e:"📦",t:"Package tracking",every:"hours",p:"Find shipping emails for my orders and tell me when a package's delivery date changes or it's out for delivery."},
-  {e:"😴",t:"Sleep check",every:"daily",at:"08:00",p:"Look at last night's sleep and the past week's, and tell me in two lines how I'm doing and one thing to try tonight."},
-  {e:"📥",t:"Inbox triage",every:"weekdays",at:"08:30",act:"do",p:"Go through my new email: tell me what needs me today, and draft replies I can send with one tap. Don't send anything."},
-  {e:"📍",t:"Events near me",every:"weekdays",at:"08:00",p:"EVENTS"},   // filled in with your city when you pick it (eventsPrompt)
-  {e:"✈️",t:"Flight deals",every:"hours",p:"Watch round-trip flights from my home airport to a city I name, over the next two months. Tell me when one is well under the usual price, with the dates, airline and link."},
-  {e:"💸",t:"Spending recap",every:"weekly",day:"sun",at:"18:00",p:"Sum up what I spent this week by category, compared with a usual week, and flag anything unusual."}];
-function myCity(){const p=(S.home?.weather?.place||"").split(",")[0].trim();return p;}
-function eventsPrompt(){const c=myCity()||"my city";
-  return `Find new events happening in ${c} in the next three weeks that fit me: check Luma (lu.ma/${c.toLowerCase().replace(/\s+/g,"")} and its city page), Eventbrite, Meetup and ${c}'s local event calendars, and anything I'm subscribed to by email. `+
-    `List them by date, one line each: the name (linked), the day and date, the place, the price (or "free"), and a few words on what it is. Put a ⭐ on the two or three that fit me best (my work, what I care about, the people I'd like to meet) and say why in a few words. `+
-    `Only events that are new since you last told me; leave out ones already past or sold out. End with one line offering to register me for any of them.`;}
 const TK_DAY={mon:"Monday",tue:"Tuesday",wed:"Wednesday",thu:"Thursday",fri:"Friday",sat:"Saturday",sun:"Sunday"};
 const RT_NOTIFY=[["always","Always"],["important","If Important"],["never","Never"]], RT_ACT=[["ask","Ask First"],["do","Just Do It"]];
 const RT_EVERY=[["daily","Daily"],["weekdays","Weekdays"],["weekly","Weekly"],["hours","Hourly"],["meeting","Before Meetings"]];

@@ -316,7 +316,7 @@ function paint(){{const nd=$("#navDev");if(nd)nd.hidden=!S.devm?.on;}
   if(t==="chat"&&S.online){sub.hidden=true;em.innerHTML="";sub.className="";}
   $("#navC").classList.toggle("tap",t==="chat");
   updateBadges();
-  {try{devLock();}catch{}const inp=$("#input");inp.dataset.ph=t==="dev"&&S.devm?.on?(location.hash.startsWith("#/dev/")?"Answer, or say what to change":"Tell the developer what to change"):AA_SEARCH.has(AA_TAB[t])?`Search or ask ${name()}`:`Ask ${name()}`;if(!inp.disabled&&!S.devTo)inp.placeholder=st?.current?`${name()} is working…`:inp.dataset.ph;}  $("#mic").setAttribute("aria-label","Talk to "+name());
+  {try{devLock();}catch{}const inp=$("#input");inp.dataset.ph=t==="dev"&&S.devm?.on?(location.hash.startsWith("#/dev/")?"Answer, or say what to change":"Tell the developer what to change"):AA_SEARCH.has(AA_TAB[t])?`Search or ask ${name()}`:`Ask ${name()}`;if(!inp.disabled&&!S.devTo)inp.placeholder=st?.current?`${name()} is working…`:inChat()&&jobOf(S.chatId)?"Tell it what to do better":inp.dataset.ph;}  $("#mic").setAttribute("aria-label","Talk to "+name());
   $("#tabYolkee").innerHTML=yolkee(26, !S.online?"sleep":st?.current?"typing":"idle");
   {const sy=$("#sideYolkee");if(sy)sy.innerHTML=yolkee(22, !S.online?"sleep":st?.current?"typing":"idle");}   // Profile's little Yolkee in the sidebar
   if($("#drawer"))drawDrawer();

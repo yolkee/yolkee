@@ -2660,6 +2660,7 @@ button.ib-num,.ib-split button{background:none;border:0;padding:0;font:inherit;c
 #tkE button.on{background:var(--cell);box-shadow:inset 0 0 0 2px var(--tint);font-weight:600}
 /* a chat opened from a store or an app: it asks first */
 .ce-app{gap:12px}.ce-app p{font-size:19px;font-weight:600;color:var(--label);max-width:30ch}
+.ce-rt small{color:var(--label2);font-size:var(--t-footnote,13px)}
 .ce-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .row-more{flex:none;padding:6px 10px;margin-right:-6px;border-radius:12px;color:var(--label2);font-weight:700;letter-spacing:1px}
 .row-more:active{background:var(--fill2)}
@@ -3168,7 +3169,7 @@ function paint(){{const nd=$("#navDev");if(nd)nd.hidden=!S.devm?.on;}
   if(t==="chat"&&S.online){sub.hidden=true;em.innerHTML="";sub.className="";}
   $("#navC").classList.toggle("tap",t==="chat");
   updateBadges();
-  {try{devLock();}catch{}const inp=$("#input");inp.dataset.ph=t==="dev"&&S.devm?.on?(location.hash.startsWith("#/dev/")?"Answer, or say what to change":"Tell the developer what to change"):AA_SEARCH.has(AA_TAB[t])?`Search or ask ${name()}`:`Ask ${name()}`;if(!inp.disabled&&!S.devTo)inp.placeholder=st?.current?`${name()} is working…`:inp.dataset.ph;}  $("#mic").setAttribute("aria-label","Talk to "+name());
+  {try{devLock();}catch{}const inp=$("#input");inp.dataset.ph=t==="dev"&&S.devm?.on?(location.hash.startsWith("#/dev/")?"Answer, or say what to change":"Tell the developer what to change"):AA_SEARCH.has(AA_TAB[t])?`Search or ask ${name()}`:`Ask ${name()}`;if(!inp.disabled&&!S.devTo)inp.placeholder=st?.current?`${name()} is working…`:inChat()&&jobOf(S.chatId)?"Tell it what to do better":inp.dataset.ph;}  $("#mic").setAttribute("aria-label","Talk to "+name());
   $("#tabYolkee").innerHTML=yolkee(26, !S.online?"sleep":st?.current?"typing":"idle");
   {const sy=$("#sideYolkee");if(sy)sy.innerHTML=yolkee(22, !S.online?"sleep":st?.current?"typing":"idle");}   // Profile's little Yolkee in the sidebar
   if($("#drawer"))drawDrawer();
@@ -3980,7 +3981,7 @@ S.devLive={};
 function devLock(){const busy=Object.entries(S.devLive).some(([id,L])=>document.querySelector(`[data-devlive="${id}"]`)&&(L?.ms||[]).some(m=>["running","queued"].includes(m.status)));
   if(S.devTo&&(S.devToChat!==S.chatId||tab()==="dev"))S.devTo=null;   // on the Developer tab the field already goes to the developer
   if(input.dataset.ph==null)input.dataset.ph=input.placeholder;
-  input.disabled=busy;input.placeholder=busy?"The developer is working…":S.devTo?(S.devTo.dev?"Answer the developer":"Tell the developer what to change"):input.dataset.ph;
+  input.disabled=busy;input.placeholder=busy?"The developer is working…":S.devTo?(S.devTo.dev?"Answer the developer":"Tell the developer what to change"):inChat()&&jobOf(S.chatId)?"Tell it what to do better":input.dataset.ph;
   $("#compRow")?.classList.toggle("dev-on",!!S.devTo&&!busy);$("#compRow")?.classList.toggle("dev-busy",busy);
   const b=$("#devBtn");if(b){b.hidden=true;b.classList.toggle("on",!!S.devTo);}   // the field stays full width (Developer is in the drawer)
   if(busy){$("#send").hidden=true;}}
@@ -4210,11 +4211,16 @@ const SPEAK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 // Chat, before the first message: who you're talking to (the shortcuts sit above the field, in one place)
 function chatEmptyHTML(){   // a new chat greets you by name, and asks what a friend who knows you would ask (from memory)
   const A=S.chatCtx;   // opened from a store, a travel or a food app: it asks first, and you just answer
+  const J=!A&&jobOf(S.chatId);   // a routine's own chat, nothing said yet: it asks how this routine should get better
+  if(J){const n=(J.memory||[]).filter(m=>!m.check).length;
+    return taskHead(J)+`<div class="ce ce-app ce-rt">${yolkee(64,"happy")}<p data-opener>How should “${esc(J.title)}” get better?</p>${n?`<small>Remembers ${n} thing${n>1?"s":""} you taught it</small>`:""}
+      <div class="ce-chips">${["Make It Shorter","Add More Detail","Change the Time"].map(c=>`<button class="chip" data-cechip="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`;}
   if(A)return `<div class="ce ce-app">${A.site?siteBadge(A.site,56,A.name):yolkee(64,"happy")}<p data-opener>${esc(A.ask)}</p>${A.chips.length?`<div class="ce-chips">${A.chips.map(c=>`<button class="chip" data-cechip="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}</div>`;
   const op=S.home?.opener||"";
   if(!S.home&&!chatEmptyHTML.asked){chatEmptyHTML.asked=1;api("/api/home").then(j=>{S.home=S.home||j;if(j.opener&&document.querySelector("#msgs .ce"))renderChat();}).catch(()=>{});}
   return `<div class="ce">${yolkee(72,"happy")}<h1>Hi${S.youName?", "+esc(S.youName):""}</h1>${op?`<p data-opener>${esc(op)}</p>`:`<p>What's on your mind?</p>`}</div>`;}
-function bindChatEmpty(){document.querySelectorAll("#msgs [data-cechip]").forEach(b=>b.onclick=()=>{input.value=b.dataset.cechip;submit();});}
+function bindChatEmpty(el){document.querySelectorAll("#msgs [data-cechip]").forEach(b=>b.onclick=()=>{input.value=b.dataset.cechip;submit();});
+  const J=!S.chatCtx&&jobOf(S.chatId);document.body.classList.toggle("taskchat",!!J);if(J&&el)bindTaskHead(el,J);devLock();}
 function hello(){
   const st=S.st||{};
   if(!st.onboarded&&S.online&&S.stFresh) return `<div class="hello">${yolkee(150,"happy")}<h1>Hi, I'm ${esc(name())}</h1><p>What should I call you?</p><button class="linkbtn" id="obRename">Rename</button></div>
@@ -6023,21 +6029,6 @@ async function pdfView(link,title){let n=0,why="";
   if(!n){toast(why||"Couldn't open this PDF.");return;}
   sheet({title,left:"Done",body:`<div class="pdf-pages">${Array.from({length:n},(_,i)=>`<img loading="lazy" alt="Page ${i+1}" src="${esc(link)}?page=${i+1}">`).join("")}</div>`});}
 /* ---------- Routines: what Yolkee does again on its own (jobs.py), the morning letter, and pages it watches ---------- */
-// Starters: one tap fills the form; nothing tied to one country's apps
-const TASK_IDEAS=[
-  {e:"🗓️",t:"Weekly review",every:"weekly",day:"fri",at:"16:00",act:"do",p:"Look back at my week from my calendar, email and notes: what I got done, what slipped, and what's coming next week. Draft it short; don't send it."},
-  {e:"🏷️",t:"Price watch",every:"daily",at:"09:00",p:"Check the price of the item I name on its store page and tell me when it drops, with the link."},
-  {e:"📦",t:"Package tracking",every:"hours",p:"Find shipping emails for my orders and tell me when a package's delivery date changes or it's out for delivery."},
-  {e:"😴",t:"Sleep check",every:"daily",at:"08:00",p:"Look at last night's sleep and the past week's, and tell me in two lines how I'm doing and one thing to try tonight."},
-  {e:"📥",t:"Inbox triage",every:"weekdays",at:"08:30",act:"do",p:"Go through my new email: tell me what needs me today, and draft replies I can send with one tap. Don't send anything."},
-  {e:"📍",t:"Events near me",every:"weekdays",at:"08:00",p:"EVENTS"},   // filled in with your city when you pick it (eventsPrompt)
-  {e:"✈️",t:"Flight deals",every:"hours",p:"Watch round-trip flights from my home airport to a city I name, over the next two months. Tell me when one is well under the usual price, with the dates, airline and link."},
-  {e:"💸",t:"Spending recap",every:"weekly",day:"sun",at:"18:00",p:"Sum up what I spent this week by category, compared with a usual week, and flag anything unusual."}];
-function myCity(){const p=(S.home?.weather?.place||"").split(",")[0].trim();return p;}
-function eventsPrompt(){const c=myCity()||"my city";
-  return `Find new events happening in ${c} in the next three weeks that fit me: check Luma (lu.ma/${c.toLowerCase().replace(/\s+/g,"")} and its city page), Eventbrite, Meetup and ${c}'s local event calendars, and anything I'm subscribed to by email. `+
-    `List them by date, one line each: the name (linked), the day and date, the place, the price (or "free"), and a few words on what it is. Put a ⭐ on the two or three that fit me best (my work, what I care about, the people I'd like to meet) and say why in a few words. `+
-    `Only events that are new since you last told me; leave out ones already past or sold out. End with one line offering to register me for any of them.`;}
 const TK_DAY={mon:"Monday",tue:"Tuesday",wed:"Wednesday",thu:"Thursday",fri:"Friday",sat:"Saturday",sun:"Sunday"};
 const RT_NOTIFY=[["always","Always"],["important","If Important"],["never","Never"]], RT_ACT=[["ask","Ask First"],["do","Just Do It"]];
 const RT_EVERY=[["daily","Daily"],["weekdays","Weekdays"],["weekly","Weekly"],["hours","Hourly"],["meeting","Before Meetings"]];

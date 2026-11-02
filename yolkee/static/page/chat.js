@@ -562,7 +562,7 @@ S.devLive={};
 function devLock(){const busy=Object.entries(S.devLive).some(([id,L])=>document.querySelector(`[data-devlive="${id}"]`)&&(L?.ms||[]).some(m=>["running","queued"].includes(m.status)));
   if(S.devTo&&(S.devToChat!==S.chatId||tab()==="dev"))S.devTo=null;   // on the Developer tab the field already goes to the developer
   if(input.dataset.ph==null)input.dataset.ph=input.placeholder;
-  input.disabled=busy;input.placeholder=busy?"The developer is working…":S.devTo?(S.devTo.dev?"Answer the developer":"Tell the developer what to change"):input.dataset.ph;
+  input.disabled=busy;input.placeholder=busy?"The developer is working…":S.devTo?(S.devTo.dev?"Answer the developer":"Tell the developer what to change"):inChat()&&jobOf(S.chatId)?"Tell it what to do better":input.dataset.ph;
   $("#compRow")?.classList.toggle("dev-on",!!S.devTo&&!busy);$("#compRow")?.classList.toggle("dev-busy",busy);
   const b=$("#devBtn");if(b){b.hidden=true;b.classList.toggle("on",!!S.devTo);}   // the field stays full width (Developer is in the drawer)
   if(busy){$("#send").hidden=true;}}
@@ -792,11 +792,16 @@ const SPEAK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 // Chat, before the first message: who you're talking to (the shortcuts sit above the field, in one place)
 function chatEmptyHTML(){   // a new chat greets you by name, and asks what a friend who knows you would ask (from memory)
   const A=S.chatCtx;   // opened from a store, a travel or a food app: it asks first, and you just answer
+  const J=!A&&jobOf(S.chatId);   // a routine's own chat, nothing said yet: it asks how this routine should get better
+  if(J){const n=(J.memory||[]).filter(m=>!m.check).length;
+    return taskHead(J)+`<div class="ce ce-app ce-rt">${yolkee(64,"happy")}<p data-opener>How should “${esc(J.title)}” get better?</p>${n?`<small>Remembers ${n} thing${n>1?"s":""} you taught it</small>`:""}
+      <div class="ce-chips">${["Make It Shorter","Add More Detail","Change the Time"].map(c=>`<button class="chip" data-cechip="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`;}
   if(A)return `<div class="ce ce-app">${A.site?siteBadge(A.site,56,A.name):yolkee(64,"happy")}<p data-opener>${esc(A.ask)}</p>${A.chips.length?`<div class="ce-chips">${A.chips.map(c=>`<button class="chip" data-cechip="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}</div>`;
   const op=S.home?.opener||"";
   if(!S.home&&!chatEmptyHTML.asked){chatEmptyHTML.asked=1;api("/api/home").then(j=>{S.home=S.home||j;if(j.opener&&document.querySelector("#msgs .ce"))renderChat();}).catch(()=>{});}
   return `<div class="ce">${yolkee(72,"happy")}<h1>Hi${S.youName?", "+esc(S.youName):""}</h1>${op?`<p data-opener>${esc(op)}</p>`:`<p>What's on your mind?</p>`}</div>`;}
-function bindChatEmpty(){document.querySelectorAll("#msgs [data-cechip]").forEach(b=>b.onclick=()=>{input.value=b.dataset.cechip;submit();});}
+function bindChatEmpty(el){document.querySelectorAll("#msgs [data-cechip]").forEach(b=>b.onclick=()=>{input.value=b.dataset.cechip;submit();});
+  const J=!S.chatCtx&&jobOf(S.chatId);document.body.classList.toggle("taskchat",!!J);if(J&&el)bindTaskHead(el,J);devLock();}
 function hello(){
   const st=S.st||{};
   if(!st.onboarded&&S.online&&S.stFresh) return `<div class="hello">${yolkee(150,"happy")}<h1>Hi, I'm ${esc(name())}</h1><p>What should I call you?</p><button class="linkbtn" id="obRename">Rename</button></div>
