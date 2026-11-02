@@ -1396,13 +1396,13 @@ def keep_doing(ctx: Ctx, title: str, prompt: str, every: str, at: str = "", day:
     without asking; sending, buying, paying and deleting are always approval cards). uses: the few sources or
     accounts each run relies on, in plain words ("GitHub's trending page", "your GitHub account"), shown on the card.
     Use watch_page for one page."""
-    if ctx.tainted():
-        return "This task read private data, so Yolkee doesn't set up a repeating task now. Ask the user to say it again in a new chat."
     from . import jobs
     try:
         c = jobs.proposal(title, prompt, every, at, day, before, notify, act, uses)
     except ValueError as e:
         raise ToolError("BAD_ARGS", str(e), "Give a title, the full prompt and when it runs.") from None
+    if ctx.tainted():                                      # after a private read: still only a card the user reads in
+        c["check"] = True                                  # full and taps Create on, with a line asking them to check What
     return ("Not set up yet: the user confirms it. Put this card, exactly as is, in your cards block and say in one line "
             "what it will do (no list of the settings, the card shows them):\n" + json.dumps(c, ensure_ascii=False))
 

@@ -82,7 +82,7 @@ def test_paused_and_stopped(home, tmp_path):
     assert jobs.stop(j["id"]) and jobs.items() == []
 
 
-def test_the_ai_sets_one_up_in_this_chat_but_not_after_a_private_read(home, tmp_path):
+def test_the_ai_sets_one_up_in_this_chat_and_after_a_private_read_asks_to_check(home, tmp_path):
     db = DB(tmp_path / "y.db")
     cid = db.create_chat()
     tid = db.create_task(0, "watch fares for me", None, "web", None, cid)
@@ -95,7 +95,8 @@ def test_the_ai_sets_one_up_in_this_chat_but_not_after_a_private_read(home, tmp_
     assert "Cheap flights" in toolbox.call("kept_tasks", {}, c)
     assert "BAD_ARGS" in toolbox.call("keep_doing", {"title": "x", "prompt": "y", "every": "monthly"}, c)
     c.flag["on"] = True
-    assert "doesn't set up" in toolbox.call("keep_doing", {"title": "x", "prompt": "y", "every": "daily"}, c)
+    out = toolbox.call("keep_doing", {"title": "x", "prompt": "y", "every": "daily"}, c)   # after a private read: the
+    assert json.loads(out[out.index("{"):])["check"] is True and jobs.items()[-1]["title"] == "Cheap flights"   # card, flagged; nothing saved
 
 
 def test_run_now_while_paused_and_no_second_card(home, tmp_path):
@@ -244,3 +245,23 @@ def test_a_routine_offer_says_what_it_uses():
                       "08:00", uses=["GitHub's trending page", " ", "x" * 99])
     assert c["uses"][0] == "GitHub's trending page" and len(c["uses"]) == 2 and len(c["uses"][1]) == 60
     assert "uses" not in jobs.proposal("Plain", "Do it", "daily", "08:00")
+
+
+def test_after_a_private_read_the_routine_card_still_comes_but_asks_to_check():
+    """Nothing runs until Create, so a chat that read private info still offers the card, flagged to check What."""
+    import json
+    from yolkee import toolbox
+
+    class Ctx:
+        task_id = 1
+
+        def __init__(self, t):
+            self.t = t
+
+        def tainted(self):
+            return self.t
+    fn = getattr(toolbox.keep_doing, "__wrapped__", toolbox.keep_doing)
+    card = lambda out: json.loads(out[out.index("{"):])
+    plain = card(fn(Ctx(False), "GitHub trending", "The hottest repos on GitHub, explained.", "daily", "07:30"))
+    flagged = card(fn(Ctx(True), "GitHub trending", "The hottest repos on GitHub, explained.", "daily", "07:30"))
+    assert "check" not in plain and flagged["check"] is True and flagged["prompt"] == plain["prompt"]

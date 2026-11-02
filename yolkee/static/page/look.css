@@ -557,3 +557,6 @@ button.ib-num,.ib-split button{background:none;border:0;padding:0;font:inherit;c
 .ctl-full .scr-msg{position:absolute;inset:auto 0 50% 0;text-align:center;color:var(--label2)}
 .ctl-full .ctl-type{margin-top:8px}
 .ctl-wait{display:flex;flex-direction:column;align-items:center;gap:14px;padding:34px 16px 40px;text-align:center}.ctl-wait b{font:700 var(--t-title3,20px)/1.2 var(--rounded,inherit)}
+/* a routine offered after a private read: one line asking to check What */
+.rt-check{display:flex;gap:8px;align-items:flex-start;margin:4px 0 2px;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,var(--orange,#ff9500) 12%,transparent);color:var(--label);font-size:var(--t-footnote)}
+.rt-check svg{flex:none;width:16px;height:16px;color:var(--orange,#ff9500);margin-top:1px}

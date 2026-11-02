@@ -120,6 +120,7 @@ function rtCardHTML(c,tid){   // an offer further up stays open: tap Create when
     <div class="rt-eye">${I(RT_IC)}New Routine</div><div class="rt-ttl">${esc(card.title)}</div>
     <div class="rt-f"><span>When</span><b>${esc(tkEvery(card))}</b></div>
     <div class="rt-f"><span>What</span><b class="rt-p">${esc(card.prompt)}</b></div>
+    ${c.check&&!made?`<div class="rt-check">${I('<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>')}This chat read your private info. Check What before you create it.</div>`:""}
     ${(c.uses||[]).length?`<div class="rt-f"><span>Uses</span><b>${(c.uses||[]).map(esc).join(" · ")}</b></div>`:""}
     <div class="rt-f"><span>Notify</span>${rtSeg("",RT_NOTIFY,n,"rcn")}</div>
     <div class="rt-f"><span>Can Act</span>${rtSeg("",RT_ACT,a,"rca")}</div>
@@ -134,7 +135,7 @@ document.addEventListener("click",async e=>{const c=e.target.closest?.("[data-rt
   go.disabled=true;
   try{const r=await post("/api/jobs",{...card,notify,act,now:false});(S.rtMade=S.rtMade||{})[c.dataset.rtc+":"+card.title]=1;
     S.jobsAll=[...(S.jobsAll||[]),r.job||{title:card.title,prompt:card.prompt}];
-    c.classList.add("made");go.outerHTML=`<button class="fm-go rt-done" data-rtopen>${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}Created</button>`;toast("Created",true);}
+    c.classList.add("made");c.querySelector(".rt-check")?.remove();go.outerHTML=`<button class="fm-go rt-done" data-rtopen>${I('<path d="M5 12.5l4.5 4.5L19 7"/>')}Created</button>`;toast("Created",true);}
   catch(err){toast(err.message);go.disabled=false;}});
 /* an older routine's own chat (from before runs went to the one Chat): a header that says it's a routine, with Run
    Now; each run is a small line in the middle instead of a message from you. The one Chat never gets this header. */
