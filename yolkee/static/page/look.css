@@ -564,3 +564,4 @@ button.ib-num,.ib-split button{background:none;border:0;padding:0;font:inherit;c
 /* a routine offered after a private read: one line asking to check What */
 .rt-check{display:flex;gap:8px;align-items:flex-start;margin:4px 0 2px;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,var(--orange,#ff9500) 12%,transparent);color:var(--label);font-size:var(--t-footnote)}
 .rt-check svg{flex:none;width:16px;height:16px;color:var(--orange,#ff9500);margin-top:1px}
+.bubble img.thumb{max-height:440px;width:100%;object-fit:cover;object-position:top}

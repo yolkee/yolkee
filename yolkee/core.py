@@ -339,6 +339,9 @@ class Core:
         elif NEEDS_LOC.search(prompt):
             prompt += ("\n\n[The user's current location wasn't shared. Use their home city from their profile if it "
                        "fits; otherwise ask where they are, and mention they can turn on Location in Profile → Mac.]")
+        from . import snap
+        if snap.ASKS.search(task["prompt"] or "") and not dev:
+            prompt += f"\n\n[{snap.HINT}]"
         if attached:
             prompt += ("\n\n[The user attached: " + ", ".join(attached) + ". They are in the attachments folder of "
                        "the current directory. Look at images with your Read tool (or they are shown to you directly). "
@@ -355,6 +358,12 @@ class Core:
         res = await runner.run(tid, prompt, workdir, on_event, resume=resume, images=images)
         new_files = [] if dev else sorted(str(p) for p in workdir.rglob("*")
                                           if p.is_file() and p not in before and not p.name.startswith("."))
+        if new_files and res.ok:                          # its pages come along as pictures, no screenshot needed
+            from . import snap
+            pics, need = await snap.pictures(new_files)
+            new_files = sorted(set(new_files) | {str(p) for p in pics})
+            if need and snap.NEED not in (res.text or ""):
+                res.text = (res.text or "").rstrip() + "\n\n" + need
         self.db.update_task(tid, session_id=res.session_id,
                             files=json.dumps([str(Path(f).relative_to(workdir)) for f in new_files]))
         self.db.expire_private_requests(tid)

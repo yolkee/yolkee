@@ -25,7 +25,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import switches
+from . import snap, switches
 
 log = logging.getLogger("yolkee.jobs")
 EVERY = {"hours": "Every 6 hours", "daily": "Every day", "weekdays": "Every weekday", "weekly": "Every week",
@@ -296,7 +296,7 @@ def wrap(j: dict, extra: str = "") -> str:
     learned = ("\n\nWhat I've taught you about this routine (follow all of it; a later one wins over an earlier):\n"
                + "\n".join(f"- {m}" for m in mem)) if mem else ""
     return (j["prompt"] + (f"\n{extra}" if extra else "") + learned
-            + f"\n\n(This is my routine “{j['title']}”, {when(j).lower()}.{past} {ACT_LINE[s['act']]} Sending, buying, "
+            + f"\n\n(This is my routine “{j['title']}”, {when(j).lower()}.{past} {ACT_LINE[s['act']]} {snap.HINT} Sending, buying, "
               f"paying or deleting always comes to me as an approval card. {end})")
 
 
