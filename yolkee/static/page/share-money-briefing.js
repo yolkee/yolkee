@@ -568,17 +568,31 @@ const STORY={};   // stories fetched ahead, photo too, so they open ready
 function storyAhead(id,url){if(STORY[id])return STORY[id];
   const p=STORY[id]=api("/api/feed/read?id="+encodeURIComponent(id)+"&url="+encodeURIComponent(url)).then(a=>{if(a.image)new Image().src=a.image;return a;});
   p.catch(()=>{delete STORY[id];});return p;}
+const TR_LANGS={zh:"中文","zh-Hant":"繁體中文",en:"English",ja:"日本語",ko:"한국어",es:"Español",fr:"Français",de:"Deutsch"};
+function trLang(){let l="";try{l=localStorage.trLang||""}catch(_){}return TR_LANGS[l]?l:"zh";}
+function trName(l){return TR_LANGS[l]||"中文";}
 function readStory(it){
   feedSend({id:it.id,kind:"open"});
   const t0=Date.now();
   const sh=sheet({title:it.source||"News",left:"Done",body:`<div class="reader"><div class="rd-meta">${esc(it.source||"")} · ${ago(it.ts)}${it.byline?" · "+esc(it.byline):""}</div><h1>${esc(it.title)}</h1>
-    <div class="rd-ai"><button class="rd-ai-go" data-explain>✨ Explain this for me</button><button class="rd-ai-q" data-askit>Ask about it</button></div><div id="rdBody"><div class="empty" style="padding:30px 0">${yolkee(40,"typing")}</div></div></div>`});
+    <div class="rd-ai"><button data-explain>${I('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z"/>')}Explain</button><button data-askit>${I('<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>')}Ask</button><span class="rd-tr"><button data-tr>${I('<path d="M4 5h9M8.5 3v2c0 4-2 7-5 8.5M6 9c1 2 3 3.5 5.5 4.5M13 21l4-9 4 9M14.5 18h5"/>')}<span>${esc(trName(trLang()))}</span></button><button data-trl aria-label="Choose language">${I('<path d="M7 10l5 5 5-5"/>')}</button></span></div><div id="rdBody"><div class="empty" style="padding:30px 0">${yolkee(40,"typing")}</div></div></div>`});
   const done=()=>{const s=(Date.now()-t0)/1000;feedSend({id:it.id,kind:"read",seconds:s});};
   const short=String(it.title||"").slice(0,40);
   sh.el.querySelector("[data-explain]").onclick=()=>{sh.close?.();[...document.querySelectorAll("#layer .navbtn.l")].pop()?.click();
     askChat(`Explain this news story for me: "${it.title}" (${it.link}). Read it first. Then, in short plain lines: what happened (3 lines), why it matters, and why it matters to me given what you know about me (my work, interests, plans), plus one thing to watch next. Cite only this story.`,`Explain: ${short}`);};
   sh.el.querySelector("[data-askit]").onclick=()=>{[...document.querySelectorAll("#layer .navbtn.l")].pop()?.click();
     askChat(`I'm reading this story: "${it.title}" (${it.link}). Read it, then ask me what I'd like to know about it, with 3 tap-to-pick questions.`,`About: ${short}`);};
+  const trB=sh.el.querySelector("[data-tr]"),orig={};
+  const showTr=async lang=>{const b=sh.el.querySelector("#rdBody"),h=sh.el.querySelector(".reader h1");
+    if(orig.on){b.querySelectorAll("p:not(.rd-none)").forEach((p,i)=>p.textContent=orig.p[i]??p.textContent);h.textContent=orig.t;orig.on=false;trB.lastChild.textContent=trName(trLang());return;}
+    trB.disabled=true;trB.lastChild.textContent="Translating…";
+    try{const r=await post("/api/feed/translate",{id:it.id,url:it.link,title:it.title,lang});const ps=[...b.querySelectorAll("p:not(.rd-none)")];
+      orig.p=ps.map(p=>p.textContent);orig.t=h.textContent;ps.forEach((p,i)=>{if(r.paragraphs[i]!=null)p.textContent=r.paragraphs[i];});
+      if(r.paragraphs.length>ps.length)ps[ps.length-1]?.insertAdjacentHTML("afterend",r.paragraphs.slice(ps.length).map(x=>`<p>${esc(x)}</p>`).join(""));
+      h.textContent=r.title;orig.on=true;trB.lastChild.textContent="Original";}
+    catch(e){toast(e.message);trB.lastChild.textContent=trName(trLang());}finally{trB.disabled=false;}};
+  trB.onclick=()=>showTr(trLang());
+  sh.el.querySelector("[data-trl]").onclick=()=>actionSheet({title:"Translate To",actions:[...Object.entries(TR_LANGS).map(([k,v])=>({label:(k===trLang()?"✓ ":"")+v,fn:async()=>{try{localStorage.trLang=k}catch(_){}if(orig.on)await showTr();showTr(k);}})),{label:"Cancel",style:"cancel"}]});
   const obs=new MutationObserver(()=>{if(!sh.el.isConnected){obs.disconnect();done();}});obs.observe($("#layer"),{childList:true});
   storyAhead(it.id,it.link).then(a=>{const b=sh.el.querySelector("#rdBody");if(!b)return;
     b.innerHTML=(a.image?`<img class="rd-img" src="${esc(a.image)}" alt="" onerror="this.remove()">`:"")+(a.paragraphs?.length?a.paragraphs.map(p=>`<p>${esc(p)}</p>`).join(""):`<p class="rd-none">This site doesn't share its story text.</p>`)

@@ -224,6 +224,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/feed/event", self.feed_event)
         r.add_get("/api/feed/read", self.feed_read)
         r.add_post("/api/feed/key", self.feed_key)
+        r.add_post("/api/feed/translate", self.feed_translate)
         r.add_get("/api/mail/{mid}", self.mail_open)
         r.add_get("/api/mail/{mid}/link", self.mail_link)
         r.add_get("/api/messages/thread", self.messages_thread)

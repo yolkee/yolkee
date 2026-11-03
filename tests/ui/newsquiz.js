@@ -27,6 +27,11 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  w.eval('document.querySelectorAll("#layer .navbtn.l").forEach(b=>b.click())');await W(300);w.eval("loadBriefing()");await W(500);
  const bc=d.querySelector('.br2-card[data-bopen="0"]');ok(bc&&/New gene therapy/.test(bc.textContent)&&/You work on gene editing/.test(bc.textContent),"briefing: clean cards with why it matters");
  bc.click();await W(500);const rs=[...d.querySelectorAll(".sheet")].pop();ok(rs&&rs.querySelector("[data-explain]")&&/Story text/.test(rs.textContent),"tap any story: read it here, ✨ Explain this for me");
+ R["/api/feed/translate"]={lang:"zh",title:"新基因疗法",paragraphs:["正文翻译"]};const tb=rs.querySelector("[data-tr]");
+ ok(tb&&/中文/.test(tb.textContent),"one tap translates, to 中文 unless you chose another language");
+ tb.click();await W(400);const tp=(w.__p||[]).find(p=>p[0]==="/api/feed/translate");
+ ok(tp&&JSON.parse(tp[1]).lang==="zh"&&/正文翻译/.test(rs.querySelector("#rdBody").textContent)&&rs.querySelector(".reader h1").textContent==="新基因疗法"&&/Original/.test(tb.textContent),"…the story and its title, in place");
+ tb.click();await W(200);ok(/Story text/.test(rs.querySelector("#rdBody").textContent)&&/中文/.test(tb.textContent),"…and Original brings the English back");
  rs.querySelector("[data-explain]").click();await W(700);
  ok((w.__p||[]).some(p=>p[0]==="/api/tasks"&&/Explain this news story/.test(p[1])&&/why it matters to me/.test(p[1])),"✨ Explain: Yolkee reads it and explains why it matters to you, in chat");
  console.log(errs.length?"FAILED "+JSON.stringify(errs):"all good");process.exit(0);})();

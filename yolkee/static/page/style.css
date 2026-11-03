@@ -1491,8 +1491,11 @@ body .nav{transition:background-color .5s ease}body.grouped.pt-on .nav{backgroun
 .br2-prog{margin:0 16px 14px}.br2-bar{height:4px;border-radius:2px;background:var(--fill2);overflow:hidden}.br2-bar i{display:block;height:100%;width:0;border-radius:2px;background:var(--tint);transition:width 1s linear}
 .br2-prog small{display:block;margin-top:6px;font-size:var(--t-footnote);color:var(--gray)}
 .br2-empty{display:flex;align-items:center;gap:12px;margin:14px 16px;padding:14px;border-radius:var(--r-lg);background:var(--cell);color:var(--label2);font-size:var(--t-subhead)}
-.rd-ai{display:flex;gap:8px;margin:10px 0 14px}.rd-ai-go{flex:1;height:42px;border-radius:var(--r-md);background:linear-gradient(135deg,var(--indigo),var(--purple));color:#fff;font-weight:600;font-size:var(--t-subhead)}
-.rd-ai-q{height:42px;padding:0 14px;border-radius:var(--r-md);background:var(--fill2);color:var(--tint);font-weight:600;font-size:var(--t-subhead)}
+.rd-ai{display:flex;gap:8px;margin:12px 0 16px;flex-wrap:wrap}
+.rd-ai button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:0;border-radius:var(--r-pill);background:var(--fill2);color:var(--label);font:600 var(--t-subhead) var(--font,inherit);cursor:pointer;white-space:nowrap}
+.rd-ai button svg{width:17px;height:17px;color:var(--tint);flex:none}.rd-ai button:disabled{opacity:.6}
+.rd-tr{display:inline-flex;margin-left:auto}.rd-tr [data-tr]{border-radius:var(--r-pill) 0 0 var(--r-pill);padding-right:8px}
+.rd-tr [data-trl]{border-radius:0 var(--r-pill) var(--r-pill) 0;padding:0 10px 0 6px;border-left:1px solid var(--sep)}.rd-tr [data-trl] svg{color:var(--label2);width:15px;height:15px}
 .nw-mine{display:flex;align-items:center;gap:10px;margin:16px 16px 0;width:calc(100% - 32px);padding:10px 12px 10px 14px;border:0;border-radius:var(--r-lg);background:var(--cell);box-shadow:var(--card-shadow);font:inherit;color:inherit;text-align:left;cursor:pointer}.nw-mine span{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}
 .nw-mine i{font-style:normal;font-size:var(--t-footnote);font-weight:600;padding:5px 11px;border-radius:var(--r-md);background:var(--fill2,#eee);color:var(--label)}.nw-mine b{font-size:var(--t-subhead);color:var(--tint);font-weight:500}
 .ny{margin-top:10px}.ny-row{gap:10px}.ny-open{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;padding:2px 0}
