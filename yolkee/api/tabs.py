@@ -8,7 +8,8 @@ class TabRoutes:
     # ---- your own tabs (customtabs.py): a template filled in from what you say, never code ----
     async def ctabs_list(self, request: web.Request) -> web.Response:
         from .. import customtabs
-        return web.json_response({"tabs": [{**t, "permissions": customtabs.permissions(t)} for t in customtabs.items()],
+        return web.json_response({"tabs": [{**t, "permissions": customtabs.permissions(t), "due": customtabs.due(t)}
+                                           for t in customtabs.items()],
                                   "icons": customtabs.ICONS, "colors": customtabs.COLORS})
 
     async def ctabs_draft(self, request: web.Request) -> web.Response:

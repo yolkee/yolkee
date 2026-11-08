@@ -169,10 +169,6 @@ async function submit(spoken,isVoice,label){
   if(typeof spoken==="string"&&!isVoice&&prompt&&!S.atts.length&&!/^#\/(chat\/(\d+|main)|dev)/.test(location.hash)&&!(tab()==="chat"&&S.chatId&&inChat()))
     return askChat(prompt,label);   // an ask from a page (a button, a card, a reply): its own conversation, and you're in it
   if(S.report?.ask&&!S.chatId){S.report.ask=false;label=prompt||"A screenshot";prompt=reportPrompt(prompt||"(see the screenshot)");}   // Report a Problem: your words, Yolkee writes it up
-  if(S.voiceAsk){S.voiceAsk=false;                     // "yes" to setting up voice: do it right here
-    if(/^(yes|yeah|yep|sure|ok(ay)?|please|go ahead|do it|\u597d|\u597d\u7684|\u53ef\u4ee5|\u884c|\u55ef)\b/i.test(prompt)){if(typeof spoken!=="string"){input.value="";grow();}
-      S.msgs=[...(S.msgs||[]),{id:-Date.now(),prompt,status:"done",result:"Setting up voice. About a minute.",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000,local:true}];
-      renderChat();flip("voice",true).catch(()=>{});return;}}
   if(!S.online){if(S.atts.length)return toast("Photos need your Mac.");
     if(!prompt)return;OFF.queue(prompt);if(typeof spoken!=="string"){input.value="";grow();}return;}
   if(S.sending) return;                              // a second tap while sending does nothing (no duplicates)
@@ -228,6 +224,92 @@ function hint(t){const h=$("#hint");h.hidden=!t;h.innerHTML=t||"";
   const fx=t&&fixFor(String(t).replace(/<[^>]+>/g,""));if(fx){const b=document.createElement("button");b.className="linkbtn";b.style.marginLeft="8px";b.textContent=fx.label;b.onclick=()=>{hint("");fx.fn();};h.appendChild(b);}}
 /* voice first: the big button talks to Yolkee and sends; the keyboard button switches to typing */
 S.mode="text"; S.voiceTasks=new Set();
+/* a call, like on the phone: your words show as you say them (the Mac hears them as you go); when you pause,
+   Yolkee answers in a moment, a sentence at a time, and you can cut in whenever you like. Real work goes on in the
+   chat meanwhile and Yolkee tells you on the call when it's done (call.py). The words stay in the chat. */
+const CALL={on:false},CV={};
+const FILL={zh:["嗯，","好的，","嗯嗯，"],en:["Mm-hm.","Okay,","Sure,"]};
+function callUI(){const h=$("#hold");h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
+  $("#callBtn").hidden=CALL.on||h.hidden;}
+function callView(){const v=document.createElement("div");v.id="callView";v.className="wait";
+  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-av">${yolkee(132)}</div><b>${esc(name())}</b><span id="cvS">Connecting…</span>
+    <div class="cv-cap"><p id="cvMe"></p><p id="cvYou"></p></div><div id="cvJobs"></div>
+    <div class="cv-btns"><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button><button id="cvEnd" aria-label="End Call">${$("#callBtn").innerHTML}</button></div>`;
+  document.body.appendChild(v);$("#cvEnd").onclick=callEnd;
+  $("#cvMute").onclick=e=>{CV.muted=!CV.muted;e.currentTarget.classList.toggle("on",CV.muted);if(CV.muted&&CV.utt)callDrop();callSay(CV.state);};}
+function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st;
+  $("#cvS").textContent=CV.muted?"Muted":{listen:"Listening…",hear:"Listening…",think:"Thinking…",speak:"Speaking… talk to cut in"}[st]||"";
+  v.querySelector(".cv-av svg")?.setAttribute("class","yolkee "+{listen:"idle",hear:"idle",think:"typing",speak:"happy"}[st]);}
+function callNext(){}
+async function callStart(){   // every voice tap is a call: its own screen, just talk
+  if(!canVoice())return actionSheet({title:"Voice is off",actions:[{label:"Turn On",fn:()=>flip("voice",true)},{label:"Cancel",style:"cancel"}]});
+  if(CALL.on)return;input.blur();CALL.on=true;callUI();unlockSpeech();stopVoice();
+  let ctx;try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.();}catch{}
+  callView();Object.keys(CV).forEach(k=>delete CV[k]);
+  Object.assign(CV,{ctx,buf:[],pre:[],utt:false,fresh:true,chain:Promise.resolve(),gen:0,jobs:{},q:[],floor:.008,loud:0,quiet:0,spoke:0,n:0,lang:/^zh/.test(navigator.language)?"zh":"en",carry:"",t0:Date.now(),fill:{}});
+  try{stream=await getMic();}catch{toast(`Allow the microphone to talk to ${name()}.`);return callEnd();}
+  let st;try{st=await post("/api/call/start",{chat_id:S.chatId||undefined});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
+  if(!CALL.on)return;CV.id=st.call;
+  if(!S.chatId){setChat(st.chat_id);history.replaceState(null,"","#/chat/"+st.chat_id);}
+  try{const src=ctx.createMediaStreamSource(stream),pr=ctx.createScriptProcessor(4096,1,1);src.connect(pr);pr.connect(ctx.destination);
+    pr.onaudioprocess=e=>callFrame(e.inputBuffer.getChannelData(0),ctx.sampleRate);CV.pr=pr;CV.src=src;}
+  catch{toast("This phone can't do calls here yet.");return callEnd();}
+  for(const l of ["zh","en"])FILL[l].forEach(t=>ttsUrl(t).then(u=>{(CV.fill[l]=CV.fill[l]||[]).push(u);}).catch(()=>{}));
+  CV.tick=setInterval(()=>{const s=Math.floor((Date.now()-CV.t0)/1000);$("#cvT").textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+    const av=document.querySelector("#callView .cv-av");if(av)av.style.setProperty("--lv",String(Math.min(1,(CV.lv||0)*12).toFixed(2)));},120);
+  CV.poll=setInterval(callJobs,3000);
+  callSay("listen");try{navigator.vibrate?.(8);}catch{}}
+function callFrame(x,sr){   // ~85 ms of sound: how loud, the 16 kHz piece for the Mac, and whether you're talking
+  let e=0;for(let i=0;i<x.length;i++)e+=x[i]*x[i];const rms=Math.sqrt(e/x.length),dur=x.length/sr;CV.lv=rms;
+  const r=sr/16000,n=Math.floor(x.length/r),pcm=new Int16Array(n);
+  for(let i=0;i<n;i++){const v=x[Math.floor(i*r)];pcm[i]=Math.max(-1,Math.min(1,v))*32767;}
+  if(CV.muted||!CV.id)return;
+  const busy=CV.state==="speak",start=Math.max(busy?.06:.016,CV.floor*(busy?6:3));
+  if(!CV.utt){CV.pre.push(pcm);if(CV.pre.length>4)CV.pre.shift();
+    if(rms<start)CV.floor=CV.floor*.97+rms*.03;
+    CV.loud=rms>start?CV.loud+dur:0;
+    if(CV.loud>=(busy?.25:.12)){if(CV.state==="speak"||CV.state==="think")callCut();
+      CV.utt=true;CV.buf=[...CV.pre];CV.pre=[];CV.fresh=true;CV.spoke=CV.loud;CV.quiet=0;CV.n=0;callSay("hear");}
+    return;}
+  CV.buf.push(pcm);CV.n+=n;
+  if(rms>Math.max(.012,CV.floor*2)){CV.quiet=0;CV.spoke+=dur;}else CV.quiet+=dur;
+  if(CV.n>=8000)callSend(false);
+  if(CV.quiet>=.75&&CV.spoke>=.3||CV.spoke>45)callDone();
+  else if(CV.spoke<.3&&CV.quiet>1.2)callDrop();}
+function callSend(end){   // pieces go one after another, so nothing is lost or out of order
+  const parts=CV.buf;CV.buf=[];CV.n=0;let len=0;parts.forEach(p=>len+=p.length);const all=new Int16Array(len);let o=0;parts.forEach(p=>{all.set(p,o);o+=p.length;});
+  const q=`/api/call/audio?call=${CV.id}${CV.fresh?"&fresh=1":""}${end?"&end=1":""}`;CV.fresh=false;
+  return CV.chain=CV.chain.then(()=>fetch(q,{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/octet-stream"},body:all.buffer}).then(r=>r.json()))
+    .then(j=>{if(j.partial&&CV.utt)$("#cvMe").textContent=j.partial;return j;}).catch(()=>({}));}
+function callDrop(){CV.utt=false;CV.buf=[];CV.fresh=true;callSay(CV.q.length?"speak":"listen");}
+async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
+  if(f.length)callPlay([Promise.resolve(f[Math.floor(Math.random()*f.length)])],g);   // a little "mm" at once, like a person
+  callSay("think");const j=await callSend(true);
+  let heard=((CV.carry?CV.carry+" ":"")+(j.heard||"")).trim();if(j.lang)CV.lang=j.lang;
+  if(g!==CV.gen){CV.carry=heard;return;}   // you went on talking: it's all one thing you're saying
+  CV.carry="";if(!heard){CV.q=[];return callSay("listen");}
+  $("#cvMe").textContent=heard;
+  let r;try{r=await post("/api/call/reply",{call:CV.id,text:heard});}catch{r={say:CV.lang==="zh"?"抱歉，我这边断了一下，你再说一遍？":"Sorry, I lost you for a second. Say that again?"};}
+  if(g!==CV.gen||!CALL.on){CV.carry=g!==CV.gen?heard:"";return;}
+  $("#cvYou").textContent=r.say;callPlay(callSplit(r.say).map(ttsUrl),g);
+  if(r.job){CV.jobs[r.job.id]={...r.job,state:"working"};callChips();}}
+function callSplit(t){return String(t||"").match(/[^。！？!?.]+[。！？!?.]*\s*/g)?.map(x=>x.trim()).filter(Boolean)||[];}
+function ttsUrl(t){return fetch("/api/speak",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({text:t,persona:S.st?.agent?.persona||"calm"})})
+  .then(r=>{if(!r.ok)throw new Error("voice");return r.blob();}).then(b=>URL.createObjectURL(b));}
+function callPlay(urls,g){CV.q.push(...urls.map(u=>({u,g})));if(!CV.playing)callPlayNext();}
+async function callPlayNext(){const it=CV.q.shift();if(!it||!CALL.on){CV.playing=false;if(CALL.on&&!CV.utt&&CV.state==="speak")callSay("listen");return;}
+  CV.playing=true;let u;try{u=await it.u;}catch{return callPlayNext();}
+  if(it.g!==CV.gen&&it.g!==-1||!CALL.on)return callPlayNext();
+  if(!CV.utt)callSay("speak");S.audio.src=u;S.audio.onended=S.audio.onerror=()=>callPlayNext();S.audio.play().catch(()=>callPlayNext());}
+function callCut(){CV.gen++;CV.q=[];try{S.audio.pause();}catch{}CV.playing=false;}   // you cut in: it stops at once and listens
+async function callJobs(){for(const [id,j] of Object.entries(CV.jobs)){if(j.state!=="working"||j.asking)continue;j.asking=true;
+    try{const r=await post("/api/call/report",{call:CV.id,job:+id});if(!r.pending){j.state=r.state||"done";callChips();
+      if(r.say&&CALL.on){$("#cvYou").textContent=r.say;callPlay(callSplit(r.say).map(ttsUrl),-1);}}}catch{}j.asking=false;}}
+function callChips(){const b=$("#cvJobs");if(b)b.innerHTML=Object.values(CV.jobs).map(j=>`<span class="${j.state==="working"?"on":""}">${j.state==="working"?"Working on: ":"✓ "}${esc(j.title.slice(0,48))}</span>`).join("");}
+function callEnd(){if(!CALL.on)return;CALL.on=false;callCut();clearInterval(CV.tick);clearInterval(CV.poll);
+  try{CV.pr&&(CV.pr.onaudioprocess=null);CV.src?.disconnect();CV.pr?.disconnect();CV.ctx?.close();}catch{}
+  if(CV.id)post("/api/call/end",{call:CV.id}).catch(()=>{});CV.id=null;
+  if(rec&&rec.state==="recording"){cancelRec=true;rec.stop();}stopVoice();micRest();$("#callView")?.remove();callUI();if(S.chatId)loadChat();}
 function setMode(m){if(m==="text"&&S.inMode==="voice")setInMode("text");}   // asked to type (Something else, Write a Note): the keyboard, even from voice
 const SILENT="data:audio/mp4;base64,AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAAhmcmVlAAAAAG1kYXQ=";
 S.audio=new Audio(); S.audio.preload="auto";
@@ -239,8 +321,8 @@ async function speakNatural(text,persona,voice){   // the Mac makes the voice (a
   if(!r.ok) throw new Error("voice");
   const url=URL.createObjectURL(await r.blob());
   if(S.audioUrl)URL.revokeObjectURL(S.audioUrl); S.audioUrl=url;
-  S.audio.src=url; S.audio.onended=()=>document.querySelectorAll(".listen.on").forEach(b=>b.classList.remove("on"));
-  await S.audio.play();
+  S.audio.src=url; S.audio.onended=()=>{document.querySelectorAll(".listen.on").forEach(b=>b.classList.remove("on"));callNext();};
+  callSay("speak");await S.audio.play();
 }
 
 /* ---------- sounds: made right here (no files), one set per device, or off ---------- */
@@ -276,7 +358,7 @@ function speak(text){
   speakNatural(text,persona).then(()=>{S.speakAs=null;}).catch(()=>speakLocal(text));
 }
 function speakTry(text,voice){unlockSpeech();stopVoice();speakNatural(text,S.st?.agent?.persona||"calm",voice).catch(e=>toast("Couldn't play that voice"));}   // Preview
-function speakLocal(text){if(!window.SpeechSynthesisUtterance||!window.speechSynthesis)return;
+function speakLocal(text){if(!window.SpeechSynthesisUtterance||!window.speechSynthesis)return callNext();
   if(!window.speechSynthesis||!text)return;
   const clean=text.replace(/https?:\/\/\S+/g,"").replace(/[*_#`>|]/g,"").replace(/\n+/g,". ").slice(0,900);
   speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean);
@@ -284,12 +366,11 @@ function speakLocal(text){if(!window.SpeechSynthesisUtterance||!window.speechSyn
   const v=(PERSONAS[S.speakAs]||persona()).v; u.rate=v[0]; u.pitch=v[1]; S.speakAs=null;
   const vs=speechSynthesis.getVoices().filter(x=>x.lang.replace("_","-").startsWith(u.lang.slice(0,2)));
   const pick=vs.find(x=>/premium|enhanced|siri/i.test(x.name))||vs.find(x=>x.localService)||vs[0]; if(pick)u.voice=pick;
-  u.onend=()=>{document.querySelectorAll(".listen.on").forEach(b=>b.classList.remove("on"));};
-  speechSynthesis.speak(u);
+  u.onend=()=>{document.querySelectorAll(".listen.on").forEach(b=>b.classList.remove("on"));callNext();};
+  callSay("speak");speechSynthesis.speak(u);
 }
-/* voice or keyboard: the mic switches to "Tap to Talk" (remembered); the keyboard icon switches back */
 let MIC=null, micIdle=null;
-async function getMic(){   // one live microphone while you talk to Yolkee; let go after a quiet minute
+async function getMic(){   // one live mic; let go after a quiet minute
   clearTimeout(micIdle);
   if(MIC&&MIC.getAudioTracks().some(t=>t.readyState==="live"&&t.enabled&&!t.muted))return MIC;
   micDrop();
@@ -300,89 +381,17 @@ function micRest(){if(!MIC)return;clearTimeout(micIdle);micIdle=setTimeout(micDr
 async function audioBytes(blob){try{return blob.arrayBuffer?await blob.arrayBuffer():blob;}catch{return blob;}}
 const canVoice=()=>!!(S.st?.voice&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder)||!!SR;
 function setInMode(m){S.inMode=m;store.set("yolkee.inmode",m);const v=m==="voice";
-  $("#field").hidden=v;$("#hold").hidden=!v;$("#toKeys").hidden=!v;}
-$("#mic").onclick=()=>{
-  if(!canVoice())return actionSheet({title:"Voice is off",actions:[{label:"Turn On",fn:()=>flip("voice",true)},{label:"Cancel",style:"cancel"}]});
-  input.blur();setInMode("voice");
-  if(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder)getMic().then(()=>micRest()).catch(()=>toast("Allow the microphone to talk to "+name(),false,{label:"Type Instead",fn:()=>setInMode("text")}));};
+  $("#field").hidden=v;$("#hold").hidden=!v;$("#toKeys").hidden=!v;$("#callBtn").hidden=!v||CALL.on;}
+$("#mic").onclick=callStart;
 $("#toKeys").onclick=()=>{setInMode("text");setTimeout(()=>input.focus(),50);};
-async function record(opts={}){
-  try{stream=await getMic();}catch{toast(`Allow the microphone to talk to ${name()}.`);return false;}
-  const type=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported?.(t))||"";
-  rec=new MediaRecorder(stream,type?{mimeType:type}:undefined);chunks=[];cancelRec=false;
-  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-  rec.onstop=async()=>{micRest();clearInterval(timer);stopWave();opts.done?.();
-    if(cancelRec)return;
-    const held=(Date.now()-t0)/1000;
-    if(held<0.45)return toast("Say something, then tap ↑");
-    const blob=new Blob(chunks,{type:rec.mimeType||type||"audio/webm"});
-    if(blob.size<1200){micDrop();return voiceReply("I didn't hear anything. Try again?","🎙");}
-    // a voice message goes to Yolkee like a text: the Mac hears it and answers; you see your voice note and the answer
-    if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}
-    const secs=Math.max(1,Math.round((Date.now()-t0)/1000));
-    const temp={id:-Date.now(),prompt:"🎙",voice:true,secs,status:"running",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000};
-    S.msgs=[...(S.msgs||[]),temp];renderChat();hint("");SND.play?.("sent");
-    try{const r=await fetch(`/api/tasks/voice?secs=${secs}`+(S.chatId?`&chat_id=${S.chatId}`:""),{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":blob.type},body:await audioBytes(blob)});
-      const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Couldn't send");
-      S.voiceSecs=S.voiceSecs||{};S.voiceSecs[j.id]=secs;
-      if(!S.chatId&&j.chat_id){setChat(j.chat_id);history.replaceState(null,"","#/chat/"+j.chat_id);}
-      S.voiceTasks.add(j.id);await loadChat();loadSideChats();}
-    catch(e){S.msgs=(S.msgs||[]).filter(x=>x!==temp);voiceReply("Sorry, that didn't reach me. Could you say it again?","🎙");}};
-  rec.onerror=()=>{try{rec.stop();}catch{}opts.done?.();toast("The microphone stopped. Try again.");};
-  if(/webm/.test(rec.mimeType||type))rec.start(250);else rec.start();t0=Date.now();   // iPhone (mp4): one whole file, never slices
-
-  timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000),tx=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;$("#recTime").textContent=tx;opts.tick?.(tx);if(s>=120)rec.stop();},250);
-  return true;
-}
-$("#recStop").onclick=()=>{if(rec&&rec.state!=="inactive"){try{navigator.vibrate?.(8);}catch{}rec.stop();}};
-$("#recCancel").onclick=()=>{cancelRec=true;rec&&rec.state!=="inactive"&&rec.stop();};
 if(store.get("yolkee.inmode")==="voice")setInMode("voice");
-const VOICE_SORRY=["Sorry, I didn't quite catch that. Could you say it again?","Hmm, I missed that one. Mind saying it once more?","I didn't get that, sorry. Could you repeat it?"];
-function voiceReply(text,me){   // Yolkee answers in the conversation, like a person would; you stay right here
-  if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}
-  S.msgs=[...(S.msgs||[]),{id:-Date.now(),prompt:me||"🎙",voice:(me||"🎙")==="🎙",status:"done",result:text,steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000,local:true}];
-  renderChat();hint("");try{Promise.resolve(speak(text)).catch(()=>{});}catch{}}
-function voiceMiss(why){
-  if(why&&/voice is off/i.test(why)){S.voiceAsk=true;return voiceReply("Voice needs a quick setup. Set it up?");}
-  voiceReply(why&&!/catch|hear|understand/i.test(why)?`Sorry, something went wrong on my side. Could you try that again?`:VOICE_SORRY[Math.floor(Math.random()*VOICE_SORRY.length)]);}
-/* Voice, one simple way: tap "Tap to Talk" → it listens right away (red dot, your voice moves the waveform)
-   → tap ↑ to send, or ✕ to throw it away. Nothing to hold, nothing to remember. */
-let waveRaf=null,waveCtx=null,WAVE_TRACK=null;
-function drawWave(stream){   // the bars follow your voice, so you can see it's hearing you
-  const cv=$("#recWave");if(!cv)return;const g=cv.getContext&&cv.getContext("2d");if(!g)return;
-  try{waveCtx=waveCtx||new (window.AudioContext||window.webkitAudioContext)();waveCtx.resume?.();}catch{return;}
-  let an;try{const tr=stream.getAudioTracks()[0].clone();WAVE_TRACK=tr;const src=waveCtx.createMediaStreamSource(new MediaStream([tr]));an=waveCtx.createAnalyser();an.fftSize=256;src.connect(an);}catch{return;}
-  const buf=new Uint8Array(an.fftSize),N=28,hist=new Array(N).fill(.06),col=getComputedStyle(document.documentElement).getPropertyValue("--tint")||"#ff9f0a";
-  const tick=()=>{an.getByteTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v-128));hist.push(Math.max(.06,Math.min(1,m/50)));hist.shift();
-    const W=cv.width,H=cv.height,bw=W/N;g.clearRect(0,0,W,H);g.fillStyle=col.trim();
-    hist.forEach((h,k)=>{const bh=Math.max(3,h*H);g.beginPath();(g.roundRect?g.roundRect(k*bw+bw*.25,(H-bh)/2,bw*.5,bh,2):g.rect(k*bw+bw*.25,(H-bh)/2,bw*.5,bh));g.fill();});
-    waveRaf=requestAnimationFrame(tick);};
-  tick();}
-function stopWave(){cancelAnimationFrame(waveRaf);waveRaf=null;try{WAVE_TRACK?.stop();}catch{}WAVE_TRACK=null;}
-function voiceBar(on){$("#rec").hidden=!on;$("#hold").hidden=on||S.inMode!=="voice";$("#toKeys").hidden=on||S.inMode!=="voice";$("#attach").hidden=on;
-  if(on){$("#field").hidden=true;$("#recTime").textContent="0:00";}else{setInMode(S.inMode||"text");stopWave();}}
-async function startVoice(){
-  if(rec&&rec.state==="recording")return;
-  const canRec=!!(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
-  if(!canRec){if(SR){S.voiceSend=true;dictate();}else toast("Voice isn't available here.",false,{label:"Type Instead",fn:()=>setInMode("text")});return;}
-  unlockSpeech();stopVoice();try{navigator.vibrate?.(8);}catch{}
-  voiceBar(true);                                  // the bar shows at once; the mic catches up in a blink
-  const ok=await record({done:()=>voiceBar(false)});
-  if(!ok){voiceBar(false);return;}
-  drawWave(stream);
-}
-$("#hold").onclick=()=>startVoice();
+$("#hold").onclick=()=>CALL.on?callEnd():callStart();
+$("#callBtn").onclick=callStart;
 // "Hey Siri, talk to Yolkee" (or the Action button): the iPhone app opens the chat, already listening
 window.__yolkeeTalk=(n=0)=>{window.__yolkeeTalkPending=false;
   if(!S.authed||S.locked)return n<20&&setTimeout(()=>window.__yolkeeTalk(n+1),300);
   if(tab()!=="chat"){history.replaceState(null,"","#/chat");route();}
-  input.blur();setInMode("voice");startVoice();};
+  callStart();};
 if(window.__yolkeeTalkPending)window.__yolkeeTalk();
 $("#hold").addEventListener("contextmenu",e=>e.preventDefault());
-let sr=null;
-function dictate(){if(sr){sr.stop();return;}sr=new SR();sr.lang=navigator.language||"en-US";sr.interimResults=true;const base=input.value?input.value+" ":"";
-  sr.onresult=e=>{let s="";for(const r of e.results)s+=r[0].transcript;input.value=base+s;grow();if(S.voiceSend)hint(esc(s));};
-  sr.onend=()=>{sr=null;$("#mic").style.color="";hint("");
-    if(S.voiceSend&&input.value.trim()){const t=input.value.trim();input.value="";grow();submit(t,true);}};
-  sr.start();$("#mic").style.color="var(--red)";hint("");}
 

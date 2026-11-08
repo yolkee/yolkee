@@ -322,55 +322,6 @@ async function browserPane(box){
   }
 }
 
-async function webPanel(box){
-  const my=++webLoop, alive=()=>my===webLoop&&box.isConnected&&!box.closest("[hidden]");
-  let st={}; try{st=await api("/api/browser/state");}catch{}
-  if(!alive()) return;
-  const q=sel=>box.querySelector(sel);
-  if(!st.enabled){box.innerHTML=`<div class="mac-off">${yolkee(90,"sleep")}<h2>Browser is off</h2><p class="mac-sub">Lets ${esc(name())} order and book on websites.</p><button class="btn-wide" id="brOn">Turn On</button><div class="out" id="out-browser"></div></div>`;
-    q("#brOn").onclick=async()=>{await flip("browser",true);setTimeout(()=>{if(tab()==="mac")loadMac();},1500);};return;}
-  box.innerHTML=`${S.siteAdd?`<div class="site-bar"><span>Sign in to <b>${esc(S.siteAdd.site)}</b> below, then tap Done.</span><button class="pill-btn fill" id="siteDone">Done</button></div>`:""}<form class="br-url" id="brForm"><input id="brUrl" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Search or enter a website" value="${esc(st.url||"")}"><button class="pill-btn">Go</button></form>
-    <div class="br-save" id="brSave" hidden><span>Save this login for <b id="brSaveSite"></b>?</span><button class="pill-btn" id="brNo">Not Now</button><button class="pill-btn fill" id="brYes">Save</button></div>
-    <div class="screen scr-live br-view"><img id="brShot" alt=""><div class="scr-msg" id="brMsg">${st.open?"Loading…":"Type a website above, or pick one below."}</div></div>
-    ${st.open?"":`<div class="browse-grid" id="brStart" style="margin-top:12px">${BROWSE_SITES.map(([n,u,dom],i)=>`<button class="browse-t" data-bws="${i}">${siteBadge(dom,40,n)}<span>${esc(n)}</span></button>`).join("")}</div>`}
-    <div class="br-ask"><button class="pill-btn fill" id="brAsk">${I(SPARK_I)} Ask ${esc(name())} about this page</button></div>
-    <div class="br-keys"><button class="plus" id="brUp" aria-label="Scroll up">▲</button><button class="plus" id="brDown" aria-label="Scroll down">▼</button>
-      <form id="brTypeF" class="br-type"><input id="brType" placeholder="Type into the page" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"><button class="pill-btn">Type</button></form>
-      <button class="plus" id="brEnter" aria-label="Enter">⏎</button><button class="plus" id="brBack" aria-label="Delete">⌫</button></div>`;
-  const img=q("#brShot"), msg=q("#brMsg"); let url="";
-  const sd=q("#siteDone"); if(sd) sd.onclick=async()=>{sd.disabled=true;
-    try{const r=await post("/api/sites/done",{site:S.siteAdd.site});S.siteAdd=null;
-      toast(r.saved?`Saved. ${name()} is getting to know your account.`:`Signed in. ${name()} is getting to know your account.`,true);loadMac();}
-    catch(e){toast(e.message);sd.disabled=false;}};
-  const k=b=>post("/api/browser/keys",b).catch(e=>toast(e.message));
-  q("#brForm").onsubmit=async e=>{e.preventDefault();let u=q("#brUrl").value.trim();if(!u)return;
-    if(!/[.]/.test(u)||/\s/.test(u))u="https://duckduckgo.com/?q="+encodeURIComponent(u);
-    msg.textContent="Opening…";msg.hidden=false;try{await post("/api/browser/open",{url:u});}catch(err){toast(err.message);}};
-  box.querySelectorAll("[data-bws]").forEach(b=>b.onclick=async()=>{const [n,u]=BROWSE_SITES[+b.dataset.bws];msg.textContent="Opening…";msg.hidden=false;q("#brStart")?.remove();try{await post("/api/browser/open",{url:u});}catch(e){toast(e.message);}});
-  q("#brAsk").onclick=()=>{const u=q("#brUrl")?.value||"",go=t=>{askChat(`Use browser_read to read the page that's open in your browser right now${u?" ("+u+")":""} (don't open anything new, don't click or type), then ${t}`,String(t).slice(0,60));};
-    actionSheet({title:"Ask "+name(),actions:[{label:"Summarize This Page",fn:()=>go("summarize it in a few short lines.")},{label:"Pull Out the Key Points",fn:()=>go("list the key points, names, dates and numbers that matter.")},
-      {label:"Ask Something…",fn:()=>sheet({title:"Ask About This Page",left:"Cancel",right:"Ask",body:`<div class="me-box"><input class="me-in" id="brQ" placeholder="e.g. Is this job a good fit for me?" autocomplete="off"></div>`,
-        onOpen:el=>setTimeout(()=>el.querySelector("#brQ").focus(),150),onRight:el=>{const v=el.querySelector("#brQ").value.trim();if(!v)return false;go("answer: "+v);}})},{label:"Cancel",style:"cancel"}]});};
-  const sv=q("#brSave"); let armedFor="";
-  q("#brYes").onclick=async()=>{try{const r=await post("/api/sites/done",{site:q("#brSaveSite").textContent,save:true,learn:false});sv.hidden=true;toast(r.saved?"Saved to your Mac's Keychain":"Saved",true);}catch(e){toast(e.message);}};
-  q("#brNo").onclick=async()=>{try{await post("/api/sites/done",{site:q("#brSaveSite").textContent,save:false,signed_in:true});}catch{}sv.hidden=true;};
-  q("#brTypeF").onsubmit=e=>{e.preventDefault();const t=q("#brType").value;if(t){k({text:t});q("#brType").value="";}};
-  q("#brEnter").onclick=()=>k({key:"Enter"}); q("#brBack").onclick=()=>k({key:"Backspace"});
-  q("#brUp").onclick=()=>post("/api/browser/scroll",{dy:-500}); q("#brDown").onclick=()=>post("/api/browser/scroll",{dy:500});
-  img.onclick=e=>{const r=img.getBoundingClientRect();post("/api/browser/tap",{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}).catch(err=>toast(err.message));};
-  while(alive()){
-    try{const s2=await api("/api/browser/state");
-      if(s2.open){const r=await fetch("/api/browser/shot?t="+Date.now(),{credentials:"same-origin",headers:{"X-Yolkee":"1"}});
-        if(r.ok){const u=URL.createObjectURL(await r.blob());img.src=u;if(url)URL.revokeObjectURL(url);url=u;msg.hidden=true;}
-        const ui=q("#brUrl");if(ui&&document.activeElement!==ui)ui.value=s2.url||"";
-        if(!S.siteAdd){if(s2.login_form&&!s2.captured&&armedFor!==s2.url){armedFor=s2.url;post("/api/browser/arm",{}).catch(()=>{});}
-          if(s2.captured&&sv.hidden){q("#brSaveSite").textContent=(s2.url||"").split("/")[2]?.replace(/^www\./,"")||"this site";sv.hidden=false;}}
-        const ti=q("#brType");if(ti){const pw=!!s2.password_focus;if((ti.type==="password")!==pw){ti.type=pw?"password":"text";ti.placeholder=pw?"Password":"Type into the page";ti.autocomplete=pw?"current-password":"off";}}}
-    }catch{}
-    await new Promise(r=>setTimeout(r,document.hidden?4000:1000));
-  }
-  if(url)URL.revokeObjectURL(url);
-}
 /* ---- Wallet: cards in the Mac's Keychain, Apple Pay first. Numbers never reach the AI. ---- */
 const CARD_I='<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 14.5h4"/>';
 const APPLE_I='<path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3.1.7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.8zM14.2 5.8c.6-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.1 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z" fill="currentColor" stroke="none"/>';

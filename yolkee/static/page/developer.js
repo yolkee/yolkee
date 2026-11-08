@@ -79,7 +79,7 @@ async function loadDev(){
 const CT_EMOJI={star:"⭐",heart:"❤️",book:"📚",leaf:"🌿",dumbbell:"🏋️",moon:"🌙",drop:"💧",cup:"☕",music:"🎵",plane:"✈️",home:"🏠",paw:"🐾",baby:"🍼",brain:"🧠",money:"💰",briefcase:"💼",camera:"📷",chart:"📈",check:"✅",pencil:"✏️"};
 const ctColor=t=>CT.colors[t.color]||"#0a84ff";
 const ctIcon=(t,sz=29)=>`<span class="icon" style="background:${ctColor(t)};width:${sz}px;height:${sz}px">${I(CT.icons[t.icon]||CT.icons.star||"")}</span>`;
-async function ctLoad(){try{const j=await api("/api/ctabs");CT.list=j.tabs||[];CT.icons=j.icons||{};CT.colors=j.colors||{};}catch{}ctNav();return CT.list;}
+async function ctLoad(){try{const j=await api("/api/ctabs");CT.list=j.tabs||[];CT.icons=j.icons||{};CT.colors=j.colors||{};}catch{}ctNav();homePinsPaint();return CT.list;}
 function ctNav(){   // your tabs in the Mac's sidebar (and the iPhone drawer reads CT.list)
   const box=$("#navCustom");if(!box)return;
   box.innerHTML=CT.list.length?`<div class="nav-gap"></div>`+CT.list.map(t=>`<a class="navrow ${location.hash==="#/t/"+t.id?"on":""}" href="#/t/${t.id}" data-nav="t-${t.id}">${I(CT.icons[t.icon]||"")}<span>${esc(t.title)}</span></a>`).join(""):"";
@@ -98,6 +98,7 @@ function ctBlockHTML(t,b,i,v,preview){const ttl=b.title?`<div class="ahs"><h2>${
         <svg class="cal-ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:110px">${P.map((p,k)=>`<rect x="${(k*bw+bw*.15).toFixed(1)}" y="${(H-(p.value||0)/mx*H).toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${((p.value||0)/mx*H).toFixed(1)}" rx="2" fill="${ctColor(t)}"/>`).join("")}</svg></div>`;}
     const R=v.rows||[];return `${ttl}<div class="list">${R.length?R.map(r=>`<${r.url?`a class="row tap" href="${esc(r.url)}" target="_blank" rel="noopener"`:'div class="row"'}><span class="txt"><b style="font-weight:400">${esc(r.title)}</b>${r.sub?`<small>${esc(r.sub)}</small>`:""}</span></${r.url?"a":"div"}>`).join(""):`<div class="empty">${esc(v.empty||"Nothing right now")}</div>`}</div>`;}
   return "";}
+const CT_WHEN={always:"Always",weekdays:"Weekdays",weekend:"Weekends",mornings:"Mornings",evenings:"Evenings"};
 const CT_SRC={steps:"Your steps",sleep:"Your sleep",exercise:"Your exercise",resting:"Your resting heart rate",weight:"Your weight",energy:"Your active energy",calendar_today:"Today's events",calendar_week:"This week's events",meals_today:"Today's meals",kcal_week:"Your calories",goals_today:"Today's goals",mail_important:"Emails that matter",news_today:"Today's news"};
 function ctPageHTML(t,vals,preview){const B=t.blocks.map((b,i)=>[b,i]),first=B[0]&&B[0][0].type==="ask"?B.shift():null;   // an ask block first sits under the title, like every tab
   return `<div class="large">${esc(t.title)}</div>${first?ctBlockHTML(t,first[0],first[1],{},preview):""}
@@ -106,7 +107,7 @@ async function loadCTab(){
   const el=$("#v-ct"),id=(location.hash.match(/^#\/t\/(t[0-9a-f]{8})/)||[])[1];let t;
   try{t=await api("/api/ctabs/"+id);}catch(e){el.innerHTML=`<div class="large">Tab</div>${failHTML(e)}`;failBind(el,()=>loadCTab());return;}
   if(location.hash!=="#/t/"+id)return;CT.cur=t;
-  el.innerHTML=ctPageHTML(t,t.values)+`<div class="section"><div class="list"><button class="row tap" id="ctEdit"><span class="txt"><b style="color:var(--tint);font-weight:400">Change This Tab…</b></span>${CHEV}</button></div>
+  el.innerHTML=ctPageHTML(t,t.values)+`<div class="section"><div class="list"><button class="row tap" id="ctWhen"><span class="txt"><b style="font-weight:400">On Home</b></span><span class="val">${CT_WHEN[t.when]||"Off"}</span>${CHEV}</button><button class="row tap" id="ctEdit"><span class="txt"><b style="color:var(--tint);font-weight:400">Change This Tab…</b></span>${CHEV}</button></div>
     ${t.permissions.length?`<p class="foot">Reads: ${esc(t.permissions.join(", "))}. Nothing else, and nothing leaves your Mac.</p>`:""}</div><div style="height:28px"></div>`;
   ctBind(el,t);paint();ctNav();
 }
@@ -118,6 +119,8 @@ function ctBind(el,t){
   el.querySelectorAll("[data-ctcnt]").forEach(b=>b.onclick=async()=>{const [i,d]=b.dataset.ctcnt.split("|").map(Number);const v=await st(i,"count",d);if(v){const g=t.blocks[i].goal;
     const box=b.closest(".section");box.innerHTML=ctBlockHTML(t,t.blocks[i],i,v.values[i]);ctBind(box,t);if(g&&v.values[i].today===g&&d>0)confetti();}});
   el.querySelectorAll("[data-ctnote]").forEach(x=>{let tm=0;x.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>st(+x.dataset.ctnote,"notes",x.value),600);};});
+  const wh=el.querySelector("#ctWhen");if(wh)wh.onclick=()=>actionSheet({title:"On Home",message:"It shows up on Home by itself at these times.",   // a weekday planner gives way to weekend plans on Saturday
+    actions:[...Object.entries({...CT_WHEN,"":"Off"}).map(([k,l])=>({label:(t.when||"")===k?l+" ✓":l,fn:async()=>{try{await post("/api/ctabs",{tab:{...t,when:k},id:t.id});await ctLoad();loadCTab();}catch(e){toast(e.message);}}})),{label:"Cancel",style:"cancel"}]});
   const ed=el.querySelector("#ctEdit");if(ed)ed.onclick=()=>actionSheet({title:t.title,actions:[{label:"Change It…",fn:()=>ctNew(t)},
     {label:"Remove Tab",style:"destructive",fn:()=>actionSheet({title:`Remove "${t.title}"?`,message:"What you put in it goes too.",actions:[{label:"Remove",style:"destructive",fn:async()=>{try{await del("/api/ctabs/"+t.id);await ctLoad();nav("#/dev");}catch(e){toast(e.message);}}},{label:"Cancel",style:"cancel"}]})},
     {label:"Cancel",style:"cancel"}]});
@@ -126,7 +129,7 @@ function ctNew(base){   // say it → see it → add it (with what it reads, in 
   let draft=null,busy=false,err="";
   const body=()=>`<div class="ct-new">
       ${draft?`<div class="ct-prev">${ctPageHTML(draft,[],true)}</div>
-        <p class="ct-perm">${draft.reads.length?`This tab reads <b>${esc(draft.reads.map(r=>({health:"your health numbers",calendar:"your calendar",food:"your meals",goals:"your goals",mail:"your important emails",news:"your news briefing"})[r]).join(", "))}</b>. Nothing else, and nothing leaves your Mac.`:"This tab reads none of your data."}</p>`
+        <p class="ct-perm">${draft.reads.length?`This tab reads <b>${esc(draft.reads.map(r=>({health:"your health numbers",calendar:"your calendar",food:"your meals",goals:"your goals",mail:"your important emails",news:"your news briefing"})[r]).join(", "))}</b>. Nothing else, and nothing leaves your Mac.`:"This tab reads none of your data."}${draft.when?` On Home: ${CT_WHEN[draft.when]}.`:""}</p>`
         :`<p class="ct-hint">${base?`What should change in “${esc(base.title)}”?`:"Describe the tab you want. For example: <i>a plant care tab with a daily watering checklist and notes</i>, or <i>track glasses of water and show my steps</i>."}</p>`}
       <textarea id="ctText" rows="3" placeholder="${draft?"Change something…":"What should the tab do?"}" ${busy?"disabled":""}></textarea>
       ${err?`<p class="ct-err">${esc(err)}</p>`:""}

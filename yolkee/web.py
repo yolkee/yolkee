@@ -512,6 +512,11 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         # voice
         r.add_post("/api/voice", self.transcribe)
         r.add_post("/api/tasks/voice", self.create_voice_task)
+        r.add_post("/api/call/start", self.call_start)
+        r.add_post("/api/call/audio", self.call_audio)
+        r.add_post("/api/call/reply", self.call_reply)
+        r.add_post("/api/call/report", self.call_report)
+        r.add_post("/api/call/end", self.call_end)
         r.add_post("/api/upload", self.upload)
         r.add_get("/api/uploads/{uid}", self.get_upload)
         r.add_post("/api/share-link", self.share_link)

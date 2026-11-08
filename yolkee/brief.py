@@ -96,6 +96,8 @@ def context(now: datetime | None = None) -> dict:
         m = health.overview(3)["metrics"]
         ctx["health"] = {k: {"latest": v["latest"], "day": v["latest_day"], "avg7": v["avg7"]}
                          for k, v in m.items() if k in ("sleep", "steps", "resting")}
+        if (ctx["health"].get("sleep") or {}).get("day") != now.date().isoformat():
+            ctx["health"].pop("sleep", None)       # last night only: an older night is never told as last night
     except Exception:
         pass
     try:                                   # who they are (digest.py), so the chat can open like a friend would

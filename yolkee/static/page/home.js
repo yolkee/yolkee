@@ -237,6 +237,7 @@ async function loadHome(){
   let q="";
   if(LOC.on()){const p=await LOC.now();if(p)q=`?lat=${p.lat.toFixed(4)}&lon=${p.lon.toFixed(4)}`;}
   try{S.home=await api("/api/home"+q);}catch{return;}
+  ctLoad();   // your own tabs come and go with the time (On Home: weekends, mornings…)
   const H=homeNow(), hh=$("#helloH"), hp=$("#helloP");
   {const mb=$("#homeMeeting");if(mb){const h=meetingHTML();if(mb.dataset.h!==h){mb.innerHTML=h;mb.dataset.h=h;}}}
   {const lb=$("#homeLetter");if(lb){const h=letterHTML();if(lb.dataset.h!==h){lb.innerHTML=h;lb.dataset.h=h;bindLetter();}}}   // the letter arrives while Home is open

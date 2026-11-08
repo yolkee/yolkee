@@ -150,6 +150,7 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
     <button class="plus devbtn" id="devBtn" aria-label="Tell the developer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></button>
     <input type="file" id="filePick" accept="image/*,application/pdf,.txt,.csv,.md,.docx,.xlsx,.pptx,.json" multiple hidden>
     <button class="hold" id="hold" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Tap to Talk</span></button>
+    <button class="plus" id="callBtn" aria-label="Call" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button>
     <div class="field" id="field">
       <button class="plus in" id="attach" aria-label="Add photo or file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <div class="atts" id="atts" hidden></div>
@@ -159,9 +160,6 @@ addEventListener("load",()=>setTimeout(()=>{if(window.__ykReady)return;
       <button class="roundbtn send" id="send" aria-label="Send" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
     </div>
     <button class="plus" id="toKeys" aria-label="Keyboard" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/></svg></button>
-    <div class="rec" id="rec" hidden><button class="vb-x" id="recCancel" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div class="vb-mid"><i class="vb-dot"></i><canvas id="recWave" width="240" height="32"></canvas><span id="recTime">0:00</span></div>
-      <button class="vb-send" id="recStop" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button></div>
   </div>
   <div class="hint" id="hint" hidden></div>
 </div>

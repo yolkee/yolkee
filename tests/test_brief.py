@@ -127,3 +127,18 @@ def test_no_question_from_the_ai_still_asks_about_them(tmp_path, monkeypatch):
     assert brief.fallback_opener(datetime(2026, 10, 25)) == "How's “Run a half marathon” going?"
     monkeypatch.setattr(goals, "items", lambda include_done=False: [])
     assert brief.fallback_opener() == ""
+
+
+def test_no_sleep_last_night_means_no_sleep_in_the_brief(tmp_path, monkeypatch):
+    from datetime import date, timedelta
+    from yolkee import health, switches
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    monkeypatch.setattr(switches, "get", lambda k, *a: False)
+    old = (date.today() - timedelta(days=2)).isoformat()
+    health.save_wearable("Oura", {old: {"sleep": 5.0}}, {"sleep": "h"})
+    morning = datetime.now().replace(hour=8)
+    ctx = brief.context(morning)
+    assert "sleep" not in (ctx.get("health") or {})            # two nights ago is never told as last night
+    assert "sleep" not in brief.nudge(ctx, morning).lower()
+    health.save_wearable("Oura", {date.today().isoformat(): {"sleep": 5.5}}, {"sleep": "h"})
+    assert brief.context(morning)["health"]["sleep"]["latest"] == 5.5

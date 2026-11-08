@@ -31,9 +31,10 @@ function tabMenu(k){   // hold a page: add it to Home (or take it off)
     actions:[...pins.map(x=>({label:`Instead of ${TAB_LABEL[x]||x}`,fn:()=>{closeDrawer();saveBar(pins.map(y=>y===x?k:y));}})),{label:"Cancel",style:"cancel"}]});
 }
 // the pins on Home: plain tiles (the page's own icon, its name); hold one to take it off
-function homePinsHTML(){const P=homePins();if(!P.length)return `<p class="hp-hint">Hold any page in the menu to add it here.</p>`;
+// your own tabs join them when it's their time (On Home: weekends, mornings…), first, in their own color
+function homePinsHTML(){const P=homePins(),C=CT.list.filter(t=>t.due);if(!P.length&&!C.length)return `<p class="hp-hint">Hold any page in the menu to add it here.</p>`;
   const ic=k=>(document.querySelector(`.side [data-nav="${k}"] svg`)||document.querySelector(`.tabs .tab[data-tab="${k}"] svg`))?.outerHTML||"";
-  return `<div class="hp-grid">${P.map(k=>`<a class="hp-t" href="#/${k}" data-pin="${k}">${ic(k)}<span>${esc(TAB_LABEL[k]||k)}</span></a>`).join("")}</div>`;}
+  return `<div class="hp-grid">${C.map(t=>`<a class="hp-t ct" href="#/t/${t.id}" style="--c:${ctColor(t)}">${I(CT.icons[t.icon]||"")}<span>${esc(t.title)}</span></a>`).join("")}${P.map(k=>`<a class="hp-t" href="#/${k}" data-pin="${k}">${ic(k)}<span>${esc(TAB_LABEL[k]||k)}</span></a>`).join("")}</div>`;}
 function homePinsPaint(){const b=$("#homePins");if(b)b.innerHTML=homePinsHTML();try{paintTabDots();}catch{}}
 document.addEventListener("contextmenu",e=>{const r=e.target.closest?.(".side .navrow[data-nav], .hp-t");if(!r)return;e.preventDefault();tabMenu(r.dataset.nav||r.dataset.pin);});   // Mac: right-click
 (function tabLongPress(){   // long-press a tab: in the bar, pick it up and slide it left or right (lift it up to send it

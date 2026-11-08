@@ -55,6 +55,16 @@ SOURCES = {
 PERMS = {"health": "Your health numbers", "calendar": "Your calendar", "food": "Your meals", "goals": "Your goals",
          "mail": "Your important emails", "news": "Your news briefing"}
 BLOCKS = ("ask", "checklist", "counter", "notes", "data")
+# when a tab shows on Home by itself (like a weekday planner that gives way to weekend plans on Saturday)
+WHEN = {"always": "Always", "weekdays": "Weekdays", "weekend": "Weekends", "mornings": "Mornings", "evenings": "Evenings"}
+
+
+def due(t: dict, now: datetime | None = None) -> bool:
+    """Is it this tab's time to be on Home? Mornings 5 to noon, evenings from 5 pm, weekends Saturday and Sunday."""
+    now, w = now or datetime.now(), t.get("when")
+    weekend = now.weekday() >= 5
+    return (w == "always" or (w == "weekdays" and not weekend) or (w == "weekend" and weekend)
+            or (w == "mornings" and 5 <= now.hour < 12) or (w == "evenings" and now.hour >= 17))
 
 
 class TabError(ValueError):
@@ -81,7 +91,8 @@ def clean(spec: dict) -> dict:
         raise TabError("The tab needs a name.")
     out = {"title": title, "icon": spec.get("icon") if spec.get("icon") in ICONS else "star",
            "color": spec.get("color") if spec.get("color") in COLORS else "blue",
-           "about": _txt(spec.get("about"), 160), "blocks": []}
+           "about": _txt(spec.get("about"), 160), "when": spec.get("when") if spec.get("when") in WHEN else "",
+           "blocks": []}
     blocks = spec.get("blocks")
     for b in (blocks if isinstance(blocks, list) else [])[:MAX_BLOCKS]:
         if not isinstance(b, dict) or b.get("type") not in BLOCKS:
@@ -281,7 +292,9 @@ def draft_prompt(text: str, base: dict | None = None) -> str:
             'one-tap questions); {"type":"checklist","title":"…","items":["…"],"daily":true} (things to tick, '
             'reset each day if daily); {"type":"counter","title":"…","unit":"…","goal":8} (tap + to count, per day); '
             '{"type":"notes","title":"…"}; {"type":"data","title":"…","source":"…"} (read-only, source one of: '
-            + src + "). Only use a data block when it clearly helps. Short, friendly English labels." + now +
+            + src + "). Only use a data block when it clearly helps. Also when (the times it shows on my Home by "
+            'itself: one of "always", "weekdays", "weekend", "mornings", "evenings"; or "" when no time clearly fits). '
+            "Short, friendly English labels." + now +
             f" What I want: {text}")
 
 

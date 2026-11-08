@@ -17,6 +17,101 @@ class VoiceRoutes:
         bits += [f["text"] for f in idt.facts()[-8:]]
         return "\uff0c".join(b for b in bits if b)[:250]
 
+    # ------------------------------------------------------------------ a call (call.py)
+    async def call_start(self, request: web.Request) -> web.Response:
+        from .. import call
+        if not voice.installed():
+            return web.json_response({"error": "Voice is off.", "setup": True}, status=409)
+        b = await request.json()
+        thread = int(b["chat_id"]) if str(b.get("chat_id", "")).isdigit() else self.core.db.create_chat("Call")
+        c = call.start(thread)
+        asyncio.get_running_loop().run_in_executor(None, voice.warm_up)        # the speech model ready before you speak
+        return web.json_response({"call": c["id"], "chat_id": thread})
+
+    async def call_audio(self, request: web.Request) -> web.Response:
+        """Your voice as you speak: 16 kHz 16-bit sound, a piece at a time. Back: the words so far; with end=1, the
+        whole turn, heard again from the start for the best words."""
+        from .. import call
+        c = call.get(request.query.get("call", ""))
+        if not c:
+            return web.json_response({"error": "The call ended."}, status=404)
+        if request.query.get("fresh") == "1":
+            c["pcm"], c["said"], c["heard_len"], c["ulang"] = bytearray(), "", 0, ""
+        c["pcm"] += (await request.read())[: call.MAX_UTTER]
+        del c["pcm"][call.MAX_UTTER:]
+        end = request.query.get("end") == "1"
+        if end:
+            pcm, c["pcm"], c["said"], c["heard_len"] = bytes(c["pcm"]), bytearray(), "", 0
+            text, lang = await asyncio.to_thread(voice.hear, call.samples(pcm), c.get("ulang") or None, self._voice_hints())
+            c["lang"] = lang or c["lang"]
+            return web.json_response({"heard": text, "lang": c["lang"]})
+        if not c["busy"] and len(c["pcm"]) - c["heard_len"] >= call.RATE * 2 * 0.6:   # every ~0.6 s of new sound
+            c["busy"], c["heard_len"] = True, len(c["pcm"])
+            try:
+                c["said"], lang = await asyncio.to_thread(voice.hear, call.samples(c["pcm"]), c.get("ulang") or None,
+                                                          self._voice_hints())
+                if len(c["pcm"]) >= call.RATE * 2 * 1.2:   # each turn's language, told once there's enough to tell
+                    c["ulang"] = c.get("ulang") or lang
+            finally:
+                c["busy"] = False
+        return web.json_response({"partial": c["said"]})
+
+    async def call_reply(self, request: web.Request) -> web.Response:
+        """What you said, answered like on the phone; real work goes to Yolkee in the same chat."""
+        from .. import call
+        b = await request.json()
+        c = call.get(str(b.get("call", "")))
+        heard = " ".join(str(b.get("text", "")).split())[:1500]
+        if not c or not heard:
+            return web.json_response({"error": "The call ended."}, status=404)
+        idt = self.core.identity
+        name = idt.fields().get("name") or "Yolkee"
+        raw = await call.think(self.core, call.brain_prompt(c, heard, idt.prompt_block("cloud"), name))
+        say, do = call.parse(raw)
+        if not say:
+            say = "嗯，我在听，你再说一遍？" if c["lang"] == "zh" else "Sorry, could you say that again?"
+        c["turns"] += [("me", heard), ("you", say)]
+        tid = self.core.db.create_task(0, heard, None, "web", "call", c["thread"])   # the call, kept in the chat
+        self.core.db.update_task(tid, status="done", result=say, voice=1)
+        job = None
+        if do:
+            try:
+                jid, _ = await self.core.submit(do, "web", self.cfg.allowed_user_id, thread_id=c["thread"], voice=True,
+                                                label=do[:60])
+                c["jobs"][jid] = {"title": do, "state": "working"}
+                job = {"id": jid, "title": do}
+            except ValueError as e:
+                log.info("call job: %s", e)
+        return web.json_response({"say": say, "job": job})
+
+    async def call_report(self, request: web.Request) -> web.Response:
+        """A request from the call is done: Yolkee says what came of it, in a sentence or two."""
+        from .. import call
+        b = await request.json()
+        c = call.get(str(b.get("call", "")))
+        jid = int(b.get("job") or 0)
+        if not c or jid not in c["jobs"]:
+            return web.json_response({"error": "The call ended."}, status=404)
+        t = self.core.db.get_task(jid)
+        if not t or t["status"] in ("queued", "running"):
+            return web.json_response({"pending": True})
+        waiting = t["status"] == "awaiting_approval"
+        c["jobs"][jid]["state"] = "done" if t["status"] == "done" else t["status"]
+        name = self.core.identity.fields().get("name") or "Yolkee"
+        if t["status"] in ("failed", "cancelled"):
+            say = "这个没做成，你在聊天里看看。" if c["lang"] == "zh" else "That one didn't work out. It's in the chat."
+        else:
+            raw = await call.think(self.core, call.report_prompt(c, c["jobs"][jid]["title"], t["result"] or "", waiting, name))
+            say = call.clean(raw) or ("做好了，在聊天里。" if c["lang"] == "zh" else "Done. It's in the chat.")
+        c["turns"].append(("you", say))
+        return web.json_response({"say": say, "state": c["jobs"][jid]["state"]})
+
+    async def call_end(self, request: web.Request) -> web.Response:
+        from .. import call
+        b = await request.json()
+        call.CALLS.pop(str(b.get("call", "")), None)
+        return web.json_response({"ok": True})
+
     async def transcribe(self, request: web.Request) -> web.Response:
         if not voice.installed():
             return web.json_response({"error": "Voice is off.", "setup": True}, status=409)

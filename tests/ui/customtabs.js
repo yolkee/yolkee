@@ -16,7 +16,7 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/dev",runScripts:"dangerou
   w.fetch=async(u,o)=>{const p=String(u).split("?")[0];let body=R[p]||{ok:true};if(o&&o.method&&o.method!=="GET")posts.push([o.method,p,o.body||""]);
     if(p==="/api/ctabs"&&(!o||!o.method||o.method==="GET"))body={tabs:LIST,icons:ICONS,colors:{green:"#34c759",blue:"#0a84ff"}};
     if(p==="/api/ctabs/draft")body={tab:TAB,permissions:["Your health numbers"]};
-    if(p==="/api/ctabs"&&o&&o.method==="POST"){LIST=[{...TAB,permissions:["Your health numbers"]}];body={tab:TAB};}
+    if(p==="/api/ctabs"&&o&&o.method==="POST"){const when=JSON.parse(o.body).tab.when||"";TAB.when=when;LIST=[{...TAB,due:when==="weekend",permissions:["Your health numbers"]}];body={tab:{...TAB}};}   // the Mac keeps it: the tab comes back with it
     if(p==="/api/ctabs/"+TAB.id)body={...TAB,permissions:["Your health numbers"],values:VALS};
     if(p===`/api/ctabs/${TAB.id}/state`){const b=JSON.parse(o.body);const v=JSON.parse(JSON.stringify(VALS));if(b.kind==="check")v[1].done=[b.value];if(b.kind==="count")v[2].today=2;body={...TAB,values:v};}
     return {ok:true,status:200,headers:{get:()=>"application/json"},json:async()=>JSON.parse(JSON.stringify(body))};};
@@ -39,4 +39,9 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  posts.length=0;v.querySelector(".ai-ask [data-aa]").click();await W(400);ok(posts.some(p=>p[1]==="/api/tasks"&&/About my \\"Plant Care\\" tab/.test(p[2])&&/leaves yellow/.test(p[2])),"tap an idea: Yolkee is asked, knowing which tab");
  w.location.hash="#/t/"+TAB.id;await W(600);v=d.querySelector("#v-ct");
  v.querySelector("#ctEdit").click();await W(200);ok([...d.querySelectorAll("button")].some(b=>/Change It…/.test(b.textContent))&&[...d.querySelectorAll("button")].some(b=>/Remove Tab/.test(b.textContent)),"change it or remove it");
+ [...d.querySelectorAll("button")].filter(b=>b.textContent==="Cancel").pop().click();await W(400);
+ ok(!w.homePinsHTML().includes(TAB.id),"not on Home until you say when");
+ posts.length=0;v.querySelector("#ctWhen").click();await W(200);[...d.querySelectorAll("button")].find(b=>b.textContent==="Weekends").click();await W(600);
+ ok(posts.some(p=>p[1]==="/api/ctabs"&&/"when":"weekend"/.test(p[2])),"On Home → Weekends: kept on the Mac");
+ ok(w.homePinsHTML().includes(`href="#/t/${TAB.id}"`)&&/Weekends/.test(d.querySelector("#ctWhen").textContent),"…and when it's the weekend, it's on Home");
  console.log(errs.length?"\nFAILED: "+errs.join(" | "):"\nall good");process.exit(0);})();

@@ -114,6 +114,28 @@ def _run(model, audio, language, hints, vad: bool) -> str:
     return " ".join(s.text.strip() for s in segments).strip()
 
 
+def hear(audio, language: str | None = None, hints: str = "") -> tuple[str, str]:
+    """A call's words so far: 16 kHz mono samples in, (text, language) out, in one pass. Each turn's language is
+    told once and kept for the rest of it; a short piece is only ever Chinese or English, never a guess at Japanese or Korean (that showed
+    as garbled text)."""
+    model = _load()
+    if audio.size < 4800:          # under 0.3 s
+        return "", language or ""
+    peak = float(abs(audio).max())
+    if 0.003 < peak < 0.25:
+        audio = audio * (0.5 / peak)
+    if not language:
+        _, info = model.transcribe(audio[:16000 * 8], vad_filter=False, beam_size=1, without_timestamps=True)
+        probs = dict(getattr(info, "all_language_probs", None) or [(getattr(info, "language", "en"), 1.0)])
+        language = "zh" if probs.get("zh", 0) > probs.get("en", 0) or info.language in ("zh", "yue", "ja") else "en"
+    prompt = (f"\u4ee5\u4e0b\u662f\u666e\u901a\u8bdd\u7684\u53e5\u5b50\uff0c\u8bf7\u4f7f\u7528\u7b80\u4f53\u4e2d\u6587\u3002{hints}" if language == "zh"
+              else f"{COMMON_EN}. {hints}")[:300]
+    segments, _ = model.transcribe(audio, language=language, vad_filter=True, beam_size=1, initial_prompt=prompt,
+                                   without_timestamps=True, condition_on_previous_text=False)
+    text = ("" if language == "zh" else " ").join(s.text.strip() for s in segments).strip()
+    return (to_simplified(text) if language == "zh" else text), language
+
+
 def model_ready_now() -> bool:
     return model_ready()
 

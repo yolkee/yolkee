@@ -45,3 +45,20 @@ def test_the_ai_draft_is_checked_too():
     assert t["title"] == "Reading" and t["reads"] == ["mail"]
     p = ct.draft_prompt("track my reading")
     assert "track my reading" in p and "steps" in p and "```json" in p
+
+
+def test_a_tab_shows_on_home_at_its_time():
+    from datetime import datetime
+    from yolkee import customtabs as ct
+    blocks = [{"type": "notes"}]
+    plans = ct.clean({"title": "Weekend Plans", "when": "weekend", "blocks": blocks})
+    week = ct.clean({"title": "This Week", "when": "weekdays", "blocks": blocks})
+    sat, mon_am, mon_pm = datetime(2026, 11, 7, 10), datetime(2026, 11, 9, 8), datetime(2026, 11, 9, 19)
+    assert ct.due(plans, sat) and not ct.due(plans, mon_am)                  # the weekday planner gives way on Saturday
+    assert ct.due(week, mon_am) and not ct.due(week, sat)
+    assert ct.due(ct.clean({"title": "Wind Down", "when": "evenings", "blocks": blocks}), mon_pm)
+    assert not ct.due(ct.clean({"title": "Wind Down", "when": "evenings", "blocks": blocks}), mon_am)
+    assert ct.due(ct.clean({"title": "Pinned", "when": "always", "blocks": blocks}), sat)
+    odd = ct.clean({"title": "Odd", "when": "javascript:x()", "blocks": blocks})
+    assert odd["when"] == "" and not ct.due(odd, sat)                        # unknown: not on Home
+    assert '"weekend"' in ct.draft_prompt("weekend plans")
