@@ -365,16 +365,19 @@ function pageReload(){   // never under the user's fingers: only with nothing ty
   if(!busy())return setTimeout(()=>{if(!busy())location.reload();else pageReload();},1500);
   if(!pageReload.wait){pageReload.wait=true;document.addEventListener("visibilitychange",()=>{if(document.hidden)location.reload();},{once:true});}
 }
-function pageIsCurrent(want){   // reload at most once for each new page, so a phone that can't fetch it never loops
+function pageIsCurrent(want){   // the iPhone app fetches the new page while showing the kept one: give it time, try 3 times, never loop
   const have=document.querySelector('meta[name="yolkee-page"]')?.content||"";
   if(have===want)return true;
-  try{if(sessionStorage.getItem("yolkee.pageTry")===want)return true;sessionStorage.setItem("yolkee.pageTry",want);}catch{return true;}
+  let t={};try{t=JSON.parse(sessionStorage.getItem("yolkee.pageTry")||"{}");}catch{return true;}
+  const n=t.tag===want?t.n:0;if(n>=3)return true;
+  try{sessionStorage.setItem("yolkee.pageTry",JSON.stringify({tag:want,n:n+1}));}catch{return true;}
+  pageIsCurrent.wait=location.protocol==="yolkee:"?[6000,15000,30000][n]:0;
   return false;
 }
 // loadState also fetches, once, the shortcuts above Chat's field and the pages kept on Home, current from the Mac
 async function loadState(){try{S.st=await api("/api/state");setTimeout(()=>{try{tabDots();}catch{}},1500);if(S.st.you)S.youName=S.st.you;if(!S.askLoaded){S.askLoaded=1;askLoad();loadTabOrder();}try{if(S.st?.agent?.color)localStorage.setItem("yolkee.color",S.st.agent.color);}catch{}S.stFresh=!!S.online;store.set("yolkee.st",JSON.stringify(S.st));applyLook();warmPages();if(S.st.onboarded&&!S.knowAsked){S.knowAsked=1;knowInvite();}   /* once per open, so Home has the answer before it draws */if(!S.chromeAt||Date.now()-S.chromeAt>60000){S.chromeAt=Date.now();api("/api/chrome").then(c=>{S.chrome=c;}).catch(()=>{});}
   if(S.st.version){if(S.ver&&S.ver!==S.st.version){location.reload();return;}S.ver=S.st.version;}   // Mac updated: phones follow
-  if(S.st.page&&!pageIsCurrent(S.st.page)){pageReload();return;}   // an older page kept on this phone: get the new one
+  if(S.st.page&&!pageIsCurrent(S.st.page)){setTimeout(pageReload,pageIsCurrent.wait);if(pageIsCurrent.wait)paint();return;}   // an older page kept on this phone: get the new one
   paint();}catch{}}
 // the message field at the bottom knows the page: these filter as you type, and each tells Yolkee where you asked from
 const AA_TAB={inbox:"inbox",calendar:"calendar",notes:"notes",health:"health",food:"food",travel:"travel",goals:"goals",insurance:"insurance",money:"money",friends:"people",news:"news"};

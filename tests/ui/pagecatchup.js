@@ -1,4 +1,4 @@
-// A phone that kept an older page (the iPhone app shows its saved copy first) reloads once to the Mac's new page.
+// A phone that kept an older page (the iPhone app shows its saved copy first) reloads to the Mac's new page: on the iPhone it waits for the app to fetch it, and tries 3 times at most.
 process.on("unhandledRejection",()=>{});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
 let html=fs.readFileSync(process.argv[2]||"yolkee/static/index.html","utf8");const errs=[];
@@ -14,6 +14,6 @@ const boot=(have,want)=>new JSDOM(html.replace('<meta charset="utf-8">',`<meta c
  let d=boot("new","new");await W(2500);
  ok(d.window.sessionStorage.getItem("yolkee.pageTry")===null,"the current page: no reload");
  d=boot("old","new");await W(2500);
- ok(d.window.sessionStorage.getItem("yolkee.pageTry")==="new","an older page: it reloads for the new one");
- ok(d.window.pageIsCurrent("new")===true,"…only once, so a phone that can't fetch it never loops");
+ ok(JSON.parse(d.window.sessionStorage.getItem("yolkee.pageTry")).tag==="new","an older page: it reloads for the new one");
+ ok(d.window.pageIsCurrent("new")===false&&d.window.pageIsCurrent("new")===false&&d.window.pageIsCurrent("new")===true,"…3 tries at most, so a phone that can't fetch it never loops");
  console.log(errs.length?"\nFAILED: "+errs.join(" | "):"\nall good");process.exit(0);})();
