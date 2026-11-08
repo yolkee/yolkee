@@ -188,7 +188,7 @@ let NEWS={rss:{items:[],sources:[],suggested:[]},top:[]};
 async function loadNews(force){   // News = Yolkee's own research on the topics you pick (no feeds that can't open)
   const el=$("#v-news");
   if(!el.querySelector("#brBox")||el.classList.contains("snap")){el.innerHTML=`<div class="large">News</div><div id="nwTop"></div><div id="podBox"></div><div id="brBox"></div><div style="height:28px"></div>`;}
-  loadBriefing();   // the stories come at once; your picks fill in beside them (never waiting on every feed)
+  post("/api/briefing/open",{}).then(j=>j.fresh&&memDrop("/api/briefing"),()=>0).then(()=>tab()=="news"&&loadBriefing());   // newest first
   const r=await api("/api/news?only=prefs").catch(()=>({prefs:{}}));
   const top=el.querySelector("#nwTop"); if(tab()!=="news"||!top)return;
   top.innerHTML=r.prefs?.quiz_at?`<button class="nw-mine" id="nwQuiz"><span>${(r.prefs.topics||[]).map(t=>`<i>${esc(t)}</i>`).join("")||"Your topics"}</span><b>Edit</b></button>`

@@ -533,6 +533,9 @@ class ClaudeRunner(BaseRunner):
                 "Edit(./.git/**)", "Write(./.git/**)", "MultiEdit(./.git/**)", "Edit(./**/.git/**)", "Write(./**/.git/**)",
                 "Edit(./node_modules/**)", "Write(./node_modules/**)", "Edit(./**/node_modules/**)", "Write(./**/node_modules/**)",
                 f"Read(/{self.cfg.work_root}/**)", f"Edit(/{self.cfg.work_root}/**)"] + NO_SETTINGS + [f"Read({p})" for p in SENSITIVE_READ]
+        if devmode.web():               # you turned on "Can Use the Web" at the Mac: search and read pages, nothing more
+            allow += ["WebSearch", "WebFetch"]
+            deny = [t for t in deny if t not in ("WebSearch", "WebFetch")]
         cmd = [self.bin, "-p", prompt, "--output-format", "stream-json", "--verbose", "--max-turns", "80",
                "--mcp-config", str(empty), "--strict-mcp-config", "--permission-mode", "default",
                "--allowedTools", *allow, "--disallowedTools", *deny, *self.EXTRA_OFF,
@@ -672,6 +675,7 @@ class CodexRunner(BaseRunner):
             from . import devmode
             return [self.bin, "exec", "--json", "--sandbox", "workspace-write", "-c", 'approval_policy="never"',
                     "-c", "mcp_servers={}", "-c", "sandbox_workspace_write.network_access=false",
+                    "-c", f"tools.web_search={'true' if devmode.web() else 'false'}",
                     f"{devmode.system_rules()}\n\n---\n{prompt}"]
         if self.no_tools or self.web_only:     # read-only sandbox, none of your MCP servers, none of Yolkee's tools
             return [self.bin, "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only",

@@ -500,6 +500,14 @@ class NewsRoutes:
             asyncio.create_task(briefing.build(self.core))
         return web.json_response({"ok": True, "topics": topics})
 
+    async def briefing_open(self, request: web.Request) -> web.Response:
+        """You opened News: the newest stories already found show first (no waiting, no search)."""
+        from .. import briefing
+        fresh = await asyncio.to_thread(briefing.on_open)
+        if fresh and briefing.low() and not briefing.busy():
+            asyncio.create_task(briefing.build(self.core, top_up=True))
+        return web.json_response({"ok": True, "fresh": fresh})
+
     async def briefing_refresh(self, request: web.Request) -> web.Response:
         """Pull down: the next stories already found show at once; more are found quietly before you run out."""
         from .. import briefing

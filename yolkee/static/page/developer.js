@@ -199,6 +199,8 @@ async function devSheet(){let d;try{d=await api("/api/dev?check=1");}catch(e){to
         ${(d.sources||[]).map(s=>`<button class="row tap" data-dvsrc="${esc(s)}"><span class="txt"><b style="font-weight:400">${esc(s.split("/").pop())}</b><small>${esc(s)}</small></span><span class="pill-btn">Use</span></button>`).join("")}
         <div class="row"><span class="txt"><b>Install Updates Automatically</b><small></small></span>
           <label class="switch"><input type="checkbox" id="dvAuto" ${d.auto?"checked":""} ${!d.here&&!d.auto?"disabled":""}><span></span></label></div>
+        <div class="row"><span class="txt"><b>Can Use the Web</b><small>${d.here||d.web?"Search and read pages while it works":"Turn it on at your Mac"}</small></span>
+          <label class="switch"><input type="checkbox" id="dvWeb" ${d.web?"checked":""} ${!d.here&&!d.web?"disabled":""}><span></span></label></div>
         <button class="row tap" id="dvOpen"><span class="txt"><b style="color:var(--tint)">Open Developer</b></span>${CHEV}</button>`:""}
     </div>
     ${d.on&&d.checks?`<div class="list" style="margin-top:12px" id="dvChecks">${d.checks.map(c=>`<div class="row"><span class="g-ic" style="background:${c.ok?"#34c759":"#ff9f0a"}">${c.ok?"✓":"!"}</span><span class="txt"><b style="font-weight:400">${esc(c.label)}</b>${c.note?`<small>${esc(c.note)}</small>`:""}</span>${c.action==="install_git"&&d.here?`<button class="pill-btn fill" id="dvGit">Install</button>`:""}</div>`).join("")}</div>
@@ -222,6 +224,8 @@ async function devSheet(){let d;try{d=await api("/api/dev?check=1");}catch(e){to
       sh.querySelector("#bugRow").onclick=()=>{close();problemSheet();};
       const au=sh.querySelector("#dvAuto");if(au)au.onchange=async e=>{const on=e.target.checked;try{d=await post("/api/dev",{auto:on});
           toast(on?"✓ Updates install by themselves":"Updates wait for you",true);await again();}catch(er){toast(er.message);e.target.checked=!on;}};
+      const wb=sh.querySelector("#dvWeb");if(wb)wb.onchange=async e=>{const on=e.target.checked;try{d=await post("/api/dev",{web:on});
+          toast(on?"✓ It can read the web now":"It stays off the web",true);await again();}catch(er){toast(er.message);e.target.checked=!on;}};
       const gi=sh.querySelector("#dvGit");if(gi)gi.onclick=async()=>{try{await post("/api/dev",{install_git:true});toast("Apple's installer is open on your Mac. Click Install, then come back.",true);
         const wait=async(n)=>{if(!sh.isConnected||n>40)return;await again();if(!(d.checks||[]).find(c=>c.label==="Git"&&!c.ok))return;setTimeout(()=>wait(n+1),15000);};setTimeout(()=>wait(0),15000);}catch(er){toast(er.message);}};};bind();}});}
 // When a photo was taken (its EXIF date, else the file's date if it isn't "just now"); null if unknown

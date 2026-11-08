@@ -23,6 +23,7 @@ class DevRoutes:
              "job": self.__dict__.get("_dev_job"), "app": bool(devmode.installed_app())}
         d["commits"] = await asyncio.to_thread(devmode.new_commits) if devmode.on() else []
         d["auto"] = devmode.auto()
+        d["web"] = devmode.web()
         d["history"] = devmode.history()[:10]
         eta = self.__dict__.get("_dev_eta") or {}
         d["auto_in"] = max(0, round(eta["at"] - time.time())) if d["auto"] and eta.get("at") and d["commits"] else None
@@ -49,6 +50,14 @@ class DevRoutes:
                 if ok is not True:
                     return web.json_response({"error": "Not confirmed."}, status=403)
             devmode.set_auto(bool(b["auto"]))
+        if "web" in b:                            # let the developer AI read the web: turned on at the Mac only
+            if b["web"] and not here:
+                return web.json_response({"error": "Turn this on at the Mac itself."}, status=403)
+            if b["web"]:
+                ok = await asyncio.to_thread(macauth.confirm, "let the developer AI use the web")
+                if ok is not True:
+                    return web.json_response({"error": "Not confirmed."}, status=403)
+            devmode.set_web(bool(b["web"]))
         if b.get("install_git"):
             if not here:
                 return web.json_response({"error": "Do this on the Mac itself."}, status=403)

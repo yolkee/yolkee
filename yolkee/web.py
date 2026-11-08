@@ -263,6 +263,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_get("/api/briefing/archive", self.briefing_archive)
         r.add_post("/api/briefing/topics", self.briefing_topics)
         r.add_post("/api/briefing/refresh", self.briefing_refresh)
+        r.add_post("/api/briefing/open", self.briefing_open)
         r.add_get("/api/identity/knowledge", self.identity_knowledge)
         r.add_get("/api/style", self.style_view)
         r.add_post("/api/style", self.style_save)
@@ -831,7 +832,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
             tag = hashlib.sha256(raw).hexdigest()[:20]
             raw = raw.replace(b'<meta charset="utf-8">', b'<meta charset="utf-8"><meta name="yolkee-page" content="' +
                               tag.encode() + b'">', 1)            # the page knows which one it is: phones catch up
-            self._page.update(mtime=mt, raw=raw, gz=gzip.compress(raw, 6), etag='"' + tag + '"', tag=tag)
+            self._page.update(mtime=mt, raw=raw, gz=gzip.compress(raw, 9), etag='"' + tag + '"', tag=tag)
         return self._page
 
     async def index(self, request: web.Request) -> web.StreamResponse:

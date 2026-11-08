@@ -16,6 +16,7 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/news",runScripts:"dangero
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(2800);const d=dom.window.document,w=dom.window,v=d.querySelector("#v-news");
  ok(gets.some(u=>u==="/api/news?only=prefs")&&!gets.some(u=>u==="/api/news"),"opening News asks only for your picks (no waiting on every feed)");
+ ok(posts.some(p=>p[0]==="/api/briefing/open"),"opening News asks for the newest stories already found");
  ok(/Today's story/.test(v.textContent)&&v.querySelector(".nw-mine")&&!v.querySelector("#brBar"),"stories and your topics show; no bar when nothing is running");
  const touch=(type,y)=>{const e=new w.Event(type);e.touches=y==null?[]:[{clientY:y}];w.dispatchEvent(e);};
  touch("touchstart",10);touch("touchmove",140);ok(/Release to refresh/.test(v.textContent),"pull down: Release to refresh");

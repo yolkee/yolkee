@@ -134,6 +134,31 @@ def test_pull_down_shows_reserve_at_once(tmp_path, monkeypatch):
     assert briefing.reserve() == [] and not briefing.next_batch()
 
 
+def test_opening_news_shows_the_newest(tmp_path, monkeypatch):
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    st = briefing.state()
+    st["topics"] = [{"name": "AI", "weight": 1}]
+    briefing.save(st)
+    runs = []
+    core = _fake_ai(tmp_path, monkeypatch, briefing.FIND, runs)
+    assert asyncio.run(briefing.build(core))
+    shown = [i["title"] for i in briefing.view()["items"]]
+    assert not briefing.on_open(), "just made: what you see is already the newest"
+    assert [i["title"] for i in briefing.view()["items"]] == shown
+
+    assert asyncio.run(briefing.build(core, top_up=True))     # found quietly while you were away
+    assert [i["title"] for i in briefing.view()["items"]] == shown
+    assert briefing.on_open(), "open News: the stories found since show at once"
+    v = briefing.view()
+    assert v["items"][0]["title"] == "Story 2-0" and v["archive"], "the newest first; what you had goes to Earlier"
+    assert not briefing.on_open(), "opening again doesn't move you on"
+
+    st = briefing.state()                                     # yesterday's edition, stories waiting: today's show
+    st["date"] = (date.today() - timedelta(days=1)).isoformat()
+    briefing.save(st)
+    assert briefing.on_open() and briefing.view()["date"] == date.today().isoformat()
+
+
 def test_pull_while_refilling_waits_for_it(tmp_path, monkeypatch):
     monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
     st = briefing.state()

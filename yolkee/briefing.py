@@ -208,6 +208,19 @@ def next_batch() -> bool:
     return True
 
 
+def on_open() -> bool:
+    """You open News: stories found since this edition (or an edition from an earlier day) show first, at once.
+    False if what's showing is already the newest."""
+    st = state()
+    if st.get("running") and time.time() - st["running"] < 900:   # a fresh edition is on its way, with its bar
+        return False
+    left = reserve(st)
+    newer = [i for i in left if i.get("found", 0) > st.get("ts", 0)]
+    if not newer and not (left and st.get("date", "") < date.today().isoformat()):
+        return False
+    return next_batch()
+
+
 def low() -> bool:
     """Fewer than one pull's worth waiting: time to quietly find more."""
     return len(reserve()) < MAX_ITEMS

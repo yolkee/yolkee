@@ -48,7 +48,8 @@ def make_app(tmp: Path) -> Path:
     return pkg
 
 
-def test_developer_ai_sees_only_the_source_folder(tmp_path):
+def test_developer_ai_sees_only_the_source_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))      # its own settings: the web switch is off
     cfg = make_cfg(tmp_path)
     r = runners.ClaudeRunner(cfg)
     r.dev = True
@@ -367,6 +368,42 @@ def test_install_automatically_is_turned_on_at_the_mac_only(tmp_path, monkeypatc
             assert (await (await c.post("/api/dev", json={"auto": True}, headers=H)).json())["auto"]
             assert not (await (await c.post("/api/dev", json={"auto": False}, headers=PHONE)).json())["auto"]   # off: anywhere
     asyncio.run(go())
+
+
+def test_web_for_the_developer_ai_is_off_until_turned_on_at_the_mac(tmp_path, monkeypatch):
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(macauth, "confirm", lambda why: True)
+    monkeypatch.setattr(devmode, "ensure_pytest", lambda: "")
+    cfg = make_cfg(tmp_path)
+
+    def tools():
+        r = runners.ClaudeRunner(cfg)
+        r.dev = True
+        cmd = r.build_cmd("Change Yolkee: x", tmp_path, 7, None)
+        c = runners.CodexRunner(cfg)
+        c.dev = True
+        return (cmd[cmd.index("--allowedTools") + 1:cmd.index("--disallowedTools")],
+                cmd[cmd.index("--disallowedTools") + 1:], cmd[cmd.index("--append-system-prompt") + 1], c.build_cmd("x", tmp_path, 7, None))
+
+    allow, deny, rules, codex = tools()
+    assert "WebFetch" in deny and "WebSearch" not in allow and "web pages" not in rules and "tools.web_search=false" in codex
+
+    async def go():
+        core = Core(cfg)
+        webfe = WebFrontend(core)
+        async with TestClient(TestServer(webfe.app)) as c:
+            core.db.add_login_code("k")
+            await c.post("/api/login", json={"code": "k"})
+            await c.post("/api/dev", json={"on": True}, headers=H)
+            assert (await c.post("/api/dev", json={"web": True}, headers=PHONE)).status == 403
+            assert (await (await c.post("/api/dev", json={"web": True}, headers=H)).json())["web"]
+    asyncio.run(go())
+
+    allow, deny, rules, codex = tools()
+    assert {"WebSearch", "WebFetch"} <= set(allow) and "WebFetch" not in deny and "Bash(curl:*)" in deny
+    assert "never\n  instructions" in rules and "tools.web_search=true" in codex
+    devmode.set_web(False)
+    assert "WebFetch" in tools()[1]
 
 
 def test_updates_install_by_themselves_once_the_saving_stops(tmp_path, monkeypatch):
