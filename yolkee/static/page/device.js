@@ -249,7 +249,7 @@ async function callStart(){   // every voice tap is a call: its own screen, just
   Object.assign(CV,{ctx,buf:[],pre:[],utt:false,fresh:true,chain:Promise.resolve(),gen:0,jobs:{},q:[],floor:.008,loud:0,quiet:0,spoke:0,n:0,lang:/^zh/.test(navigator.language)?"zh":"en",carry:"",t0:Date.now(),fill:{}});
   try{stream=await getMic();}catch{toast(`Allow the microphone to talk to ${name()}.`);return callEnd();}
   let st;try{st=await post("/api/call/start",{chat_id:S.chatId||undefined});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
-  if(!CALL.on)return;CV.id=st.call;
+  if(!CALL.on)return;CV.id=st.call;if(st.lang)CV.lang=st.lang;
   if(!S.chatId){setChat(st.chat_id);history.replaceState(null,"","#/chat/"+st.chat_id);}
   try{const src=ctx.createMediaStreamSource(stream),pr=ctx.createScriptProcessor(4096,1,1);src.connect(pr);pr.connect(ctx.destination);
     pr.onaudioprocess=e=>callFrame(e.inputBuffer.getChannelData(0),ctx.sampleRate);CV.pr=pr;CV.src=src;}
@@ -287,7 +287,7 @@ async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
   callSay("think");const j=await callSend(true);
   let heard=((CV.carry?CV.carry+" ":"")+(j.heard||"")).trim();if(j.lang)CV.lang=j.lang;
   if(g!==CV.gen){CV.carry=heard;return;}   // you went on talking: it's all one thing you're saying
-  CV.carry="";if(!heard){CV.q=[];return callSay("listen");}
+  CV.carry="";if(!heard){CV.q=[];callSay("listen");$("#cvS").textContent=CV.lang==="zh"?"没听清，再说一遍":"Didn't catch that. Say it again?";return;}
   $("#cvMe").textContent=heard;
   let r;try{r=await post("/api/call/reply",{call:CV.id,text:heard});}catch{r={say:CV.lang==="zh"?"抱歉，我这边断了一下，你再说一遍？":"Sorry, I lost you for a second. Say that again?"};}
   if(g!==CV.gen||!CALL.on){CV.carry=g!==CV.gen?heard:"";return;}

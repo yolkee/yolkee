@@ -24,9 +24,10 @@ class VoiceRoutes:
             return web.json_response({"error": "Voice is off.", "setup": True}, status=409)
         b = await request.json()
         thread = int(b["chat_id"]) if str(b.get("chat_id", "")).isdigit() else self.core.db.create_chat("Call")
-        c = call.start(thread)
+        mine = [t["prompt"] for t in self.core.db.recent_tasks(40) if t["source"] == "web"][:15]
+        c = call.start(thread, call.usual_lang(mine))
         asyncio.get_running_loop().run_in_executor(None, voice.warm_up)        # the speech model ready before you speak
-        return web.json_response({"call": c["id"], "chat_id": thread})
+        return web.json_response({"call": c["id"], "chat_id": thread, "lang": c["base"]})
 
     async def call_audio(self, request: web.Request) -> web.Response:
         """Your voice as you speak: 16 kHz 16-bit sound, a piece at a time. Back: the words so far; with end=1, the
@@ -42,15 +43,16 @@ class VoiceRoutes:
         end = request.query.get("end") == "1"
         if end:
             pcm, c["pcm"], c["said"], c["heard_len"] = bytes(c["pcm"]), bytearray(), "", 0
-            text, lang = await asyncio.to_thread(voice.hear, call.samples(pcm), c.get("ulang") or None, self._voice_hints())
+            text, lang = await asyncio.to_thread(voice.hear, call.samples(pcm), c.get("ulang") or None, self._voice_hints(),
+                                           c["base"])
             c["lang"] = lang or c["lang"]
             return web.json_response({"heard": text, "lang": c["lang"]})
         if not c["busy"] and len(c["pcm"]) - c["heard_len"] >= call.RATE * 2 * 0.6:   # every ~0.6 s of new sound
             c["busy"], c["heard_len"] = True, len(c["pcm"])
             try:
                 c["said"], lang = await asyncio.to_thread(voice.hear, call.samples(c["pcm"]), c.get("ulang") or None,
-                                                          self._voice_hints())
-                if len(c["pcm"]) >= call.RATE * 2 * 1.2:   # each turn's language, told once there's enough to tell
+                                                          self._voice_hints(), c["base"])
+                if len(c["pcm"]) >= call.RATE * 2 * 2.5:   # each turn's language, told once there's enough to tell
                     c["ulang"] = c.get("ulang") or lang
             finally:
                 c["busy"] = False

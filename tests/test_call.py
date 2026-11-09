@@ -36,6 +36,25 @@ def test_a_short_piece_is_heard_as_chinese_or_english_never_japanese(monkeypatch
     assert voice.hear(np.zeros(100, dtype=np.float32), "en") == ("", "en")
 
 
+def test_a_call_hears_you_in_your_usual_language_unless_you_plainly_switch(monkeypatch):
+    np = pytest.importorskip("numpy")
+    probs = [("en", .96), ("zh", .02)]
+
+    class Model:
+        def transcribe(self, audio, language=None, **k):
+            return [SimpleNamespace(text="嗯")], SimpleNamespace(language=probs[0][0], all_language_probs=probs)
+    monkeypatch.setattr(voice, "_load", lambda: Model())
+    assert voice.hear(np.full(16000, .1, dtype=np.float32), prefer="zh")[1] == "zh"     # a second of hum isn't English
+    assert voice.hear(np.full(48000, .1, dtype=np.float32), prefer="zh")[1] == "en"     # three clear seconds of it are
+    assert voice.hear(np.full(48000, .1, dtype=np.float32), prefer="en")[1] == "en"
+
+
+def test_the_usual_language_comes_from_what_you_write():
+    assert call.usual_lang(["明天天气怎么样", "帮我订个餐厅", "ok"]) == "zh"
+    assert call.usual_lang(["What's on today?", "Book a table"]) == "en"
+    assert call.usual_lang([]) == "en"
+
+
 def test_the_answer_is_spoken_words_and_real_work_is_split_off():
     say, do = call.parse("**Sure**, I'll check that. 🙂 https://example.org\nDO: Check tomorrow's weather in Boston")
     assert say == "Sure, I'll check that." and do == "Check tomorrow's weather in Boston"
@@ -59,6 +78,9 @@ def _routes(monkeypatch, tmp_path, said):
         def get_task(self, tid):
             return {"status": "done", "result": "Sunny, 18°C."}
 
+        def recent_tasks(self, n):
+            return [{"prompt": "What's on today?", "source": "web"}, {"prompt": "明天天气", "source": "yolkee"}]
+
     async def submit(prompt, source, uid, **k):
         submitted.append((prompt, k))
         return 41, 0
@@ -69,7 +91,7 @@ def _routes(monkeypatch, tmp_path, said):
     monkeypatch.setattr(call, "think", think)
     monkeypatch.setattr(voice, "installed", lambda: True)
     monkeypatch.setattr(voice, "warm_up", lambda: None)
-    monkeypatch.setattr(voice, "hear", lambda a, lang=None, hints="": ("What's the weather tomorrow?", "en"))
+    monkeypatch.setattr(voice, "hear", lambda a, lang=None, hints="", prefer="zh": ("What's the weather tomorrow?", "en"))
     monkeypatch.setattr(call, "samples", lambda pcm: pcm)
     v = VoiceRoutes()
     v.core = SimpleNamespace(db=DB(), submit=submit, cfg=SimpleNamespace(work_root=tmp_path),
@@ -86,6 +108,7 @@ def test_a_call_hears_answers_hands_off_work_and_reports_back(monkeypatch, tmp_p
     async def go():
         st = json.loads((await v.call_start(Req({}))).text)
         cid = st["call"]
+        assert st["lang"] == "en"                                       # the language you write in
         piece = b"\x10\x00" * 16000                                     # 1 s of sound
         part = json.loads((await v.call_audio(Req(query={"call": cid, "fresh": "1"}, raw=piece))).text)
         assert part["partial"] == "What's the weather tomorrow?"       # words while you talk

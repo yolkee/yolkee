@@ -339,7 +339,7 @@ function macLost(){if(S.online!==false){S.online=false;paint();}   // a request 
 async function ping(){const was=S.online,t0=Date.now();try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);   // Tailscale on cellular can take a few seconds to wake
   const j=await (await fetch("/api/ping",{cache:"no-store",signal:ac.signal})).json();clearTimeout(tm);S.online=true;S.authed=j.authed;
   store.set("yolkee.wasAuthed",j.authed?"1":null);
-  if(j.build){if(S.build&&j.build!==S.build){store.set("yolkee.updated","1");location.reload();return;}S.build=j.build;newCheck();}
+  if(j.build){if(S.build&&j.build!==S.build){store.set("yolkee.updated","1");pageReload();return;}S.build=j.build;newCheck();}
   if(j.locked&&!S.locked&&t0>(S.unlockedAt||0)){S.locked=true;route();}
   updShow(j.upd||null);if(j.upd){clearTimeout(ping.fast);ping.fast=setTimeout(ping,1500);}}   // an update going on: watch it closely
   catch{S.online=false;if(UPD.last&&UPD.last.pct>=85)updShow({...UPD.last,step:"Restarting",pct:98,restarting:true});}paint();
@@ -361,7 +361,7 @@ function applyLook(){   // only when you chose an accent in Profile; otherwise t
 let warmed=false;
 function warmPages(){if(warmed)return;warmed=true;setTimeout(()=>{["/api/connectors","/api/logins","/api/accounts","/api/identity"].forEach(p=>apiFast(p).catch(()=>{}));},2500);}
 function pageReload(){   // never under the user's fingers: only with nothing typed and nothing open, else when they leave
-  const busy=()=>!!(document.querySelector(".sheet,.sheet-bg,.action-sheet,.asheet")||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(e=>e.value&&e.value.trim()));
+  const busy=()=>!!(document.querySelector(".sheet,.sheet-bg,.action-sheet,.asheet,#callView")||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(e=>e.value&&e.value.trim()));
   if(!busy())return setTimeout(()=>{if(!busy())location.reload();else pageReload();},1500);
   if(!pageReload.wait){pageReload.wait=true;document.addEventListener("visibilitychange",()=>{if(document.hidden)location.reload();},{once:true});}
 }
@@ -376,7 +376,7 @@ function pageIsCurrent(want){   // the iPhone app fetches the new page while sho
 }
 // loadState also fetches, once, the shortcuts above Chat's field and the pages kept on Home, current from the Mac
 async function loadState(){try{S.st=await api("/api/state");setTimeout(()=>{try{tabDots();}catch{}},1500);if(S.st.you)S.youName=S.st.you;if(!S.askLoaded){S.askLoaded=1;askLoad();loadTabOrder();}try{if(S.st?.agent?.color)localStorage.setItem("yolkee.color",S.st.agent.color);}catch{}S.stFresh=!!S.online;store.set("yolkee.st",JSON.stringify(S.st));applyLook();warmPages();if(S.st.onboarded&&!S.knowAsked){S.knowAsked=1;knowInvite();}   /* once per open, so Home has the answer before it draws */if(!S.chromeAt||Date.now()-S.chromeAt>60000){S.chromeAt=Date.now();api("/api/chrome").then(c=>{S.chrome=c;}).catch(()=>{});}
-  if(S.st.version){if(S.ver&&S.ver!==S.st.version){location.reload();return;}S.ver=S.st.version;}   // Mac updated: phones follow
+  if(S.st.version){if(S.ver&&S.ver!==S.st.version){pageReload();return;}S.ver=S.st.version;}   // Mac updated: phones follow
   if(S.st.page&&!pageIsCurrent(S.st.page)){setTimeout(pageReload,pageIsCurrent.wait);if(pageIsCurrent.wait)paint();return;}   // an older page kept on this phone: get the new one
   paint();}catch{}}
 // the message field at the bottom knows the page: these filter as you type, and each tells Yolkee where you asked from

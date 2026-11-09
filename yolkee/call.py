@@ -24,12 +24,20 @@ MAX_UTTER = RATE * 2 * 60     # one turn: a minute of sound at most
 CALLS: dict[str, dict] = {}
 
 
-def start(thread: int) -> dict:
+def usual_lang(prompts: list[str]) -> str:
+    """The language you usually write to Yolkee in: what a call hears you in first."""
+    from .tts import language
+    langs = [language(t) for t in prompts if t and t.strip()]
+    return "zh" if langs.count("zh") * 2 >= max(1, len(langs)) else "en"
+
+
+def start(thread: int, lang: str = "zh") -> dict:
     for k in [k for k, c in CALLS.items() if time.time() - c["at"] > 3600]:
         CALLS.pop(k, None)
     cid = secrets.token_urlsafe(9)
-    CALLS[cid] = {"id": cid, "thread": thread, "pcm": bytearray(), "said": "", "lang": "", "turns": [],
-                  "jobs": {}, "at": time.time(), "busy": False, "heard_len": 0, "ulang": ""}
+    CALLS[cid] = {"id": cid, "thread": thread, "pcm": bytearray(), "said": "", "lang": lang, "turns": [],
+                  "jobs": {}, "at": time.time(), "busy": False, "heard_len": 0, "ulang": "",
+                  "base": lang}
     return CALLS[cid]
 
 

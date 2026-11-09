@@ -3195,7 +3195,7 @@ function macLost(){if(S.online!==false){S.online=false;paint();}   // a request 
 async function ping(){const was=S.online,t0=Date.now();try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);   // Tailscale on cellular can take a few seconds to wake
   const j=await (await fetch("/api/ping",{cache:"no-store",signal:ac.signal})).json();clearTimeout(tm);S.online=true;S.authed=j.authed;
   store.set("yolkee.wasAuthed",j.authed?"1":null);
-  if(j.build){if(S.build&&j.build!==S.build){store.set("yolkee.updated","1");location.reload();return;}S.build=j.build;newCheck();}
+  if(j.build){if(S.build&&j.build!==S.build){store.set("yolkee.updated","1");pageReload();return;}S.build=j.build;newCheck();}
   if(j.locked&&!S.locked&&t0>(S.unlockedAt||0)){S.locked=true;route();}
   updShow(j.upd||null);if(j.upd){clearTimeout(ping.fast);ping.fast=setTimeout(ping,1500);}}   // an update going on: watch it closely
   catch{S.online=false;if(UPD.last&&UPD.last.pct>=85)updShow({...UPD.last,step:"Restarting",pct:98,restarting:true});}paint();
@@ -3217,7 +3217,7 @@ function applyLook(){   // only when you chose an accent in Profile; otherwise t
 let warmed=false;
 function warmPages(){if(warmed)return;warmed=true;setTimeout(()=>{["/api/connectors","/api/logins","/api/accounts","/api/identity"].forEach(p=>apiFast(p).catch(()=>{}));},2500);}
 function pageReload(){   // never under the user's fingers: only with nothing typed and nothing open, else when they leave
-  const busy=()=>!!(document.querySelector(".sheet,.sheet-bg,.action-sheet,.asheet")||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(e=>e.value&&e.value.trim()));
+  const busy=()=>!!(document.querySelector(".sheet,.sheet-bg,.action-sheet,.asheet,#callView")||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(e=>e.value&&e.value.trim()));
   if(!busy())return setTimeout(()=>{if(!busy())location.reload();else pageReload();},1500);
   if(!pageReload.wait){pageReload.wait=true;document.addEventListener("visibilitychange",()=>{if(document.hidden)location.reload();},{once:true});}
 }
@@ -3232,7 +3232,7 @@ function pageIsCurrent(want){   // the iPhone app fetches the new page while sho
 }
 // loadState also fetches, once, the shortcuts above Chat's field and the pages kept on Home, current from the Mac
 async function loadState(){try{S.st=await api("/api/state");setTimeout(()=>{try{tabDots();}catch{}},1500);if(S.st.you)S.youName=S.st.you;if(!S.askLoaded){S.askLoaded=1;askLoad();loadTabOrder();}try{if(S.st?.agent?.color)localStorage.setItem("yolkee.color",S.st.agent.color);}catch{}S.stFresh=!!S.online;store.set("yolkee.st",JSON.stringify(S.st));applyLook();warmPages();if(S.st.onboarded&&!S.knowAsked){S.knowAsked=1;knowInvite();}   /* once per open, so Home has the answer before it draws */if(!S.chromeAt||Date.now()-S.chromeAt>60000){S.chromeAt=Date.now();api("/api/chrome").then(c=>{S.chrome=c;}).catch(()=>{});}
-  if(S.st.version){if(S.ver&&S.ver!==S.st.version){location.reload();return;}S.ver=S.st.version;}   // Mac updated: phones follow
+  if(S.st.version){if(S.ver&&S.ver!==S.st.version){pageReload();return;}S.ver=S.st.version;}   // Mac updated: phones follow
   if(S.st.page&&!pageIsCurrent(S.st.page)){setTimeout(pageReload,pageIsCurrent.wait);if(pageIsCurrent.wait)paint();return;}   // an older page kept on this phone: get the new one
   paint();}catch{}}
 // the message field at the bottom knows the page: these filter as you type, and each tells Yolkee where you asked from
@@ -6437,7 +6437,7 @@ async function callStart(){   // every voice tap is a call: its own screen, just
   Object.assign(CV,{ctx,buf:[],pre:[],utt:false,fresh:true,chain:Promise.resolve(),gen:0,jobs:{},q:[],floor:.008,loud:0,quiet:0,spoke:0,n:0,lang:/^zh/.test(navigator.language)?"zh":"en",carry:"",t0:Date.now(),fill:{}});
   try{stream=await getMic();}catch{toast(`Allow the microphone to talk to ${name()}.`);return callEnd();}
   let st;try{st=await post("/api/call/start",{chat_id:S.chatId||undefined});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
-  if(!CALL.on)return;CV.id=st.call;
+  if(!CALL.on)return;CV.id=st.call;if(st.lang)CV.lang=st.lang;
   if(!S.chatId){setChat(st.chat_id);history.replaceState(null,"","#/chat/"+st.chat_id);}
   try{const src=ctx.createMediaStreamSource(stream),pr=ctx.createScriptProcessor(4096,1,1);src.connect(pr);pr.connect(ctx.destination);
     pr.onaudioprocess=e=>callFrame(e.inputBuffer.getChannelData(0),ctx.sampleRate);CV.pr=pr;CV.src=src;}
@@ -6475,7 +6475,7 @@ async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
   callSay("think");const j=await callSend(true);
   let heard=((CV.carry?CV.carry+" ":"")+(j.heard||"")).trim();if(j.lang)CV.lang=j.lang;
   if(g!==CV.gen){CV.carry=heard;return;}   // you went on talking: it's all one thing you're saying
-  CV.carry="";if(!heard){CV.q=[];return callSay("listen");}
+  CV.carry="";if(!heard){CV.q=[];callSay("listen");$("#cvS").textContent=CV.lang==="zh"?"没听清，再说一遍":"Didn't catch that. Say it again?";return;}
   $("#cvMe").textContent=heard;
   let r;try{r=await post("/api/call/reply",{call:CV.id,text:heard});}catch{r={say:CV.lang==="zh"?"抱歉，我这边断了一下，你再说一遍？":"Sorry, I lost you for a second. Say that again?"};}
   if(g!==CV.gen||!CALL.on){CV.carry=g!==CV.gen?heard:"";return;}
