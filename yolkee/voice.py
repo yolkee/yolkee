@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import platform
+import shutil
 import sys
 import threading
 from pathlib import Path
@@ -39,8 +40,117 @@ def installed() -> bool:
         return False
 
 
+# The speech models you can pick from, like a list in Settings: bigger hears more, smaller answers sooner. All run on
+# this Mac (Whisper through faster-whisper); each one is a download you start, use or delete.
+CATALOG = [
+    {"id": "tiny", "label": "Tiny", "note": "Fastest. Misses names and quiet speech", "size_mb": 75, "repo": "Systran/faster-whisper-tiny"},
+    {"id": "base", "label": "Base", "note": "Fast, good for short sentences", "size_mb": 145, "repo": "Systran/faster-whisper-base"},
+    {"id": "small", "label": "Small", "note": "Balanced: hears Chinese names and brands well", "size_mb": 480, "repo": "Systran/faster-whisper-small", "recommended": True},
+    {"id": "medium", "label": "Medium", "note": "More accurate, a little slower", "size_mb": 1500, "repo": "Systran/faster-whisper-medium"},
+    {"id": "large-v3-turbo", "label": "Large v3 Turbo", "note": "Most accurate. Wants a recent Mac", "size_mb": 1600, "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo"},
+]
+DOWNLOADS: dict[str, dict] = {}                   # id → {"error": ""} while it downloads (or after it failed)
+
+
+def _entry(mid: str) -> dict | None:
+    return next((m for m in CATALOG if m["id"] == mid), None)
+
+
+def selected() -> str:
+    try:
+        from . import switches
+        pick = str(switches.get("voice_model") or "")
+    except Exception:
+        pick = ""
+    return pick if _entry(pick) else (MODEL_SIZE if _entry(MODEL_SIZE) else "small")
+
+
+def _repo_dir(mid: str) -> Path:
+    return MODELS / ("models--" + _entry(mid)["repo"].replace("/", "--"))
+
+
+def ready(mid: str) -> bool:
+    """The model's own files are all here (a half-finished download has no model.bin yet)."""
+    if not _entry(mid):
+        return False
+    return any((snap / "model.bin").exists() for snap in (_repo_dir(mid) / "snapshots").glob("*"))
+
+
 def model_ready() -> bool:
-    return any(MODELS.glob(f"**/*{MODEL_SIZE}*")) if MODELS.exists() else False
+    return ready(selected())
+
+
+def _got_mb(mid: str) -> float:
+    """How much of a download has arrived: the unfinished pieces being written, plus what's already finished."""
+    if not MODELS.exists():
+        return 0.0
+    done = sum(f.stat().st_size for f in (_repo_dir(mid) / "snapshots").glob("*/*") if f.exists()) if _repo_dir(mid).exists() else 0
+    part = sum(f.stat().st_size for f in (MODELS / "blobs").glob("*.incomplete")) if (MODELS / "blobs").exists() else 0
+    return (done + part) / 1e6
+
+
+def models() -> list[dict]:
+    """The list for Settings: each model with its size and whether it's downloading, ready, or not here yet."""
+    out = []
+    for m in CATALOG:
+        d = DOWNLOADS.get(m["id"])
+        state = "ready" if ready(m["id"]) else "downloading" if d is not None and not d.get("error") else "none"
+        row = {k: m[k] for k in ("id", "label", "note", "size_mb")} | {"recommended": bool(m.get("recommended")),
+                                                                      "state": state, "in_use": m["id"] == selected()}
+        if state == "downloading":
+            row["pct"] = max(1, min(99, round(_got_mb(m["id"]) / m["size_mb"] * 100)))
+        if d and d.get("error") and state != "ready":
+            row["error"] = d["error"]
+        out.append(row)
+    return out
+
+
+def download(mid: str) -> None:
+    """Start fetching a model in the background (one at a time per model); models() shows how far along it is."""
+    if not _entry(mid) or ready(mid) or (mid in DOWNLOADS and not DOWNLOADS[mid].get("error")):
+        return
+    DOWNLOADS[mid] = {}
+
+    def run():
+        try:
+            _ensure_path()
+            from faster_whisper.utils import download_model
+            MODELS.mkdir(parents=True, exist_ok=True)
+            download_model(mid, cache_dir=str(MODELS))
+            DOWNLOADS.pop(mid, None)
+        except Exception as e:
+            log.warning("voice model %s: %s", mid, e)
+            DOWNLOADS[mid] = {"error": "Couldn't download it. Check the internet and try again."}
+    threading.Thread(target=run, daemon=True, name=f"voice-model-{mid}").start()
+
+
+def use(mid: str) -> None:
+    """Hear you with this model from now on (calls and dictation); it has to be downloaded first."""
+    global _model
+    if not ready(mid):
+        raise ValueError("Download it first.")
+    from . import switches
+    switches.put("voice_model", mid)
+    with _lock:
+        _model = None                                   # the next thing you say loads the new one
+
+
+def delete(mid: str) -> None:
+    """Remove a downloaded model and the files it alone held. The one in use stays."""
+    if not _entry(mid):
+        raise ValueError("That model isn't in the list.")
+    if mid == selected():
+        raise ValueError("That's the one in use. Pick another first.")
+    if mid in DOWNLOADS and not DOWNLOADS[mid].get("error"):
+        raise ValueError("It's still downloading.")
+    d = _repo_dir(mid)
+    blobs = {f.resolve() for f in (d / "snapshots").glob("*/*") if f.is_symlink()} if d.exists() else set()
+    shutil.rmtree(d, ignore_errors=True)
+    for f in blobs:                                     # the shared blobs folder keeps what other models still point to
+        if f.exists() and not any(f == o.resolve() for other in CATALOG if other["id"] != mid and _repo_dir(other["id"]).exists()
+                                  for o in (_repo_dir(other["id"]) / "snapshots").glob("*/*") if o.is_symlink()):
+            f.unlink(missing_ok=True)
+    DOWNLOADS.pop(mid, None)
 
 
 def _load():
@@ -50,7 +160,7 @@ def _load():
             _ensure_path()
             from faster_whisper import WhisperModel
             MODELS.mkdir(parents=True, exist_ok=True)
-            _model = WhisperModel(MODEL_SIZE, device="cpu", compute_type="int8", download_root=str(MODELS),
+            _model = WhisperModel(selected(), device="cpu", compute_type="int8", download_root=str(MODELS),
                                   cpu_threads=max(2, (os.cpu_count() or 4) - 1))   # all but one core: answers sooner
         return _model
 

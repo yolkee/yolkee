@@ -290,6 +290,28 @@ class VoiceRoutes:
                                   "voices": await asyncio.to_thread(tts.english_voices), "voice": switches.get("voice_name") or "",
                                   "here": self.on_mac(request)})
 
+    async def voice_models(self, request: web.Request) -> web.Response:
+        """The speech models you can listen with: size, whether it's here, and how far a download is."""
+        return web.json_response({"installed": voice.installed(), "models": await asyncio.to_thread(voice.models)})
+
+    async def set_voice_models(self, request: web.Request) -> web.Response:
+        b = await request.json()
+        mid, act = str(b.get("id") or ""), str(b.get("action") or "")
+        try:
+            if act == "download":
+                if not voice.installed():
+                    return web.json_response({"error": "Turn on voice first.", "setup": True}, status=409)
+                voice.download(mid)
+            elif act == "use":
+                await asyncio.to_thread(voice.use, mid)
+            elif act == "delete":
+                await asyncio.to_thread(voice.delete, mid)
+            else:
+                return web.json_response({"error": "Unknown action."}, status=400)
+        except ValueError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        return await self.voice_models(request)
+
     async def set_voice_settings(self, request: web.Request) -> web.Response:
         from .. import tts
         body = await request.json()

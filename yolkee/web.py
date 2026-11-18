@@ -426,6 +426,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_get("/api/mac-icon/{key}", self.mac_icon)
         r.add_get("/api/voice/settings", self.voice_settings)
         r.add_post("/api/voice/settings", self.set_voice_settings)
+        r.add_get("/api/voice/models", self.voice_models)
+        r.add_post("/api/voice/models", self.set_voice_models)
         r.add_get("/api/profile", self.get_profile)
         r.add_post("/api/profile", self.set_profile)
         r.add_post("/api/profile/name", self.set_name)

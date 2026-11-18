@@ -9581,6 +9581,12 @@ const SAMPLE={calm:"Hi, I'm here. What can I do for you?",sunny:"Hi! I'm so read
   caring:"Hi, how are you doing today? I'm here for you.",direct:"Hi. What do you need?",thoughtful:"Hello. Tell me what you're working on, and we'll think it through."};
 async function voiceSheet(){
   let v=S.voiceCfg||{}; try{v=await api("/api/voice/settings");S.voiceCfg=v;}catch{}
+  let lm=null; try{lm=await api("/api/voice/models");}catch{}   // what hears you: the models, their sizes, and which are here
+  const lmSize=m=>m.size_mb>=1000?(m.size_mb/1000).toFixed(1)+" GB":m.size_mb+" MB";
+  const lmBtn=(act,id,txt,red)=>`<button data-lm="${act}|${esc(id)}" style="background:none;border:0;font:inherit;padding:8px 6px;color:var(${red?"--red":"--tint"})">${txt}</button>`;
+  const lmRow=m=>`<div class="row"><span class="txt"><b style="font-weight:400">${esc(m.label)}${m.recommended?` <small style="color:var(--tint)">Recommended</small>`:""}</b>
+    <small${m.error?' style="color:var(--red)"':""}>${m.state==="downloading"?`${lmSize(m)} · ${m.pct||1}%`:m.error?esc(m.error):`${lmSize(m)} · ${esc(m.note)}`}</small></span>
+    ${m.in_use?'<span class="ok">✓ In use</span>':m.state==="ready"?lmBtn("use",m.id,"Use")+lmBtn("delete",m.id,"Delete",1):m.state==="downloading"?'<span style="color:var(--sub)">Downloading…</span>':lmBtn("download",m.id,"Download")}</div>`;
   const cur=v.voice||"", tick=on=>on?'<span class="ok">✓</span>':"";
   const mac=(v.voices||[]).filter(x=>x.kind==="mac"), nat=v.natural_voices||[];
   const PLAY='<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', zhCur=v.voice_zh||"nat:zf_xiaoxiao", ZH="你好，我是你的助手。今天下午三点有个会，记得早点出门。";
@@ -9594,6 +9600,8 @@ async function voiceSheet(){
       <button class="row tap" data-voice=""><span class="txt"><b style="font-weight:400">Matches the personality</b>${v.natural?"<small>Natural voice</small>":""}</span>${tick(!cur)}</button>
       ${nat.map(vrow).join("")}${nat.length?`<div class="row"><span class="txt"><small>Mac voices</small></span></div>`:""}${mac.map(vrow).join("")}</div></div>
     ${(v.chinese_voices||[]).length?`<div class="section"><h3>Chinese Voice</h3><div class="list">${v.chinese_voices.map(zrow).join("")}</div></div>`:""}
+    ${lm&&lm.installed?`<div class="section"><h3>Listening</h3><div class="list" id="lmList">${lm.models.map(lmRow).join("")}</div>
+      <div class="hint" style="padding:6px 16px">What hears you on calls and when you talk to type. Runs on your Mac; nothing is sent anywhere. A bigger one hears more; a smaller one answers sooner.</div></div>`:""}
     ${v.natural?"":`<div class="section"><div class="list"><button class="row tap" id="getNatural"><span class="txt"><b style="color:var(--tint)">Add Natural Voices</b><small>Free, on your Mac. Sounds like a person</small></span>${CHEV}</button></div><div class="out" id="out-natvoice"></div></div>`}
     ${v.mac_quality<2?`<div class="section"><div class="list"><button class="row tap" id="getVoice"><span class="txt"><b style="color:var(--tint)">Get a Better Mac Voice</b><small>${v.here?"Download a Premium voice, like Ava":"Opens the voices on your Mac"}</small></span>${CHEV}</button></div></div>`:""}
     <div style="padding:6px 16px 20px"><button class="btn-wide" id="vPrev">Play a Sample</button></div>`,
@@ -9603,6 +9611,13 @@ async function voiceSheet(){
       el.querySelectorAll("[data-tryzh]").forEach(b=>b.onclick=e=>{e.stopPropagation();speakTry(ZH,b.dataset.tryzh);});
       el.querySelectorAll("[data-vzh]").forEach(b=>b.onclick=async()=>{try{S.voiceCfg=await post("/api/voice/settings",{voice_zh:b.dataset.vzh});close();voiceSheet();speakTry(ZH,b.dataset.vzh);}catch(e){toast(e.message);}});
       el.querySelectorAll("[data-voice]").forEach(b=>b.onclick=async()=>{try{S.voiceCfg=await post("/api/voice/settings",{voice:b.dataset.voice});close();voiceSheet();unlockSpeech();speak(SAMPLE[S.st?.agent?.persona||"calm"]);}catch(e){toast(e.message);}});
+      const lmPaint=()=>{const box=el.querySelector("#lmList");if(!box||!lm||!lm.models)return;box.innerHTML=lm.models.map(lmRow).join("");
+        box.querySelectorAll("[data-lm]").forEach(b=>b.onclick=async()=>{const [act,id]=b.dataset.lm.split("|");
+          if(act==="delete"&&!confirm("Delete this model from your Mac? You can download it again later."))return;
+          try{lm=await post("/api/voice/models",{action:act,id});lmPaint();lmWatch();}catch(e){toast(e.message);}});};
+      const lmWatch=()=>{if(!lm||!lm.models||!lm.models.some(m=>m.state==="downloading"))return;
+        setTimeout(async()=>{if(!el.isConnected)return;try{lm=await api("/api/voice/models");}catch{}lmPaint();lmWatch();},1500);};
+      lmPaint();lmWatch();
       const g=el.querySelector("#getVoice"); if(g) g.onclick=()=>betterVoices();
       const gn=el.querySelector("#getNatural"); if(gn) gn.onclick=()=>{close();runAction("install_natural","","natvoice");};
       el.querySelector("#vPrev").onclick=()=>{unlockSpeech();speak(SAMPLE[S.st?.agent?.persona||"calm"]);};
