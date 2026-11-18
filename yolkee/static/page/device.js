@@ -231,13 +231,14 @@ const CALL={on:false},CV={};
 const FILL={zh:["嗯，","好的，","嗯嗯，"],en:["Mm-hm.","Okay,","Sure,"]};
 function callUI(){const h=$("#hold");h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
   $("#callBtn").hidden=CALL.on||h.hidden;}
-function callView(){const v=document.createElement("div");v.id="callView";v.className="wait";
+function callView(){const v=document.createElement("div");v.id="callView";v.className="wait mini";
   v.innerHTML=`<span id="cvT">0:00</span><div class="cv-av">${yolkee(132)}</div><b>${esc(name())}</b><span id="cvS">Connecting…</span>
     <div class="cv-cap"><p id="cvMe"></p><p id="cvYou"></p></div><div id="cvJobs"></div>
-    <div class="cv-btns"><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button><button id="cvEnd" aria-label="End Call">${$("#callBtn").innerHTML}</button></div>`;
+    <div class="cv-btns"><button id="cvEnd" aria-label="End Call">${$("#callBtn").innerHTML}</button><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button><button id="cvExp" aria-label="Full screen">${I('<path d="M14 10l7-7M16 3h5v5M10 14l-7 7M8 21H3v-5"/>')}</button></div>`;
   document.body.appendChild(v);$("#cvEnd").onclick=callEnd;
+  $("#cvExp").onclick=()=>{CV.full=!CV.full;callSay(CV.state||"listen");};
   $("#cvMute").onclick=e=>{CV.muted=!CV.muted;e.currentTarget.classList.toggle("on",CV.muted);if(CV.muted&&CV.utt)callDrop();callSay(CV.state);};}
-function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st;
+function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st+(CV.full?" full":" mini");
   $("#cvS").textContent=CV.muted?"Muted":{listen:"Listening…",hear:"Listening…",think:"Thinking…",speak:"Speaking… talk to cut in"}[st]||"";
   v.querySelector(".cv-av svg")?.setAttribute("class","yolkee "+{listen:"idle",hear:"idle",think:"typing",speak:"happy"}[st]);}
 function callNext(){}
@@ -297,7 +298,9 @@ async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
   let r;try{r=await post("/api/call/reply",{call:CV.id,text:heard});}catch{await callRejoin();r={say:CV.lang==="zh"?"抱歉，我这边断了一下，你再说一遍？":"Sorry, I lost you for a second. Say that again?"};}
   if(g!==CV.gen||!CALL.on){CV.carry=g!==CV.gen?heard:"";return;}
   $("#cvYou").textContent=r.say;callPlay(callSplit(r.say).map(ttsUrl),g);
+  callChat();
   if(r.job){CV.jobs[r.job.id]={...r.job,state:"working"};callChips();}}
+function callChat(){if(S.chatId&&tab()==="chat")setTimeout(()=>{if(CALL.on)loadChat();},800);}   // the chat behind the call keeps up with what is said
 function callSplit(t){return String(t||"").match(/[^。！？!?.]+[。！？!?.]*\s*/g)?.map(x=>x.trim()).filter(Boolean)||[];}
 function ttsUrl(t){return fetch("/api/speak",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({text:t,persona:S.st?.agent?.persona||"calm"})})
   .then(r=>{if(!r.ok)throw new Error("voice");return r.blob();}).then(b=>URL.createObjectURL(b));}
@@ -309,7 +312,7 @@ async function callPlayNext(){const it=CV.q.shift();if(!it||!CALL.on){CV.playing
 function callCut(){CV.gen++;CV.q=[];try{S.audio.pause();}catch{}CV.playing=false;}   // you cut in: it stops at once and listens
 async function callJobs(){for(const [id,j] of Object.entries(CV.jobs)){if(j.state!=="working"||j.asking)continue;j.asking=true;
     try{const r=await post("/api/call/report",{call:CV.id,job:+id});if(!r.pending){j.state=r.state||"done";callChips();
-      if(r.say&&CALL.on){$("#cvYou").textContent=r.say;callPlay(callSplit(r.say).map(ttsUrl),-1);}}}catch{}j.asking=false;}}
+      if(r.say&&CALL.on){$("#cvYou").textContent=r.say;callPlay(callSplit(r.say).map(ttsUrl),-1);callChat();}}}catch{}j.asking=false;}}
 function callChips(){const b=$("#cvJobs");if(b)b.innerHTML=Object.values(CV.jobs).map(j=>`<span class="${j.state==="working"?"on":""}">${j.state==="working"?"Working on: ":"✓ "}${esc(j.title.slice(0,48))}</span>`).join("");}
 function callEnd(){if(!CALL.on)return;CALL.on=false;callCut();clearInterval(CV.tick);clearInterval(CV.poll);
   try{CV.pr&&(CV.pr.onaudioprocess=null);CV.src?.disconnect();CV.pr?.disconnect();CV.ctx?.close();}catch{}
