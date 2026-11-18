@@ -249,7 +249,7 @@ async function callStart(){   // every voice tap is a call: its own screen, just
   Object.assign(CV,{ctx,buf:[],pre:[],utt:false,fresh:true,chain:Promise.resolve(),gen:0,jobs:{},q:[],floor:.008,loud:0,quiet:0,spoke:0,n:0,lang:/^zh/.test(navigator.language)?"zh":"en",carry:"",t0:Date.now(),fill:{}});
   try{stream=await getMic();}catch{toast(`Allow the microphone to talk to ${name()}.`);return callEnd();}
   let st;try{st=await post("/api/call/start",{chat_id:S.chatId||undefined});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
-  if(!CALL.on)return;CV.id=st.call;if(st.lang)CV.lang=st.lang;
+  if(!CALL.on)return;CV.id=st.call;CV.chat=st.chat_id;if(st.lang)CV.lang=st.lang;
   if(!S.chatId){setChat(st.chat_id);history.replaceState(null,"","#/chat/"+st.chat_id);}
   try{const src=ctx.createMediaStreamSource(stream),pr=ctx.createScriptProcessor(4096,1,1);src.connect(pr);pr.connect(ctx.destination);
     pr.onaudioprocess=e=>callFrame(e.inputBuffer.getChannelData(0),ctx.sampleRate);CV.pr=pr;CV.src=src;}
@@ -314,7 +314,7 @@ function callChips(){const b=$("#cvJobs");if(b)b.innerHTML=Object.values(CV.jobs
 function callEnd(){if(!CALL.on)return;CALL.on=false;callCut();clearInterval(CV.tick);clearInterval(CV.poll);
   try{CV.pr&&(CV.pr.onaudioprocess=null);CV.src?.disconnect();CV.pr?.disconnect();CV.ctx?.close();}catch{}
   if(CV.id)post("/api/call/end",{call:CV.id}).catch(()=>{});CV.id=null;
-  if(rec&&rec.state==="recording"){cancelRec=true;rec.stop();}stopVoice();micRest();$("#callView")?.remove();callUI();if(S.chatId)loadChat();}
+  if(rec&&rec.state==="recording"){cancelRec=true;rec.stop();}stopVoice();micRest();$("#callView")?.remove();callUI();if(UPD.last)updShow(UPD.last);if(S.chatId)loadChat();}
 function setMode(m){if(m==="text"&&S.inMode==="voice")setInMode("text");}   // asked to type (Something else, Write a Note): the keyboard, even from voice
 const SILENT="data:audio/mp4;base64,AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAAhmcmVlAAAAAG1kYXQ=";
 S.audio=new Audio(); S.audio.preload="auto";

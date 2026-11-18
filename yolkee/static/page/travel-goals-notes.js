@@ -120,6 +120,7 @@ function ring(pct,sz=120,stroke=10){const r=(sz-stroke)/2,c=2*Math.PI*r;return `
 // An update, as it happens: one slim card at the top on every page and device, with what it's doing and how far.
 const UPD={last:null};
 function updShow(u){const V=$("#updView"),I0=$("#updIsland");
+  if(CALL.on){UPD.last=u||null;V?.remove();I0?.remove();return;}   // on a call nothing covers the call screen; the update shows again after you hang up
   const gone=el=>{if(el){el.classList.add("out");setTimeout(()=>el.remove(),450);}};
   if(!u){if(!UPD.hold){gone(V);gone(I0);}UPD.last=null;UPD.mini=false;return;}
   if(!UPD.last)UPD.mini=false;                           // a new update: shown full, once
