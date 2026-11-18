@@ -172,3 +172,12 @@ def test_talking_over_yolkee_cuts_it_off():
     frame = src[src.index("function callFrame("):src.index("function callSend(")]
     code = "\n".join(line.split("//")[0] for line in frame.splitlines())
     assert 'if(CV.state==="speak"||CV.state==="think")callCut();' in code
+
+
+def test_the_call_screen_always_has_a_solid_background():
+    """A phone that can't read color-mix() drops the whole gradient line: without a solid colour first, the call
+    screen turns see-through and the page shows behind it."""
+    from pathlib import Path
+    css = (Path(__file__).resolve().parent.parent / "yolkee" / "static" / "page" / "style.css").read_text()
+    rule = next(ln for ln in css.splitlines() if ln.startswith("#callView{"))
+    assert "background:var(--bg);background:radial-gradient" in rule
