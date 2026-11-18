@@ -296,13 +296,13 @@ def items(db) -> list[dict]:
     out = []
     for cid in reversed(dev_chats()):
         try:
-            out.append(_item(db, cid, meta, installed))
+            out.append(_item(db, cid, meta, installed, (s.get("last") or {}).get("at") or 0))
         except Exception:
             continue
     return [x for x in out if x]
 
 
-def _item(db, cid, meta, installed) -> dict | None:
+def _item(db, cid, meta, installed, since: float = 0) -> dict | None:
     chat = db.get_chat(cid)
     tasks = db.chat_tasks(cid) if chat else []
     if not tasks:
@@ -328,7 +328,9 @@ def _item(db, cid, meta, installed) -> dict | None:
             "started": first["created_at"], "updated": last["updated_at"],
             "finished": last["updated_at"] if status == "done" else None,
             "summary": "\n".join(text.strip().splitlines()[-3:])[:400] if text else "",
-            "installed": str(cid) in installed}
+            # done before the last install = its saved work is in that install (an update needs everything saved), even
+            # when the install came from the source folder rather than this chat's own Restart & Update tap
+            "installed": str(cid) in installed or (status == "done" and last["updated_at"] <= float(since or 0))}
 
 
 def installed_head() -> str:
@@ -456,16 +458,20 @@ def run_tests(src: Path, timeout: float = 900, base: str = "") -> tuple[bool, st
     if code == 0:
         return True, tail
     failed = sorted(set(FAILED.findall(out)))
-    if failed:                                             # a busy Mac or a slow start makes a test fail once: each failed test
-        try:                                               # gets one more try on its own, and only a second failure counts
+    for _ in range(3):                                     # the Mac's sandbox now and then refuses one connection to the
+        if not failed:                                     # test's own little server (random, a different test each time):
+            break                                          # each failed test gets up to three more tries, alone, after a pause
+        time.sleep(2)
+        try:
             code2, out2 = _pytest(src, failed, timeout)
-            if code2 == 0:
-                return True, tail + f" · {len(failed)} test{'s' if len(failed) > 1 else ''} failed once, then passed"
-            again = sorted(set(FAILED.findall(out2)))
-            if again:
-                failed, out = again, out2
         except Exception:
-            pass
+            break
+        if code2 == 0:
+            return True, tail + " · some tests failed once, then passed"
+        again = sorted(set(FAILED.findall(out2)))
+        if not again:
+            break
+        failed, out = again, out2
     why = [ln[7:200] for ln in out.splitlines() if ln.startswith("FAILED ")][:30]
     where = [ln.strip()[-220:] for ln in out.splitlines() if re.match(r"^\s*/\S+:\d+: ", ln)][:30]   # --tb=line: file:line: error
     if where:

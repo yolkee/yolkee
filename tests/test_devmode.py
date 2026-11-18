@@ -1,6 +1,7 @@
 """Developer mode: change Yolkee from the phone with your own AI. The AI works only in the source folder; nothing goes
 into the app until Restart & Update, and only when the tests pass; Undo puts the last version back."""
 import asyncio
+import time
 import subprocess
 import sys
 from pathlib import Path
@@ -334,6 +335,7 @@ def test_a_test_that_already_failed_never_blocks_a_change(tmp_path, monkeypatch)
 
 
 def test_a_test_that_fails_once_then_passes_does_not_block_the_update(tmp_path, monkeypatch):
+    monkeypatch.setattr(devmode.time, "sleep", lambda s: None)
     """A busy Mac makes a test fail once: it gets one more try on its own, and passing then counts as passing."""
     monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))
     src = make_repo(tmp_path)
@@ -346,12 +348,29 @@ def test_a_test_that_fails_once_then_passes_does_not_block_the_update(tmp_path, 
         return 0, "1 passed"
     monkeypatch.setattr(devmode, "_pytest", fake)
     ok, why = devmode.run_tests(src, base="")
-    assert ok and "failed once, then passed" in why
-    assert calls[1] == ["tests/test_x.py::test_slow"]
+    assert ok and "then passed" in why
+    assert calls[1] == ["tests/test_x.py::test_slow"] and len(calls) == 2
     calls.clear()
     monkeypatch.setattr(devmode, "_pytest", lambda w, a, t: (1, "FAILED tests/test_x.py::test_real - no\n1 failed"))
     ok, why = devmode.run_tests(src, base="")
     assert not ok and "test_real" in why
+
+
+def test_a_finished_request_is_installed_once_an_install_came_after_it(tmp_path, monkeypatch):
+    """Installing from the source folder (not from the phone's own tap) still clears what was finished before it,
+    so Home doesn't keep saying 'N new changes' for work that's already in the app."""
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))
+    core = Core(make_cfg(tmp_path))
+    devmode.set_on(True)
+    cid = core.db.create_chat("Dev · x")
+    devmode.add_chat(cid, "make it bigger")
+    tid = core.db.create_task(0, "Change Yolkee: make it bigger", None, "web", "claude", cid)
+    core.db.update_task(tid, status="done", result="Done.\nSTATUS: DONE")
+    mine = lambda: [i for i in devmode.items(core.db) if i["chat"] == cid][0]
+    assert mine()["status"] == "done" and not mine()["installed"]
+    with devmode._edit() as s:
+        s["last"] = {"at": time.time() + 5, "head": "abc"}
+    assert mine()["installed"]
 
 
 def test_saved_changes_in_the_source_folder_are_noticed_and_installed(tmp_path, monkeypatch):
