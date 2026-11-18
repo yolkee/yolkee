@@ -62,3 +62,36 @@ def test_cards_spoken_and_ics(tmp_path):
             assert r.content_type == "text/calendar" and "DTSTART:20261017T190000" in body and "DTEND:20261017T200000" in body
             assert "SUMMARY:Dinner\\, Juniper" in body and "LOCATION:12 Oak St\\; Springfield" in body
     asyncio.run(go())
+
+
+def test_mandarin_is_spelled_out_properly_and_falls_back_without_the_add_on(monkeypatch):
+    from yolkee import natural
+    seen = []
+
+    class K:
+        def create(self, text, voice, speed=1.0, lang="en-us", is_phonemes=False):
+            seen.append((text, is_phonemes))
+            return object(), 24000
+
+    class Out:
+        def __mul__(self, o):
+            return self
+
+        def astype(self, t):
+            return self
+
+        def tobytes(self):
+            return b""
+    import sys
+    import types
+    monkeypatch.setitem(sys.modules, "numpy", types.SimpleNamespace(clip=lambda a, lo, hi: Out()))
+    monkeypatch.setattr(natural, "_load", lambda: K())
+    monkeypatch.setattr(natural, "zh_installed", lambda: False)
+    natural.pcm("你好", "zf_xiaoxiao")
+    assert seen[-1] == ("你好", False)                          # no add-on: the plain way, as before
+    monkeypatch.setattr(natural, "zh_installed", lambda: True)
+    monkeypatch.setattr(natural, "zh_phonemes", lambda t: "ni↓xau↓")
+    natural.pcm("你好", "zf_xiaoxiao")
+    assert seen[-1] == ("ni↓xau↓", True)                        # with it: the tones go in
+    natural.pcm("Hello", "af_heart")
+    assert seen[-1] == ("Hello", False)                         # English is untouched

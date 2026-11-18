@@ -518,6 +518,9 @@ class Actions:
                                         "--only-binary=:all:", "--target", str(voice.ADDONS), *natural.PACKAGES], timeout=1800)
             if code != 0:
                 raise RuntimeError("Couldn't install natural voices. Check your internet connection and try again.")
+        if not natural.zh_installed():   # Mandarin spelled out properly (one of them has no ready-made build: that's fine)
+            await self._sh(job, [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--no-deps",
+                                 "--target", str(voice.ADDONS), *natural.ZH_PACKAGES], timeout=900)
         def prog(f):
             job.message = f"Downloading the voice model… {round(f * 100)}%"
         await asyncio.to_thread(natural.download, prog)

@@ -1421,13 +1421,10 @@ body .nav{transition:background-color .5s ease}body.grouped.pt-on .nav{backgroun
 /* On a call you stay in the chat: Yolkee at the top, a small pill of buttons at the side. "Full screen" opens the big call screen. */
 #cvEnd{order:1}#cvMute{order:0}#cvExp{order:2;background:var(--fill2);color:var(--label)}#callView.full .cv-btns{gap:26px}
 #callView.mini{background:none;display:block;padding:0;pointer-events:none;touch-action:auto}
-#callView.mini #cvT,#callView.mini #cvJobs{display:none}
-#callView.mini .cv-av{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%);margin:0}.mini .cv-av:before{display:none}
-#callView.mini .cv-av svg{width:84px;height:84px}
-#callView.mini b{position:fixed;top:calc(env(safe-area-inset-top,0px) + 92px);left:50%;transform:translateX(-50%);font-size:var(--t-footnote);padding:3px 12px;border-radius:var(--r-pill);background:var(--bg);border:1px solid var(--fill2)}
-#callView.mini #cvS{position:fixed;top:calc(env(safe-area-inset-top,0px) + 120px);left:50%;transform:translateX(-50%);font-size:var(--t-caption1,12px);white-space:nowrap}
-#callView.mini .cv-cap{position:fixed;top:calc(env(safe-area-inset-top,0px) + 142px);left:16px;right:70px;width:auto;margin:0;min-height:0;gap:4px}
-#callView.mini .cv-cap p{font-size:var(--t-subhead);font-weight:500;background:var(--bg);border-radius:14px;padding:6px 10px;justify-self:center;max-width:100%}
+#callView.mini #cvT,#callView.mini #cvJobs,#callView.mini .cv-av,#callView.mini b,#callView.mini #cvYou{display:none}   /* the chat's own header already shows who you're talking to, and the chat shows what it says */
+#callView.mini #cvS{position:fixed;top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);font-size:var(--t-footnote);white-space:nowrap;padding:4px 12px;border-radius:var(--r-pill);background:var(--bg);border:1px solid var(--fill2);color:var(--label2)}
+#callView.mini .cv-cap{position:fixed;top:calc(env(safe-area-inset-top,0px) + 100px);left:16px;right:72px;width:auto;margin:0;min-height:0;display:block}
+#callView.mini #cvMe{display:none}#callView.mini.hear #cvMe:not(:empty){display:block;font-size:var(--t-subhead);padding:6px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--fill2);width:fit-content;max-width:100%;margin:0 auto}
 #callView.mini .cv-btns{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 64px);bottom:auto;flex-direction:column;gap:8px;padding:8px;border-radius:30px;background:var(--bg);border:1px solid var(--fill2);box-shadow:0 4px 18px rgba(0,0,0,.12);pointer-events:auto}
 #callView.mini .cv-btns button{width:44px;height:44px}#callView.mini .cv-btns svg{width:22px;height:22px}
 .cv-btns{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 48px);display:flex;gap:44px}

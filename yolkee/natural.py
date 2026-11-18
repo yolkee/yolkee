@@ -21,6 +21,7 @@ DIR = voice.MODELS / "kokoro"
 BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 FILES = {"kokoro-v1.0.int8.onnx": 85_000_000, "voices-v1.0.bin": 25_000_000}   # name: smallest sane size
 PACKAGES = ["kokoro-onnx", "phonemizer-fork", "espeakng-loader"]
+ZH_PACKAGES = ["misaki", "pypinyin", "pypinyin-dict", "jieba", "cn2an", "ordered-set", "proces"]   # Mandarin spelled out properly
 RATE = 24000
 # who reads: a voice for each personality, and the two hosts of the morning show
 PERSONA = {"calm": "af_heart", "sunny": "af_bella", "caring": "af_nicole", "playful": "am_puck",
@@ -96,10 +97,51 @@ def _load():
         return _k
 
 
+_zh = None
+
+
+def zh_installed() -> bool:
+    voice._ensure_path()
+    try:
+        import misaki.zh  # noqa: F401
+        import pypinyin  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def zh_phonemes(text: str) -> str:
+    """Mandarin the way these voices were taught it (tones and all). Espeak's own Mandarin sounds like a machine.
+    A word in English inside it is spelled out in English, so a name like Pumpkin isn't read as pinyin."""
+    global _zh
+    import re
+    from misaki import espeak, zh
+    if _zh is None:
+        _zh = (zh.ZHG2P(), espeak.EspeakG2P(language="en-us"))
+    g2p, en = _zh
+    out = []
+    for run in re.split(r"([A-Za-z][A-Za-z0-9'\- ]*[A-Za-z0-9]|[A-Za-z])", text):
+        if not run.strip():
+            out.append(run)
+        elif re.match(r"[A-Za-z]", run):
+            out.append(" " + en(run)[0] + " ")
+        else:
+            out.append(g2p(run)[0])
+    return re.sub(r" {2,}", " ", "".join(out)).strip()
+
+
 def pcm(text: str, who: str = "af_heart", speed: float = 1.0) -> bytes:
     """16-bit mono samples at 24 kHz."""
     import numpy as np
     k = _load()
+    if who.startswith("z") and zh_installed():
+        try:
+            ph = zh_phonemes(text)
+            with _lock:
+                a, sr = k.create(ph, voice=who, speed=speed, lang="cmn", is_phonemes=True)
+            return (np.clip(a, -1, 1) * 32767).astype("<i2").tobytes()
+        except Exception:
+            log.exception("Mandarin spelling failed; using the plain way")
     with _lock:                                   # one at a time: the model is shared
         a, sr = k.create(text, voice=who, speed=speed, lang="cmn" if who.startswith("z") else "en-gb" if who.startswith("b") else "en-us")
     return (np.clip(a, -1, 1) * 32767).astype("<i2").tobytes()
