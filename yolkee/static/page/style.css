@@ -1385,14 +1385,17 @@ body .nav{transition:background-color .5s ease}body.grouped.pt-on .nav{backgroun
 #callView.hear #cvMe{color:var(--label)}#cvMe:empty,#cvYou:empty{display:none}
 #cvJobs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px;max-width:520px}#cvJobs span{font-size:var(--t-footnote);padding:5px 10px;border-radius:var(--r-pill);background:var(--fill2);color:var(--label2)}#cvJobs span.on{color:var(--label)}
 /* On a call you stay in the chat: Yolkee at the top, a small pill of buttons at the side. "Full screen" opens the big call screen. */
-#cvEnd{order:1}#cvMute{order:0}#cvExp{order:2;background:var(--fill2);color:var(--label)}#callView.full .cv-btns{gap:26px}
-#callView.mini{background:none;display:block;padding:0;pointer-events:none;touch-action:auto}
-#callView.mini #cvT,#callView.mini #cvJobs,#callView.mini .cv-av,#callView.mini b,#callView.mini #cvYou{display:none}   /* the chat's own header already shows who you're talking to, and the chat shows what it says */
-#callView.mini #cvS{position:fixed;top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);font-size:var(--t-footnote);white-space:nowrap;padding:4px 12px;border-radius:var(--r-pill);background:var(--bg);border:1px solid var(--fill2);color:var(--label2)}
-#callView.mini .cv-cap{position:fixed;top:calc(env(safe-area-inset-top,0px) + 100px);left:16px;right:72px;width:auto;margin:0;min-height:0;display:block}
-#callView.mini #cvMe{display:none}#callView.mini.hear #cvMe:not(:empty){display:block;font-size:var(--t-subhead);padding:6px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--fill2);width:fit-content;max-width:100%;margin:0 auto}
-#callView.mini .cv-btns{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 64px);bottom:auto;flex-direction:column;gap:8px;padding:8px;border-radius:30px;background:var(--bg);border:1px solid var(--fill2);box-shadow:0 4px 18px rgba(0,0,0,.12);pointer-events:auto}
+#cvEnd{order:1}#cvMute{order:0}
+/* A call is just the chat: you stay in it, and this slim bar sits where you type — Yolkee, how it's going, mute, hang up */
+#callView.mini{inset:auto 12px calc(env(safe-area-inset-bottom,0px) + 10px) 12px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"av n btns" "av s btns";align-items:center;column-gap:12px;row-gap:0;padding:10px 12px;border-radius:30px;background:var(--bg);border:1px solid var(--fill2);box-shadow:0 8px 28px rgba(0,0,0,.14);touch-action:auto}
+#callView.mini #cvT,#callView.mini #cvJobs,#callView.mini #cvYou{display:none}
+#callView.mini .cv-av{grid-area:av;margin:0}.mini .cv-av:before{display:none}#callView.mini .cv-av svg{width:44px;height:44px}
+#callView.mini b{grid-area:n;font-size:var(--t-callout,16px);justify-self:start}
+#callView.mini #cvS{grid-area:s;font-size:var(--t-footnote);justify-self:start}
+#callView.mini .cv-btns{grid-area:btns;position:static;flex-direction:row;gap:8px;padding:0}
 #callView.mini .cv-btns button{width:44px;height:44px}#callView.mini .cv-btns svg{width:22px;height:22px}
+#callView.mini .cv-cap{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);width:auto;margin:0;min-height:0;display:block;pointer-events:none}
+#callView.mini #cvMe{display:none}#callView.mini.hear #cvMe:not(:empty){display:block;font-size:var(--t-subhead);padding:8px 14px;border-radius:16px;background:var(--bg);border:1px solid var(--fill2);width:fit-content;max-width:100%;margin:0 auto}
 .cv-btns{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 48px);display:flex;gap:44px}
 .cv-btns button{width:72px;height:72px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer}.cv-btns svg{width:30px;height:30px}
 #cvMute{background:var(--fill2);color:var(--label)}#cvMute.on{background:var(--label);color:var(--bg)}#cvEnd{background:var(--red);color:#fff}#cvEnd svg{transform:rotate(135deg)}

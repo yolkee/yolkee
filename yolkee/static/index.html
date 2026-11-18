@@ -1419,14 +1419,17 @@ body .nav{transition:background-color .5s ease}body.grouped.pt-on .nav{backgroun
 #callView.hear #cvMe{color:var(--label)}#cvMe:empty,#cvYou:empty{display:none}
 #cvJobs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px;max-width:520px}#cvJobs span{font-size:var(--t-footnote);padding:5px 10px;border-radius:var(--r-pill);background:var(--fill2);color:var(--label2)}#cvJobs span.on{color:var(--label)}
 /* On a call you stay in the chat: Yolkee at the top, a small pill of buttons at the side. "Full screen" opens the big call screen. */
-#cvEnd{order:1}#cvMute{order:0}#cvExp{order:2;background:var(--fill2);color:var(--label)}#callView.full .cv-btns{gap:26px}
-#callView.mini{background:none;display:block;padding:0;pointer-events:none;touch-action:auto}
-#callView.mini #cvT,#callView.mini #cvJobs,#callView.mini .cv-av,#callView.mini b,#callView.mini #cvYou{display:none}   /* the chat's own header already shows who you're talking to, and the chat shows what it says */
-#callView.mini #cvS{position:fixed;top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);font-size:var(--t-footnote);white-space:nowrap;padding:4px 12px;border-radius:var(--r-pill);background:var(--bg);border:1px solid var(--fill2);color:var(--label2)}
-#callView.mini .cv-cap{position:fixed;top:calc(env(safe-area-inset-top,0px) + 100px);left:16px;right:72px;width:auto;margin:0;min-height:0;display:block}
-#callView.mini #cvMe{display:none}#callView.mini.hear #cvMe:not(:empty){display:block;font-size:var(--t-subhead);padding:6px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--fill2);width:fit-content;max-width:100%;margin:0 auto}
-#callView.mini .cv-btns{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 64px);bottom:auto;flex-direction:column;gap:8px;padding:8px;border-radius:30px;background:var(--bg);border:1px solid var(--fill2);box-shadow:0 4px 18px rgba(0,0,0,.12);pointer-events:auto}
+#cvEnd{order:1}#cvMute{order:0}
+/* A call is just the chat: you stay in it, and this slim bar sits where you type — Yolkee, how it's going, mute, hang up */
+#callView.mini{inset:auto 12px calc(env(safe-area-inset-bottom,0px) + 10px) 12px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"av n btns" "av s btns";align-items:center;column-gap:12px;row-gap:0;padding:10px 12px;border-radius:30px;background:var(--bg);border:1px solid var(--fill2);box-shadow:0 8px 28px rgba(0,0,0,.14);touch-action:auto}
+#callView.mini #cvT,#callView.mini #cvJobs,#callView.mini #cvYou{display:none}
+#callView.mini .cv-av{grid-area:av;margin:0}.mini .cv-av:before{display:none}#callView.mini .cv-av svg{width:44px;height:44px}
+#callView.mini b{grid-area:n;font-size:var(--t-callout,16px);justify-self:start}
+#callView.mini #cvS{grid-area:s;font-size:var(--t-footnote);justify-self:start}
+#callView.mini .cv-btns{grid-area:btns;position:static;flex-direction:row;gap:8px;padding:0}
 #callView.mini .cv-btns button{width:44px;height:44px}#callView.mini .cv-btns svg{width:22px;height:22px}
+#callView.mini .cv-cap{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);width:auto;margin:0;min-height:0;display:block;pointer-events:none}
+#callView.mini #cvMe{display:none}#callView.mini.hear #cvMe:not(:empty){display:block;font-size:var(--t-subhead);padding:8px 14px;border-radius:16px;background:var(--bg);border:1px solid var(--fill2);width:fit-content;max-width:100%;margin:0 auto}
 .cv-btns{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 48px);display:flex;gap:44px}
 .cv-btns button{width:72px;height:72px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer}.cv-btns svg{width:30px;height:30px}
 #cvMute{background:var(--fill2);color:var(--label)}#cvMute.on{background:var(--label);color:var(--bg)}#cvEnd{background:var(--red);color:#fff}#cvEnd svg{transform:rotate(135deg)}
@@ -6429,17 +6432,16 @@ S.mode="text"; S.voiceTasks=new Set();
    Yolkee answers in a moment, a sentence at a time, and you can cut in whenever you like. Real work goes on in the
    chat meanwhile and Yolkee tells you on the call when it's done (call.py). The words stay in the chat. */
 const CALL={on:false},CV={};
-const FILL={zh:["嗯，","好的，","嗯嗯，"],en:["Mm-hm.","Okay,","Sure,"]};
+const FILL={zh:["嗯，"],en:["Mm."]};   // only a soft "mm", and only when the answer is slow: no "okay, okay" on every turn
 function callUI(){const h=$("#hold");h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
   $("#callBtn").hidden=CALL.on||h.hidden;}
 function callView(){const v=document.createElement("div");v.id="callView";v.className="wait mini";
   v.innerHTML=`<span id="cvT">0:00</span><div class="cv-av">${yolkee(132)}</div><b>${esc(name())}</b><span id="cvS">Connecting…</span>
     <div class="cv-cap"><p id="cvMe"></p><p id="cvYou"></p></div><div id="cvJobs"></div>
-    <div class="cv-btns"><button id="cvEnd" aria-label="End Call">${$("#callBtn").innerHTML}</button><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button><button id="cvExp" aria-label="Full screen">${I('<path d="M14 10l7-7M16 3h5v5M10 14l-7 7M8 21H3v-5"/>')}</button></div>`;
+    <div class="cv-btns"><button id="cvEnd" aria-label="End Call">${$("#callBtn").innerHTML}</button><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button></div>`;
   document.body.appendChild(v);$("#cvEnd").onclick=callEnd;
-  $("#cvExp").onclick=()=>{CV.full=!CV.full;callSay(CV.state||"listen");};
   $("#cvMute").onclick=e=>{CV.muted=!CV.muted;e.currentTarget.classList.toggle("on",CV.muted);if(CV.muted&&CV.utt)callDrop();callSay(CV.state);};}
-function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st+(CV.full?" full":" mini");
+function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st+" mini";
   $("#cvS").textContent=CV.muted?"Muted":{listen:"Listening…",hear:"Listening…",think:"Thinking…",speak:"Speaking… talk to cut in"}[st]||"";
   v.querySelector(".cv-av svg")?.setAttribute("class","yolkee "+{listen:"idle",hear:"idle",think:"typing",speak:"happy"}[st]);}
 function callNext(){}
@@ -6453,6 +6455,7 @@ async function callStart(){   // every voice tap is a call: its own screen, just
   let st;try{st=await post("/api/call/start",{chat_id:S.chatId||undefined});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
   if(!CALL.on)return;CV.id=st.call;CV.chat=st.chat_id;if(st.lang)CV.lang=st.lang;
   if(!S.chatId){setChat(st.chat_id);history.replaceState(null,"","#/chat/"+st.chat_id);}
+  if(!inChat()){setChat(st.chat_id);nav("#/chat/"+st.chat_id);}   // a call is the conversation: you land in it, like talking to a person
   try{const src=ctx.createMediaStreamSource(stream),pr=ctx.createScriptProcessor(4096,1,1);src.connect(pr);pr.connect(ctx.destination);
     pr.onaudioprocess=e=>callFrame(e.inputBuffer.getChannelData(0),ctx.sampleRate);CV.pr=pr;CV.src=src;}
   catch{toast("This phone can't do calls here yet.");return callEnd();}
@@ -6490,7 +6493,7 @@ async function callRejoin(){   // the Mac restarted (an update) and forgot the c
   CV.rejoining=false;}
 function callDrop(){CV.utt=false;CV.buf=[];CV.fresh=true;callSay(CV.q.length?"speak":"listen");}
 async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
-  if(f.length)callPlay([Promise.resolve(f[Math.floor(Math.random()*f.length)])],g);   // a little "mm" at once, like a person
+  const mm=setTimeout(()=>{if(g===CV.gen&&CALL.on&&CV.state==="think"&&f.length&&!CV.q.length&&!CV.playing)callPlay([Promise.resolve(f[0])],g);},1600);   // a thoughtful "mm" if it takes a while
   callSay("think");const j=await callSend(true);
   let heard=((CV.carry?CV.carry+" ":"")+(j.heard||"")).trim();if(j.lang)CV.lang=j.lang;
   if(g!==CV.gen){CV.carry=heard;return;}   // you went on talking: it's all one thing you're saying

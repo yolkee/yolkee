@@ -228,17 +228,16 @@ S.mode="text"; S.voiceTasks=new Set();
    Yolkee answers in a moment, a sentence at a time, and you can cut in whenever you like. Real work goes on in the
    chat meanwhile and Yolkee tells you on the call when it's done (call.py). The words stay in the chat. */
 const CALL={on:false},CV={};
-const FILL={zh:["嗯，","好的，","嗯嗯，"],en:["Mm-hm.","Okay,","Sure,"]};
+const FILL={zh:["嗯，"],en:["Mm."]};   // only a soft "mm", and only when the answer is slow: no "okay, okay" on every turn
 function callUI(){const h=$("#hold");h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
   $("#callBtn").hidden=CALL.on||h.hidden;}
 function callView(){const v=document.createElement("div");v.id="callView";v.className="wait mini";
   v.innerHTML=`<span id="cvT">0:00</span><div class="cv-av">${yolkee(132)}</div><b>${esc(name())}</b><span id="cvS">Connecting…</span>
     <div class="cv-cap"><p id="cvMe"></p><p id="cvYou"></p></div><div id="cvJobs"></div>
-    <div class="cv-btns"><button id="cvEnd" aria-label="End Call">${$("#callBtn").innerHTML}</button><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button><button id="cvExp" aria-label="Full screen">${I('<path d="M14 10l7-7M16 3h5v5M10 14l-7 7M8 21H3v-5"/>')}</button></div>`;
+    <div class="cv-btns"><button id="cvEnd" aria-label="End Call">${$("#callBtn").innerHTML}</button><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button></div>`;
   document.body.appendChild(v);$("#cvEnd").onclick=callEnd;
-  $("#cvExp").onclick=()=>{CV.full=!CV.full;callSay(CV.state||"listen");};
   $("#cvMute").onclick=e=>{CV.muted=!CV.muted;e.currentTarget.classList.toggle("on",CV.muted);if(CV.muted&&CV.utt)callDrop();callSay(CV.state);};}
-function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st+(CV.full?" full":" mini");
+function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st+" mini";
   $("#cvS").textContent=CV.muted?"Muted":{listen:"Listening…",hear:"Listening…",think:"Thinking…",speak:"Speaking… talk to cut in"}[st]||"";
   v.querySelector(".cv-av svg")?.setAttribute("class","yolkee "+{listen:"idle",hear:"idle",think:"typing",speak:"happy"}[st]);}
 function callNext(){}
@@ -252,6 +251,7 @@ async function callStart(){   // every voice tap is a call: its own screen, just
   let st;try{st=await post("/api/call/start",{chat_id:S.chatId||undefined});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
   if(!CALL.on)return;CV.id=st.call;CV.chat=st.chat_id;if(st.lang)CV.lang=st.lang;
   if(!S.chatId){setChat(st.chat_id);history.replaceState(null,"","#/chat/"+st.chat_id);}
+  if(!inChat()){setChat(st.chat_id);nav("#/chat/"+st.chat_id);}   // a call is the conversation: you land in it, like talking to a person
   try{const src=ctx.createMediaStreamSource(stream),pr=ctx.createScriptProcessor(4096,1,1);src.connect(pr);pr.connect(ctx.destination);
     pr.onaudioprocess=e=>callFrame(e.inputBuffer.getChannelData(0),ctx.sampleRate);CV.pr=pr;CV.src=src;}
   catch{toast("This phone can't do calls here yet.");return callEnd();}
@@ -289,7 +289,7 @@ async function callRejoin(){   // the Mac restarted (an update) and forgot the c
   CV.rejoining=false;}
 function callDrop(){CV.utt=false;CV.buf=[];CV.fresh=true;callSay(CV.q.length?"speak":"listen");}
 async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
-  if(f.length)callPlay([Promise.resolve(f[Math.floor(Math.random()*f.length)])],g);   // a little "mm" at once, like a person
+  const mm=setTimeout(()=>{if(g===CV.gen&&CALL.on&&CV.state==="think"&&f.length&&!CV.q.length&&!CV.playing)callPlay([Promise.resolve(f[0])],g);},1600);   // a thoughtful "mm" if it takes a while
   callSay("think");const j=await callSend(true);
   let heard=((CV.carry?CV.carry+" ":"")+(j.heard||"")).trim();if(j.lang)CV.lang=j.lang;
   if(g!==CV.gen){CV.carry=heard;return;}   // you went on talking: it's all one thing you're saying

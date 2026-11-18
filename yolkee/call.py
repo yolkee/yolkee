@@ -95,7 +95,7 @@ def report_prompt(c: dict, title: str, result: str, waiting: bool, name: str) ->
             f"and here is the result:\n{result[:3500]}\n\n"
             + ("It is waiting for my OK on an approval card on my screen; say so.\n" if waiting else "")
             + f"Tell me in 1 to 3 short spoken sentences, in {lang}, what came of it: the key facts or numbers, "
-            "nothing else. No list, markdown, link or emoji. Start naturally, like “Okay, ” or “好了，”.")
+            "nothing else. No list, markdown, link or emoji. Go straight to the answer. Never open with “好的”, “Okay”, “Sure” or “Got it”; just say it, like a friend would.")
 
 
 async def think(core, prompt: str) -> str:

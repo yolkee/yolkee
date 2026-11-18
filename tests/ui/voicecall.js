@@ -3,7 +3,7 @@
 // work goes on in the chat and Yolkee says on the call when it's done. The red End hangs up, back to typing.
 process.on("unhandledRejection",e=>{console.log("REJ",e&&e.message);});
 const {JSDOM,VirtualConsole}=require("jsdom");const fs=require("fs");
-const html=fs.readFileSync(process.argv[2]||"yolkee/static/index.html","utf8");const errs=[];const posts=[];let proc=null,played=[],paused=0,jobDone=false,gone=false;
+const html=fs.readFileSync(process.argv[2]||"yolkee/static/index.html","utf8");const errs=[];const posts=[];let playMs=60,proc=null,played=[],paused=0,jobDone=false,gone=false;
 const R={"/api/ping":{ok:true,authed:true},"/api/state":{ais:["claude"],agent:{name:"Yolkee"},start_done:true,onboarded:true,voice:true,waiting:[]},"/api/chats":{chats:[]},"/api/tabs":{order:[]},
   "/api/call/start":{call:"c1",chat_id:3},"/api/call/reply":{say:"Sure, I'll look. Give me a second.",job:{id:41,title:"Check tomorrow's weather"}}};
 const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat",runScripts:"dangerously",pretendToBeVisual:true,virtualConsole:new VirtualConsole(),
@@ -13,7 +13,7 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/chat",runScripts:"dangero
   w.navigator.mediaDevices={getUserMedia:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})};w.MediaRecorder=class{static isTypeSupported(){return true;}};
   w.AudioContext=class{constructor(){this.sampleRate=48000;this.destination={};}resume(){}close(){}createMediaStreamSource(){return {connect(){},disconnect(){}};}
     createScriptProcessor(){return proc={connect(){},disconnect(){},onaudioprocess:null};}};
-  w.URL.createObjectURL=b=>"blob:"+(++w.__n||(w.__n=1));w.HTMLMediaElement.prototype.play=function(){played.push(this.src);const a=this;setTimeout(()=>a.onended?.(),60);return Promise.resolve();};
+  w.URL.createObjectURL=b=>"blob:"+(++w.__n||(w.__n=1));w.HTMLMediaElement.prototype.play=function(){played.push(this.src);const a=this;setTimeout(()=>a.onended?.(),playMs);return Promise.resolve();};
   w.HTMLMediaElement.prototype.pause=function(){paused++;};w.speechSynthesis={cancel(){},speak(){},getVoices:()=>[]};
   w.fetch=async(u,o)=>{const full=String(u),p=full.split("?")[0];if(o&&o.method==="POST")posts.push(full);
     let b=R[p]||{id:1,chat_id:1};
@@ -36,16 +36,14 @@ const feed=async(amp,secs)=>{for(let t=0;t<secs;t+=4096/48000){const x=new Float
  ok(n(/end=1/)===1&&n(/call\/reply/)===1,"a pause sends them, and Yolkee answers");
  await W(300);ok(/Sure, I'll look/.test(txt("#cvYou"))&&n(/api\/speak/)>=2&&played.length>=1,"…out loud, a sentence at a time");
  ok(/Working on: Check tomorrow/.test(txt("#cvJobs")),"real work goes on meanwhile, and the call shows it");
- R["/api/call/reply"]={say:"This is a long answer that goes on. And on. And on some more.",job:null};
+ playMs=500;R["/api/call/reply"]={say:"This is a long answer that goes on. And on. And on some more.",job:null};
  await feed(.3,1);await feed(.002,1);await W(150);const p0=paused;
  await feed(.4,.5);await W(50);ok(paused>p0&&/Listening/.test(say()),"talk over it: it stops at once and listens");
- await feed(.002,1.2);
+ playMs=60;await feed(.002,1.2);
  jobDone=true;await W(3300);ok(/sunny, 18/.test(txt("#cvYou"))&&/✓ Check tomorrow/.test(txt("#cvJobs")),"when the work is done, Yolkee says what came of it");
  gone=true;await feed(.3,1);await feed(.002,1.2);await W(400);   // the Mac restarted (an update) and forgot the call
  ok(cv()&&n(/call\/start/)===2,"the Mac forgot the call: it starts again by itself, and the call screen stays");
  ok(cv().classList.contains("mini")&&!d.querySelector("#field").closest("#callView"),"you stay in the chat: the call is a small overlay, not a full screen");
- d.querySelector("#cvExp").click();await W(30);ok(cv().classList.contains("full")&&!cv().classList.contains("mini"),"Full screen opens the big call screen");
- d.querySelector("#cvExp").click();await W(30);ok(cv().classList.contains("mini"),"…and back to the chat");
  d.querySelector("#cvMute").click();await W(50);ok(/Muted/.test(say()),"Mute");
  d.querySelector("#cvEnd").click();await W(400);
  ok(!cv()&&n(/call\/end/)===1&&!d.querySelector("#field").hidden,"End hangs up, back to typing");
