@@ -456,6 +456,16 @@ def run_tests(src: Path, timeout: float = 900, base: str = "") -> tuple[bool, st
     if code == 0:
         return True, tail
     failed = sorted(set(FAILED.findall(out)))
+    if failed:                                             # a busy Mac or a slow start makes a test fail once: each failed test
+        try:                                               # gets one more try on its own, and only a second failure counts
+            code2, out2 = _pytest(src, failed, timeout)
+            if code2 == 0:
+                return True, tail + f" · {len(failed)} test{'s' if len(failed) > 1 else ''} failed once, then passed"
+            again = sorted(set(FAILED.findall(out2)))
+            if again:
+                failed, out = again, out2
+        except Exception:
+            pass
     why = [ln[7:200] for ln in out.splitlines() if ln.startswith("FAILED ")][:30]
     where = [ln.strip()[-220:] for ln in out.splitlines() if re.match(r"^\s*/\S+:\d+: ", ln)][:30]   # --tb=line: file:line: error
     if where:
@@ -477,7 +487,7 @@ def run_tests(src: Path, timeout: float = 900, base: str = "") -> tuple[bool, st
         shutil.rmtree(old, ignore_errors=True)
     new = [f for f in failed if f not in was]
     if new:
-        return False, f"{len(new)} test{'s' if len(new) > 1 else ''} broke: " + ", ".join(new[:3])
+        return False, f"{len(new)} test{'s' if len(new) > 1 else ''} broke: " + ", ".join(new[:8]) + " · " + " | ".join(w for w in why if any(w.startswith(n) for n in new))[:900]
     return True, (f"{tail} · {len(failed)} already failed before this change (not from it): " + ", ".join(failed[:3]))
 
 

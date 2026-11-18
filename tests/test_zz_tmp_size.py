@@ -10,4 +10,4 @@ def test_a_call_has_its_own_screen():
     for word in ("Listening…", "Thinking…", "Speaking…"):
         assert word in page
     assert "#callView{position:fixed" in page
-    assert '$("#mic").onclick=callStart' in page        # the voice button calls, it doesn't record a voice message
+    assert '$("#mic").onclick=()=>toDev()?devSay():callStart()' in page   # the voice button calls (in a developer chat it sends a voice message)

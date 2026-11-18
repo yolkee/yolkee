@@ -21,16 +21,18 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
 (async()=>{await W(3000);const d=dom.window.document,w=dom.window;
  const nb=d.querySelector("#navDevBadge");
  ok(nb&&!nb.hidden&&nb.textContent==="1","sidebar: Developer shows +1 (only the request with news)");
- const row=d.querySelector('#goingOn a[href="#/dev/12"]');
+ const row=d.querySelector('#goingOn a[data-godev="12"]');
  ok(row&&/Bigger home buttons/.test(row.textContent)&&!/a lot more words/.test(row.textContent)&&/Done/.test(row.textContent),"Home: a short title for it");
- ok(!d.querySelector('#goingOn a[href="#/dev/11"]'),"one you've opened isn't there");
- const wk=d.querySelector('#goingOn a[href="#/dev/15"]');
+ ok(!d.querySelector('#goingOn a[data-godev="11"]'),"one you've opened isn't there");
+ const wk=d.querySelector('#goingOn a[data-godev="15"]');
  ok(wk&&/Shorter briefs/.test(wk.textContent)&&wk.querySelector(".go-work")?.textContent==="Working"&&!wk.closest(".swipe"),"Home: one still working shows Working, live (no need to go look)");
  DEV.items[0]=item(15,"Shorter briefs","done",true);w.eval("workCheck()");await W(3600);
- ok(/Done/.test(d.querySelector('#goingOn a[href="#/dev/15"]')?.textContent||""),"…and turns Done by itself when it finishes");
+ ok(/Done/.test(d.querySelector('#goingOn a[data-godev="15"]')?.textContent||""),"…and turns Done by itself when it finishes");
  DEV.items[0].unread=false;d.querySelectorAll(".arr").forEach(b=>b.remove());
  ok(!d.querySelector(".arr"),"what was already there when you opened the app: no banner");
- w.location.hash="#/dev/12";await W(1200);
+ (d.querySelector('#goingOn a[data-godev="12"]')||row).click();await W(1200);   // Home re-drew since the first look: tap the row that's there now
+
+ ok(w.location.hash==="#/dev/12","tap the row on Home: its conversation opens");
  ok(posts.includes("/api/chats/12/seen"),"opening it tells the Mac you've seen it (every device)");
  ok(nb.hidden,"…and the +1 goes");
  DEV.items[1].unread=false;DEV.items.unshift(item(13,"Dark mode switch","need_me",true));

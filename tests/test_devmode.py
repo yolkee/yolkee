@@ -333,6 +333,27 @@ def test_a_test_that_already_failed_never_blocks_a_change(tmp_path, monkeypatch)
     assert not list((src / ".git" / "worktrees").glob("*")) if (src / ".git" / "worktrees").exists() else True
 
 
+def test_a_test_that_fails_once_then_passes_does_not_block_the_update(tmp_path, monkeypatch):
+    """A busy Mac makes a test fail once: it gets one more try on its own, and passing then counts as passing."""
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))
+    src = make_repo(tmp_path)
+    calls = []
+
+    def fake(where, args, timeout):
+        calls.append(list(args))
+        if len(calls) == 1:
+            return 1, "FAILED tests/test_x.py::test_slow - boom\n1 failed, 5 passed"
+        return 0, "1 passed"
+    monkeypatch.setattr(devmode, "_pytest", fake)
+    ok, why = devmode.run_tests(src, base="")
+    assert ok and "failed once, then passed" in why
+    assert calls[1] == ["tests/test_x.py::test_slow"]
+    calls.clear()
+    monkeypatch.setattr(devmode, "_pytest", lambda w, a, t: (1, "FAILED tests/test_x.py::test_real - no\n1 failed"))
+    ok, why = devmode.run_tests(src, base="")
+    assert not ok and "test_real" in why
+
+
 def test_saved_changes_in_the_source_folder_are_noticed_and_installed(tmp_path, monkeypatch):
     """Changes saved in the source folder (by anyone) show as ready; after the update, nothing is new."""
     monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))

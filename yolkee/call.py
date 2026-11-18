@@ -21,6 +21,7 @@ log = logging.getLogger("yolkee.call")
 RATE = 16000
 TURNS = 12                    # what the quick pass remembers of the call
 MAX_UTTER = RATE * 2 * 60     # one turn: a minute of sound at most
+TAIL = RATE * 2 * 1           # the pause that ends a turn: words heard up to it are the whole turn
 CALLS: dict[str, dict] = {}
 
 
@@ -105,6 +106,7 @@ async def think(core, prompt: str) -> str:
         return ""
     r = runners.make(core.cfg, backend, core.db)
     r.no_tools = True
+    r.quick = True                # a call can't wait: the fastest model
 
     async def quiet(k, t):
         return None

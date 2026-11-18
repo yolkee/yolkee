@@ -254,7 +254,7 @@ async function callStart(){   // every voice tap is a call: its own screen, just
   try{const src=ctx.createMediaStreamSource(stream),pr=ctx.createScriptProcessor(4096,1,1);src.connect(pr);pr.connect(ctx.destination);
     pr.onaudioprocess=e=>callFrame(e.inputBuffer.getChannelData(0),ctx.sampleRate);CV.pr=pr;CV.src=src;}
   catch{toast("This phone can't do calls here yet.");return callEnd();}
-  for(const l of ["zh","en"])FILL[l].forEach(t=>ttsUrl(t).then(u=>{(CV.fill[l]=CV.fill[l]||[]).push(u);}).catch(()=>{}));
+  const fl=CV.lang;FILL[fl].forEach(t=>ttsUrl(t).then(u=>{(CV.fill[fl]=CV.fill[fl]||[]).push(u);}).catch(()=>{}));   // just your language: the Mac stays free for you
   CV.tick=setInterval(()=>{const s=Math.floor((Date.now()-CV.t0)/1000);$("#cvT").textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
     const av=document.querySelector("#callView .cv-av");if(av)av.style.setProperty("--lv",String(Math.min(1,(CV.lv||0)*12).toFixed(2)));},120);
   CV.poll=setInterval(callJobs,3000);
@@ -264,11 +264,12 @@ function callFrame(x,sr){   // ~85 ms of sound: how loud, the 16 kHz piece for t
   const r=sr/16000,n=Math.floor(x.length/r),pcm=new Int16Array(n);
   for(let i=0;i<n;i++){const v=x[Math.floor(i*r)];pcm[i]=Math.max(-1,Math.min(1,v))*32767;}
   if(CV.muted||!CV.id)return;
-  const busy=CV.state==="speak",start=Math.max(busy?.06:.016,CV.floor*(busy?6:3));
+  const busy=CV.playing||CV.state==="speak"||CV.state==="think",start=Math.max(busy?.06:.016,CV.floor*(busy?6:3));
   if(!CV.utt){CV.pre.push(pcm);if(CV.pre.length>4)CV.pre.shift();
     if(rms<start)CV.floor=CV.floor*.97+rms*.03;
     CV.loud=rms>start?CV.loud+dur:0;
-    if(CV.loud>=(busy?.25:.12)){if(CV.state==="speak"||CV.state==="think")callCut();
+    if(CV.loud>=(busy?.4:.12)){   // Yolkee's own voice (and its "mm") never cuts itself off: you, clearly, do
+      if(CV.state==="speak"||CV.state==="think")callCut();
       CV.utt=true;CV.buf=[...CV.pre];CV.pre=[];CV.fresh=true;CV.spoke=CV.loud;CV.quiet=0;CV.n=0;callSay("hear");}
     return;}
   CV.buf.push(pcm);CV.n+=n;
@@ -382,7 +383,21 @@ async function audioBytes(blob){try{return blob.arrayBuffer?await blob.arrayBuff
 const canVoice=()=>!!(S.st?.voice&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder)||!!SR;
 function setInMode(m){S.inMode=m;store.set("yolkee.inmode",m);const v=m==="voice";
   $("#field").hidden=v;$("#hold").hidden=!v;$("#toKeys").hidden=!v;$("#callBtn").hidden=!v||CALL.on;}
-$("#mic").onclick=callStart;
+// to the developer the mic is a voice message, not a call: tap, say what to change, tap again; it goes in as words
+const toDev=()=>!!S.devm?.on&&(tab()==="dev"||!!S.devTo), DVREC={rec:null};
+async function devSay(){
+  if(DVREC.rec)return DVREC.rec.stop();
+  if(!(S.st?.voice&&window.MediaRecorder))return actionSheet({title:"Voice is off",actions:[{label:"Turn On",fn:()=>flip("voice",true)},{label:"Cancel",style:"cancel"}]});
+  let s;try{s=await getMic();}catch{return toast("Allow the microphone to talk to the developer.");}
+  const type=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported?.(t))||"",r=new MediaRecorder(s,type?{mimeType:type}:undefined),parts=[];
+  r.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+  r.onstop=async()=>{DVREC.rec=null;$("#mic").classList.remove("on");micRest();
+    const blob=new Blob(parts,{type:r.mimeType||type||"audio/mp4"});if(blob.size<2000)return;
+    try{const res=await fetch("/api/voice",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":blob.type},body:await audioBytes(blob)}),j=await res.json();
+      if(!res.ok)throw new Error(j.error||"Couldn't hear that.");
+      if(j.text&&j.text.trim())submit(j.text.trim(),true);else toast("Didn't catch that.");}catch(e){toast(e.message);}};
+  r.start();DVREC.rec=r;$("#mic").classList.add("on");try{navigator.vibrate?.(8);}catch{}}
+$("#mic").onclick=()=>toDev()?devSay():callStart();
 $("#toKeys").onclick=()=>{setInMode("text");setTimeout(()=>input.focus(),50);};
 if(store.get("yolkee.inmode")==="voice")setInMode("voice");
 $("#hold").onclick=()=>CALL.on?callEnd():callStart();

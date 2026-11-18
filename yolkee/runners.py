@@ -552,7 +552,8 @@ class ClaudeRunner(BaseRunner):
             empty.write_text('{"mcpServers": {}}')
             return [self.bin, "-p", prompt, "--output-format", "stream-json", "--verbose", "--max-turns", "2",
                     "--mcp-config", str(empty), "--strict-mcp-config", "--permission-mode", "default",
-                    "--disallowedTools", *self.NO_TOOLS, *self.EXTRA_OFF, *setting_sources(self.bin)]
+                    "--disallowedTools", *self.NO_TOOLS, *self.EXTRA_OFF, *setting_sources(self.bin)] + (
+                    ["--model", "haiku"] if getattr(self, "quick", False) else [])
         if self.web_only:                       # search and read the web, nothing on your Mac
             empty = workdir / ".no-mcp.json"
             empty.write_text('{"mcpServers": {}}')

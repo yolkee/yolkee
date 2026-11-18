@@ -101,6 +101,42 @@ def _routes(monkeypatch, tmp_path, said):
     return v, made, submitted
 
 
+def test_hearing_never_holds_up_the_call(monkeypatch, tmp_path):
+    """Words are heard alongside, so the next piece of sound is never kept waiting; when you pause, what was already
+    heard up to the pause is the answer, with no second pass over the whole turn."""
+    import time
+    v, _, _ = _routes(monkeypatch, tmp_path, [])
+    passes = []
+
+    def hear(a, lang=None, hints="", prefer="zh"):
+        passes.append(len(a))
+        time.sleep(.3)
+        return "明天天气怎么样", "zh"
+    monkeypatch.setattr(voice, "hear", hear)
+
+    async def go():
+        cid = json.loads((await v.call_start(Req({}))).text)["call"]
+        piece = b"\x10\x00" * 16000
+        t0 = time.monotonic()
+        await v.call_audio(Req(query={"call": cid, "fresh": "1"}, raw=piece))
+        await v.call_audio(Req(query={"call": cid}, raw=b"\x10\x00" * 2000))
+        assert time.monotonic() - t0 < .2                               # neither piece waited for the words
+        silence = b"\x00\x00" * 12000                                   # the pause that ends your turn
+        end = json.loads((await v.call_audio(Req(query={"call": cid, "end": "1"}, raw=silence))).text)
+        assert end["heard"] == "明天天气怎么样" and len(passes) == 1     # heard once, not again from the start
+        await v.call_audio(Req(query={"call": cid, "fresh": "1"}, raw=piece))   # a new turn starts fresh
+        assert call.get(cid)["said"] == ""
+        await call.get(cid)["task"]
+    asyncio.run(go())
+
+
+def test_a_call_answers_with_the_fastest_model(tmp_path):
+    from yolkee import runners
+    src = open(runners.__file__, encoding="utf-8").read()
+    assert '["--model", "haiku"] if getattr(self, "quick", False)' in src
+    assert "r.quick = True" in open(call.__file__, encoding="utf-8").read()
+
+
 def test_a_call_hears_answers_hands_off_work_and_reports_back(monkeypatch, tmp_path):
     said = []
     v, made, submitted = _routes(monkeypatch, tmp_path, said)
@@ -110,7 +146,9 @@ def test_a_call_hears_answers_hands_off_work_and_reports_back(monkeypatch, tmp_p
         cid = st["call"]
         assert st["lang"] == "en"                                       # the language you write in
         piece = b"\x10\x00" * 16000                                     # 1 s of sound
-        part = json.loads((await v.call_audio(Req(query={"call": cid, "fresh": "1"}, raw=piece))).text)
+        await v.call_audio(Req(query={"call": cid, "fresh": "1"}, raw=piece))
+        await call.get(cid)["task"]
+        part = json.loads((await v.call_audio(Req(query={"call": cid}, raw=b""))).text)
         assert part["partial"] == "What's the weather tomorrow?"       # words while you talk
         end = json.loads((await v.call_audio(Req(query={"call": cid, "end": "1"}, raw=piece))).text)
         assert end == {"heard": "What's the weather tomorrow?", "lang": "en"}
@@ -125,3 +163,12 @@ def test_a_call_hears_answers_hands_off_work_and_reports_back(monkeypatch, tmp_p
         await v.call_end(Req({"call": cid}))
         assert (await v.call_reply(Req({"call": cid, "text": "hi"}))).status == 404
     asyncio.run(go())
+
+
+def test_talking_over_yolkee_cuts_it_off():
+    """On a call you can cut in: when you clearly start talking, Yolkee stops at once (not commented away)."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parent.parent / "yolkee/static/page/device.js").read_text()
+    frame = src[src.index("function callFrame("):src.index("function callSend(")]
+    code = "\n".join(line.split("//")[0] for line in frame.splitlines())
+    assert 'if(CV.state==="speak"||CV.state==="think")callCut();' in code

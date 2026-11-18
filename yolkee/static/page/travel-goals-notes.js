@@ -517,7 +517,7 @@ function goRow(x){
     return `<div class="swipe" data-mailsw="${esc(m.id)}"><a class="row tap front go-row go-mail" href="javascript:void 0" data-gomail="${esc(m.id)}"><span class="fy-i">${I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>')}</span><span class="txt"><b>${esc(who)}</b><small class="go-you">${esc(m.why||m.subject||"Needs you")}</small></span>${CHEV}</a><button class="del">Done</button></div>`;}
   if(x.tx){const t=x.tx;   // tap: this charge and the month so far
     return `<div class="swipe" data-txsw="${esc(t.id)}"><a class="row tap front go-row go-tx" href="javascript:void 0" data-gotx="${esc(t.id)}"><span class="fy-i" style="--fc:var(--green)">${I('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>')}</span><span class="txt"><b>${esc(t.name)}</b><small>${usd(t.amount)}${t.category?" · "+esc(t.category):""}</small></span>${CHEV}</a><button class="del">Done</button></div>`;}
-  if(x.dev){const i=x.dev,row=`<a class="row tap front go-row" href="#/dev/${i.chat}"><span class="fy-i">${I('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>')}</span><span class="txt"><b>${esc(i.short||i.title)}</b><small class="${x.rank===0?"go-you":x.rank===1?"go-work":""}">${["Needs you","Working","Done"][x.rank]}</small></span>${CHEV}</a>`;
+  if(x.dev){const i=x.dev,row=`<a class="row tap front go-row" href="javascript:void 0" data-godev="${i.chat}"><span class="fy-i">${I('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>')}</span><span class="txt"><b>${esc(i.short||i.title)}</b><small class="${x.rank===0?"go-you":x.rank===1?"go-work":""}">${["Needs you","Working","Done"][x.rank]}</small></span>${CHEV}</a>`;
     return x.rank===1?row:`<div class="swipe" data-devsw="${i.chat}">${row}<button class="del">Remove</button></div>`;}   // still working: nothing to remove yet
   const c=x.c, fact=c.pending?"Needs your OK":c.active?"Working":"New answer";
   return `<a class="row tap go-row" href="#/chat/${c.id}" data-go="${c.id}"><span class="hc-av">${yolkee(30,c.active?"typing":c.pending?"waiting":"happy")}</span><span class="txt"><b>${esc(c.title||"Chat")}</b><small class="${c.pending?"go-you":c.active?"go-work":""}">${fact}</small></span>${CHEV}</a>`;}
@@ -540,6 +540,8 @@ function chargeSheet(t){
       const c=r.categories||[],p=r.prev_total;
       el.querySelector("#chMonth").innerHTML=`<div class="sp-sum"><b>${usd(r.total)}</b>${p==null?"":`<small>vs ${usd(p)} last month</small>`}</div>
         ${c.length?`<div class="sp-donut">${donut(c,r.total)}<div class="sp-legend">${c.slice(0,9).map((x,i)=>`<div><i style="background:${PAL[i]}"></i><span>${esc(x.category)}</span><em>${usd(x.total).replace(/\.\d\d$/,"")}</em></div>`).join("")}</div></div>`:""}`;}});}
+// a developer row opens its conversation right away (even if you're already on that page)
+document.addEventListener("click",e=>{const a=e.target.closest?.("[data-godev]");if(!a)return;e.preventDefault();const h="#/dev/"+a.dataset.godev;if(location.hash===h)route();else nav(h);});
 document.addEventListener("click",e=>{const a=e.target.closest?.("[data-gotx]");if(!a)return;e.preventDefault();const t=(S.charges||[]).find(x=>x.id===a.dataset.gotx);if(t)chargeSheet(t);});
 ["touchstart","contextmenu"].forEach(ev=>document.addEventListener(ev,e=>{const w=e.target.closest?.(".swipe[data-txsw]:not([data-swon])");if(!w)return;
   w.dataset.swon="1";swipeable(w,()=>chargeDone(w.dataset.txsw),"Done with it? It leaves Home.");},{capture:true,passive:true}));

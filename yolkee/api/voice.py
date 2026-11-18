@@ -38,25 +38,41 @@ class VoiceRoutes:
             return web.json_response({"error": "The call ended."}, status=404)
         if request.query.get("fresh") == "1":
             c["pcm"], c["said"], c["heard_len"], c["ulang"] = bytearray(), "", 0, ""
+            c["turn"] = c.get("turn", 0) + 1
         c["pcm"] += (await request.read())[: call.MAX_UTTER]
         del c["pcm"][call.MAX_UTTER:]
-        end = request.query.get("end") == "1"
-        if end:
-            pcm, c["pcm"], c["said"], c["heard_len"] = bytes(c["pcm"]), bytearray(), "", 0
-            text, lang = await asyncio.to_thread(voice.hear, call.samples(pcm), c.get("ulang") or None, self._voice_hints(),
-                                           c["base"])
+        if request.query.get("end") == "1":
+            if c.get("task") and not c["task"].done():    # one pass at a time: the one going on is nearly all of it
+                await asyncio.shield(c["task"])
+            pcm, turn = bytes(c["pcm"]), c.get("turn", 0)
+            if c.get("said_turn") == turn and c["said"] and len(pcm) - c.get("said_len", 0) <= call.TAIL:
+                text, lang = c["said"], c.get("said_lang", "")   # already heard up to your pause: no second pass
+            else:
+                text, lang = await asyncio.to_thread(voice.hear, call.samples(pcm), c.get("ulang") or None,
+                                                     self._voice_hints(), c["base"])
+            c["pcm"], c["said"], c["heard_len"] = bytearray(), "", 0
             c["lang"] = lang or c["lang"]
             return web.json_response({"heard": text, "lang": c["lang"]})
         if not c["busy"] and len(c["pcm"]) - c["heard_len"] >= call.RATE * 2 * 0.6:   # every ~0.6 s of new sound
             c["busy"], c["heard_len"] = True, len(c["pcm"])
-            try:
-                c["said"], lang = await asyncio.to_thread(voice.hear, call.samples(c["pcm"]), c.get("ulang") or None,
-                                                          self._voice_hints(), c["base"])
-                if len(c["pcm"]) >= call.RATE * 2 * 2.5:   # each turn's language, told once there's enough to tell
-                    c["ulang"] = c.get("ulang") or lang
-            finally:
-                c["busy"] = False
+            c["task"] = asyncio.ensure_future(self._call_hear(c))   # heard alongside: the next piece isn't kept waiting
         return web.json_response({"partial": c["said"]})
+
+    async def _call_hear(self, c: dict) -> None:
+        from .. import call
+        turn, pcm = c.get("turn", 0), bytes(c["pcm"])
+        try:
+            said, lang = await asyncio.to_thread(voice.hear, call.samples(pcm), c.get("ulang") or None,
+                                                 self._voice_hints(), c["base"])
+            if c.get("turn", 0) != turn:
+                return
+            c["said"], c["said_len"], c["said_turn"], c["said_lang"] = said, len(pcm), turn, lang
+            if len(pcm) >= call.RATE * 2 * 2.5:   # each turn's language, told once there's enough to tell
+                c["ulang"] = c.get("ulang") or lang
+        except Exception:
+            log.exception("call: hearing failed")
+        finally:
+            c["busy"] = False
 
     async def call_reply(self, request: web.Request) -> web.Response:
         """What you said, answered like on the phone; real work goes to Yolkee in the same chat."""

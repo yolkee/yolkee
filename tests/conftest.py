@@ -20,11 +20,11 @@ _REAL_HOME = os.environ.get("HOME", "")
 import site as _site  # noqa: E402
 os.environ.setdefault("PYTHONUSERBASE", _site.getuserbase())   # Pythons the tests start still find their packages
 os.environ["HOME"] = _tf.mkdtemp(prefix="yolkee-test-home-")
-if _REAL_HOME and Path(_REAL_HOME, ".gitconfig").is_file():   # git still knows who commits in the tests
-    try:
+try:                                                           # git still knows who commits in the tests
+    if _REAL_HOME and Path(_REAL_HOME, ".gitconfig").is_file():
         Path(os.environ["HOME"], ".gitconfig").write_text(Path(_REAL_HOME, ".gitconfig").read_text())
-    except OSError:
-        pass
+except OSError:                                                # a closed home folder: the fallback names below do it
+    pass
 os.environ.setdefault("GIT_AUTHOR_NAME", "Yolkee Tests")
 os.environ.setdefault("GIT_AUTHOR_EMAIL", "tests@yolkee.local")
 os.environ.setdefault("GIT_COMMITTER_NAME", "Yolkee Tests")
