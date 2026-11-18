@@ -22,6 +22,10 @@ class DevRoutes:
              "items": devmode.items(self.core.db) if devmode.on() else [], "last": st.get("last"),
              "job": self.__dict__.get("_dev_job"), "app": bool(devmode.installed_app())}
         d["commits"] = await asyncio.to_thread(devmode.new_commits) if devmode.on() else []
+        job = self.__dict__.get("_dev_job")
+        if job and job.get("done") and job.get("error") and not d["commits"] and \
+                not any(i["status"] == "done" and not i["installed"] for i in d["items"]):
+            self._dev_job = d["job"] = None                # a failure about something that's since gone in (or gone): not shown again
         d["auto"] = devmode.auto()
         d["web"] = devmode.web()
         d["history"] = devmode.history()[:10]

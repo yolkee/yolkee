@@ -197,6 +197,24 @@ def test_a_change_from_the_phone_runs_in_the_source_folder(tmp_path, monkeypatch
     asyncio.run(go())
 
 
+def test_a_failed_update_is_not_shown_once_there_is_nothing_left_to_install(tmp_path, monkeypatch):
+    """'Last update didn't install' is about something waiting. When nothing is waiting any more, it goes away."""
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(macauth, "confirm", lambda why: True)
+
+    async def go():
+        core = Core(make_cfg(tmp_path))
+        webfe = WebFrontend(core)
+        async with TestClient(TestServer(webfe.app)) as c:
+            core.db.add_login_code("k")
+            await c.post("/api/login", json={"code": "k"})
+            await c.post("/api/dev", json={"on": True}, headers=H)
+            webfe._dev_job = {"kind": "update", "step": "x", "pct": 6, "error": "The tests didn't pass", "at": 1, "done": True}
+            d = await (await c.get("/api/dev", headers=H)).json()
+            assert d["job"] is None and webfe._dev_job is None
+    asyncio.run(go())
+
+
 def test_clear_all_empties_the_developer_list_and_it_stays_empty(tmp_path, monkeypatch):
     monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(macauth, "confirm", lambda why: True)

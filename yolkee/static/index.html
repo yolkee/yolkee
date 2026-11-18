@@ -6573,7 +6573,7 @@ async function audioBytes(blob){try{return blob.arrayBuffer?await blob.arrayBuff
 const canVoice=()=>!!(S.st?.voice&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder)||!!SR;
 function setInMode(m){S.inMode=m;store.set("yolkee.inmode",m);const v=m==="voice";
   $("#field").hidden=v;$("#hold").hidden=!v;$("#toKeys").hidden=!v;$("#callBtn").hidden=!v||CALL.on;}
-// to the developer the mic is a voice message, not a call: tap, say what to change, tap again; it goes in as words
+// to the developer the mic is dictation: tap, say what to change, tap again; the words land in the field to check, then Send
 const toDev=()=>!!S.devm?.on&&(tab()==="dev"||!!S.devTo), DVREC={rec:null};
 async function devSay(){
   if(DVREC.rec)return DVREC.rec.stop();
@@ -6585,7 +6585,7 @@ async function devSay(){
     const blob=new Blob(parts,{type:r.mimeType||type||"audio/mp4"});if(blob.size<2000)return;
     try{const res=await fetch("/api/voice",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":blob.type},body:await audioBytes(blob)}),j=await res.json();
       if(!res.ok)throw new Error(j.error||"Couldn't hear that.");
-      if(j.text&&j.text.trim())submit(j.text.trim(),true);else toast("Didn't catch that.");}catch(e){toast(e.message);}};
+      if(j.text&&j.text.trim()){input.value=(input.value?input.value+" ":"")+j.text.trim();grow();input.focus();}else toast("Didn't catch that.");}catch(e){toast(e.message);}};
   r.start();DVREC.rec=r;$("#mic").classList.add("on");try{navigator.vibrate?.(8);}catch{}}
 $("#mic").onclick=()=>toDev()?devSay():callStart();
 $("#toKeys").onclick=()=>{setInMode("text");setTimeout(()=>input.focus(),50);};
