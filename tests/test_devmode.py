@@ -483,6 +483,8 @@ def test_updates_install_by_themselves_once_the_saving_stops(tmp_path, monkeypat
         devmode.set_repo(str(src))
         (pkg.parent / "SOURCE_HEAD").write_text(devmode.git("rev-parse", "HEAD", cwd=src))
         mem = {}
+        from yolkee import call as _call
+        _call.CALLS.clear()                                                   # another test's call isn't this one's
         assert await webfe._dev_auto_tick(mem, settle=0) == "off"            # not on: nothing happens by itself
         devmode.set_auto(True)
         assert await webfe._dev_auto_tick(mem, settle=0) == "nothing"
@@ -496,6 +498,10 @@ def test_updates_install_by_themselves_once_the_saving_stops(tmp_path, monkeypat
         assert await webfe._dev_auto_tick(mem, settle=0) == "waiting"
         assert webfe._dev_eta.get("why") == "a change isn't saved yet"         # …or why it's waiting
         (src / "half.txt").unlink()
+        _call.CALLS["x"] = {"at": time.time()}                                # on a call: a restart would cut it
+        assert await webfe._dev_auto_tick(mem, settle=0) == "waiting"
+        assert webfe._dev_eta.get("why") == "you're on a call"
+        _call.CALLS.clear()
         assert await webfe._dev_auto_tick(mem, settle=0) == "installed"
         assert (pkg / "static" / "page" / "look.css").read_text() == "newer" and sent == ["Updating Yolkee"]
         h = devmode.history()

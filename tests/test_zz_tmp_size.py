@@ -18,3 +18,9 @@ def test_developer_mic_dictates_into_the_field_instead_of_sending():
     page = PAGE.read_text()
     seg = page[page.index("async function devSay"):page.index('$("#mic").onclick')]
     assert "input.value=" in seg and "submit(" not in seg
+
+
+def test_a_missed_call_row_on_home_calls_back_when_you_tap_it():
+    """The red-dot call row used to do nothing unless you hit the tiny phone icon."""
+    page = PAGE.read_text()
+    assert '<a class="txt ny-open" href="${esc(telOf(m.handle||""))}" data-nycall=' in page

@@ -203,11 +203,13 @@ class DevRoutes:
         fresh = commits[0] != mem.get("seen")
         if fresh:                                          # still being saved: wait until it stops moving
             mem.update(seen=commits[0], since=time.time())
-        busy = bool(self.core.running) or (self.__dict__.get("_dev_job") or {}).get("done") is False
+        from .. import call as _call
+        on_call = any(time.time() - c["at"] < 120 for c in _call.CALLS.values())   # a call: a restart would cut it
+        busy = bool(self.core.running) or on_call or (self.__dict__.get("_dev_job") or {}).get("done") is False
         dirty = await asyncio.to_thread(devmode.unsaved, devmode.repo())
         if fresh or time.time() - mem.get("since", 0) < settle or busy or dirty:   # the phone shows the countdown, or why it waits
             self._dev_eta = {"at": max(mem["since"] + settle, time.time() + (30 if busy or dirty else 0)),
-                             "why": "your AI is still working" if busy else "a change isn't saved yet" if dirty else ""}
+                             "why": "you're on a call" if on_call and not self.core.running else "your AI is still working" if busy else "a change isn't saved yet" if dirty else ""}
             return "waiting"
         if await asyncio.to_thread(devmode.auto_blockers):   # tests, test settings, packages, security: your tap only
             self._dev_eta = {"at": time.time() + 86400, "why": "tap"}
@@ -267,7 +269,9 @@ class DevRoutes:
         if (self.__dict__.get("_dev_job") or {}).get("done") is False:
             return web.json_response({"error": "An update is already going."}, status=409)
         src = devmode.repo()
-        busy = bool(self.core.running) or bool(src and await asyncio.to_thread(devmode.unsaved, src))
+        from .. import call as _call
+        busy = bool(self.core.running) or bool(src and await asyncio.to_thread(devmode.unsaved, src)) or \
+            any(time.time() - c["at"] < 120 for c in _call.CALLS.values())
         if busy:                                           # the developer is still at work: install everything once it's done
             self._dev_queued = time.time()
             return web.json_response({"ok": True, "queued": True})

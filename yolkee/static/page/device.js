@@ -281,7 +281,11 @@ function callSend(end){   // pieces go one after another, so nothing is lost or 
   const parts=CV.buf;CV.buf=[];CV.n=0;let len=0;parts.forEach(p=>len+=p.length);const all=new Int16Array(len);let o=0;parts.forEach(p=>{all.set(p,o);o+=p.length;});
   const q=`/api/call/audio?call=${CV.id}${CV.fresh?"&fresh=1":""}${end?"&end=1":""}`;CV.fresh=false;
   return CV.chain=CV.chain.then(()=>fetch(q,{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/octet-stream"},body:all.buffer}).then(r=>r.json()))
-    .then(j=>{if(j.partial&&CV.utt)$("#cvMe").textContent=j.partial;return j;}).catch(()=>({}));}
+    .then(j=>{if(j.error&&/call ended/i.test(j.error))return callRejoin().then(()=>({}));if(j.partial&&CV.utt)$("#cvMe").textContent=j.partial;return j;}).catch(()=>({}));}
+async function callRejoin(){   // the Mac restarted (an update) and forgot the call: start it again quietly, the screen stays
+  if(!CALL.on||CV.rejoining)return;CV.rejoining=true;
+  try{const st=await post("/api/call/start",{chat_id:S.chatId||undefined});if(CALL.on){CV.id=st.call;CV.fresh=true;CV.buf=[];}}catch{}
+  CV.rejoining=false;}
 function callDrop(){CV.utt=false;CV.buf=[];CV.fresh=true;callSay(CV.q.length?"speak":"listen");}
 async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
   if(f.length)callPlay([Promise.resolve(f[Math.floor(Math.random()*f.length)])],g);   // a little "mm" at once, like a person
@@ -290,7 +294,7 @@ async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
   if(g!==CV.gen){CV.carry=heard;return;}   // you went on talking: it's all one thing you're saying
   CV.carry="";if(!heard){CV.q=[];callSay("listen");$("#cvS").textContent=CV.lang==="zh"?"没听清，再说一遍":"Didn't catch that. Say it again?";return;}
   $("#cvMe").textContent=heard;
-  let r;try{r=await post("/api/call/reply",{call:CV.id,text:heard});}catch{r={say:CV.lang==="zh"?"抱歉，我这边断了一下，你再说一遍？":"Sorry, I lost you for a second. Say that again?"};}
+  let r;try{r=await post("/api/call/reply",{call:CV.id,text:heard});}catch{await callRejoin();r={say:CV.lang==="zh"?"抱歉，我这边断了一下，你再说一遍？":"Sorry, I lost you for a second. Say that again?"};}
   if(g!==CV.gen||!CALL.on){CV.carry=g!==CV.gen?heard:"";return;}
   $("#cvYou").textContent=r.say;callPlay(callSplit(r.say).map(ttsUrl),g);
   if(r.job){CV.jobs[r.job.id]={...r.job,state:"working"};callChips();}}

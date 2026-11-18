@@ -362,8 +362,9 @@ let warmed=false;
 function warmPages(){if(warmed)return;warmed=true;setTimeout(()=>{["/api/connectors","/api/logins","/api/accounts","/api/identity"].forEach(p=>apiFast(p).catch(()=>{}));},2500);}
 function pageReload(){   // never under the user's fingers: only with nothing typed and nothing open, else when they leave
   const busy=()=>!!(document.querySelector(".sheet,.sheet-bg,.action-sheet,.asheet,#callView")||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(e=>e.value&&e.value.trim()));
+  if(CALL.on)return setTimeout(pageReload,5000);   // on a call: never, not even when the phone locks; after you hang up
   if(!busy())return setTimeout(()=>{if(!busy())location.reload();else pageReload();},1500);
-  if(!pageReload.wait){pageReload.wait=true;document.addEventListener("visibilitychange",()=>{if(document.hidden)location.reload();},{once:true});}
+  if(!pageReload.wait){pageReload.wait=true;document.addEventListener("visibilitychange",()=>{if(document.hidden&&!CALL.on)location.reload();},{once:true});}
 }
 function pageIsCurrent(want){   // the iPhone app fetches the new page while showing the kept one: give it time, try 3 times, never loop
   const have=document.querySelector('meta[name="yolkee-page"]')?.content||"";
