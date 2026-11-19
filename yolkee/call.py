@@ -62,6 +62,15 @@ def clean(text: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
+_OPEN = re.compile(r"^\s*(?:(?:好的好的|好的呢|好的|好嘞|好吧|好滴|嗯嗯|嗯好的|没问题|行嘞|收到|明白了|了解)[,，。.!！、…\s]+)+", re.I)
+
+
+def unopen(say: str) -> str:
+    """No "好的, 好的," at the start of every answer: it sounds like a machine. The rest says it."""
+    rest = _OPEN.sub("", say or "", count=1).strip()
+    return rest if len(rest) >= 2 else say
+
+
 def parse(reply: str) -> tuple[str, str]:
     """The quick pass's answer: what to say, and the work to hand to Yolkee (after DO:), if any."""
     say, do = [], ""
@@ -71,7 +80,7 @@ def parse(reply: str) -> tuple[str, str]:
             do = m.group(1).strip()
         elif ln.strip():
             say.append(ln.strip())
-    return clean(" ".join(say)), do
+    return unopen(clean(" ".join(say))), do
 
 
 def brain_prompt(c: dict, heard: str, who: str, name: str) -> str:

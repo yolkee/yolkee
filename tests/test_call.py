@@ -181,3 +181,14 @@ def test_the_call_screen_always_has_a_solid_background():
     css = (Path(__file__).resolve().parent.parent / "yolkee" / "static" / "page" / "style.css").read_text()
     rule = next(ln for ln in css.splitlines() if ln.startswith("#callView{"))
     assert "background:var(--bg);background:radial-gradient" in rule
+
+
+def test_answers_do_not_open_with_okay_and_silence_is_not_a_sentence():
+    from yolkee import voice
+    assert call.unopen("好的好的，抱歉让您重复了一遍！之后我全程用简体中文。") == "抱歉让您重复了一遍！之后我全程用简体中文。"
+    assert call.unopen("Okay, it's sunny and 18.") == "Okay, it's sunny and 18."     # English is left alone
+    assert call.unopen("好的。") == "好的。"                     # nothing else to say: keep it
+    assert call.unopen("明天有雨。") == "明天有雨。"
+    assert voice.ghost("请使用简体中文。") == "" and voice.ghost("以下是普通话的句子。") == ""
+    assert voice.ghost("请使用简体中文帮我订一张明天去纽约的机票") != ""   # you really said something
+    assert voice.ghost("What's the weather tomorrow?") == "What's the weather tomorrow?"

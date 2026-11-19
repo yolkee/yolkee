@@ -241,12 +241,28 @@ def hear(audio, language: str | None = None, hints: str = "", prefer: str = "zh"
         zh = probs.get("zh", 0) + probs.get("yue", 0) + probs.get("ja", 0)
         other, p_other, p_mine = ("en", probs.get("en", 0), zh) if prefer == "zh" else ("zh", zh, probs.get("en", 0))
         language = other if audio.size >= 16000 * 2 and p_other > 0.8 and p_other > 4 * p_mine else prefer
-    prompt = (f"\u4ee5\u4e0b\u662f\u666e\u901a\u8bdd\u7684\u53e5\u5b50\uff0c\u8bf7\u4f7f\u7528\u7b80\u4f53\u4e2d\u6587\u3002{hints}" if language == "zh"
+    prompt = (f"\u4ee5\u4e0b\u662f\u666e\u901a\u8bdd\u7684\u53e5\u5b50\u3002{hints}" if language == "zh"
               else f"{COMMON_EN}. {hints}")[:300]
     segments, _ = model.transcribe(audio, language=language, vad_filter=True, beam_size=1, initial_prompt=prompt,
                                    without_timestamps=True, condition_on_previous_text=False)
-    text = ("" if language == "zh" else " ").join(s.text.strip() for s in segments).strip()
+    text = ghost(("" if language == "zh" else " ").join(s.text.strip() for s in segments).strip())
     return (to_simplified(text) if language == "zh" else text), language
+
+
+_GHOSTS = ("请使用简体中文", "以下是普通话的句子", "謝謝觀看", "谢谢观看", "感谢观看", "请订阅", "字幕由", "thankyouforwatching",
+           "thanksforwatching", "pleasesubscribe")
+
+
+def ghost(text: str) -> str:
+    """Silence or a hum makes the model read its own hint back, or say what it heard at the end of videos. That was
+    never you: it comes out as nothing."""
+    import re
+    norm = re.sub(r"[\s，。,.!！?？、:：]", "", text or "").lower()
+    if any(g in norm and len(norm) <= len(g) + 8 for g in _GHOSTS):
+        return ""
+    if norm.startswith("starbuckswholefoods"):
+        return ""
+    return text
 
 
 def model_ready_now() -> bool:
