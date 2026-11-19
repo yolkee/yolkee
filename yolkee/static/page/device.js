@@ -235,7 +235,7 @@ function callChime(ctx,up){   // a soft two-note chime when a call opens (rising
 function callUI(){const h=$("#hold");document.body.classList.toggle("oncall",CALL.on);h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
   $("#callBtn").hidden=CALL.on||h.hidden;}
 function callView(){const v=document.createElement("div");v.id="callView";v.className="wait";
-  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-band"><div class="cv-av">${yolkee(112)}</div></div><b>${esc(name())}</b>
+  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-band"><div class="cv-av">${yolkee(84)}</div></div><b>${esc(name())}</b>
     <div class="cv-cap"><p id="cvYou"></p></div><div id="cvJobs"></div>
     <div class="cv-bar"><div id="cvPill"><span id="cvS">Connecting…</span><span id="cvMe"></span></div>
     <button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button><button id="cvEnd" aria-label="End Call">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>`;

@@ -1423,9 +1423,9 @@ body .nav{transition:background-color .5s ease}body.grouped.pt-on .nav{backgroun
    where you type becomes: what's happening, mute, end. Nothing is drawn over anything else. */
 #callView{background:none;display:block;padding:0;pointer-events:none;touch-action:auto}
 body.oncall #composer,body.oncall #tabs{visibility:hidden}
-body.oncall #msgs{padding-top:calc(env(safe-area-inset-top,0px) + 170px)}
+body.oncall #msgs{padding-top:calc(env(safe-area-inset-top,0px) + 136px)}
 #callView #cvT,#callView b,#callView .cv-cap,#callView #cvJobs{display:none}
-.cv-band{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 168px);background:linear-gradient(var(--bg) 78%,transparent);display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}
+.cv-band{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 128px);background:var(--bg);border-bottom:1px solid var(--fill2);display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;pointer-events:auto}   /* a solid bar of its own: messages go under it, never through it */
 .cv-av{margin:0}.cv-av:before{inset:-18px;filter:blur(8px)}
 .cv-av svg{transform:scale(calc(1 + var(--lv)*.1));transition:transform .12s}
 #callView.listen .cv-av svg,#callView.hear .cv-av svg{animation:cvBreath 3.6s ease-in-out infinite}
@@ -6449,7 +6449,7 @@ function callChime(ctx,up){   // a soft two-note chime when a call opens (rising
 function callUI(){const h=$("#hold");document.body.classList.toggle("oncall",CALL.on);h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
   $("#callBtn").hidden=CALL.on||h.hidden;}
 function callView(){const v=document.createElement("div");v.id="callView";v.className="wait";
-  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-band"><div class="cv-av">${yolkee(112)}</div></div><b>${esc(name())}</b>
+  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-band"><div class="cv-av">${yolkee(84)}</div></div><b>${esc(name())}</b>
     <div class="cv-cap"><p id="cvYou"></p></div><div id="cvJobs"></div>
     <div class="cv-bar"><div id="cvPill"><span id="cvS">Connecting…</span><span id="cvMe"></span></div>
     <button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button><button id="cvEnd" aria-label="End Call">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>`;

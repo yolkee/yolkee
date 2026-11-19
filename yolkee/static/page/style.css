@@ -1389,9 +1389,9 @@ body .nav{transition:background-color .5s ease}body.grouped.pt-on .nav{backgroun
    where you type becomes: what's happening, mute, end. Nothing is drawn over anything else. */
 #callView{background:none;display:block;padding:0;pointer-events:none;touch-action:auto}
 body.oncall #composer,body.oncall #tabs{visibility:hidden}
-body.oncall #msgs{padding-top:calc(env(safe-area-inset-top,0px) + 170px)}
+body.oncall #msgs{padding-top:calc(env(safe-area-inset-top,0px) + 136px)}
 #callView #cvT,#callView b,#callView .cv-cap,#callView #cvJobs{display:none}
-.cv-band{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 168px);background:linear-gradient(var(--bg) 78%,transparent);display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}
+.cv-band{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 128px);background:var(--bg);border-bottom:1px solid var(--fill2);display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;pointer-events:auto}   /* a solid bar of its own: messages go under it, never through it */
 .cv-av{margin:0}.cv-av:before{inset:-18px;filter:blur(8px)}
 .cv-av svg{transform:scale(calc(1 + var(--lv)*.1));transition:transform .12s}
 #callView.listen .cv-av svg,#callView.hear .cv-av svg{animation:cvBreath 3.6s ease-in-out infinite}
