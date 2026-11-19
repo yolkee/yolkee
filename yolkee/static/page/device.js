@@ -229,7 +229,7 @@ S.mode="text"; S.voiceTasks=new Set();
    chat meanwhile and Yolkee tells you on the call when it's done (call.py). The words stay in the chat. */
 const CALL={on:false},CV={};
 const FILL={zh:["嗯，"],en:["Mm."]};   // only a soft "mm", and only when the answer is slow: no "okay, okay" on every turn
-function callUI(){const h=$("#hold");h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
+function callUI(){const h=$("#hold");document.body.classList.toggle("oncall",CALL.on);h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
   $("#callBtn").hidden=CALL.on||h.hidden;}
 function callView(){const v=document.createElement("div");v.id="callView";v.className="wait mini";
   v.innerHTML=`<span id="cvT">0:00</span><div class="cv-av">${yolkee(132)}</div><b>${esc(name())}</b><span id="cvS">Connecting…</span>
@@ -245,13 +245,14 @@ async function callStart(){   // every voice tap is a call: its own screen, just
   if(!canVoice())return actionSheet({title:"Voice is off",actions:[{label:"Turn On",fn:()=>flip("voice",true)},{label:"Cancel",style:"cancel"}]});
   if(CALL.on)return;input.blur();CALL.on=true;callUI();unlockSpeech();stopVoice();
   let ctx;try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.();}catch{}
+  if(!inChat()){if(S.chatId)nav("#/chat/"+S.chatId);else nav("#/chat/main");}   // a call is the conversation: you land in it at once, like talking to a person
   callView();Object.keys(CV).forEach(k=>delete CV[k]);
   Object.assign(CV,{ctx,buf:[],pre:[],utt:false,fresh:true,chain:Promise.resolve(),gen:0,jobs:{},q:[],floor:.008,loud:0,quiet:0,spoke:0,n:0,lang:/^zh/.test(navigator.language)?"zh":"en",carry:"",t0:Date.now(),fill:{}});
   try{stream=await getMic();}catch{toast(`Allow the microphone to talk to ${name()}.`);return callEnd();}
-  let st;try{st=await post("/api/call/start",{chat_id:S.chatId||undefined});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
+  let st;try{st=await post("/api/call/start",{chat_id:S.chatId||S.mainChat||undefined});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
   if(!CALL.on)return;CV.id=st.call;CV.chat=st.chat_id;if(st.lang)CV.lang=st.lang;
-  if(!S.chatId){setChat(st.chat_id);history.replaceState(null,"","#/chat/"+st.chat_id);}
-  if(!inChat()){setChat(st.chat_id);nav("#/chat/"+st.chat_id);}   // a call is the conversation: you land in it, like talking to a person
+  if(!S.chatId)setChat(st.chat_id);
+  if(tab()==="chat")history.replaceState(null,"","#/chat/"+(S.chatId||st.chat_id));
   try{const src=ctx.createMediaStreamSource(stream),pr=ctx.createScriptProcessor(4096,1,1);src.connect(pr);pr.connect(ctx.destination);
     pr.onaudioprocess=e=>callFrame(e.inputBuffer.getChannelData(0),ctx.sampleRate);CV.pr=pr;CV.src=src;}
   catch{toast("This phone can't do calls here yet.");return callEnd();}

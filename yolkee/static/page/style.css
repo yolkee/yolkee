@@ -1387,7 +1387,9 @@ body .nav{transition:background-color .5s ease}body.grouped.pt-on .nav{backgroun
 /* On a call you stay in the chat: Yolkee at the top, a small pill of buttons at the side. "Full screen" opens the big call screen. */
 #cvEnd{order:1}#cvMute{order:0}
 /* A call is just the chat: you stay in it, and this slim bar sits where you type — Yolkee, how it's going, mute, hang up */
-#callView.mini{inset:auto 12px calc(env(safe-area-inset-bottom,0px) + 10px) 12px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"av n btns" "av s btns";align-items:center;column-gap:12px;row-gap:0;padding:10px 12px;border-radius:30px;background:var(--bg);border:1px solid var(--fill2);box-shadow:0 8px 28px rgba(0,0,0,.14);touch-action:auto}
+#callView.mini{min-height:64px;box-sizing:border-box;inset:auto 12px calc(env(safe-area-inset-bottom,0px) + 10px) 12px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"av n btns" "av s btns";align-items:center;column-gap:12px;row-gap:0;padding:10px 12px;border-radius:30px;background:var(--bg);border:1px solid var(--fill2);box-shadow:0 8px 28px rgba(0,0,0,.14);touch-action:auto}
+body.oncall #composer,body.oncall #tabs,body.oncall .chips,body.oncall #chips{visibility:hidden}   /* on a call the bar below is the whole bottom of the screen */
+#callView.mini b{color:var(--label)}
 #callView.mini #cvT,#callView.mini #cvJobs,#callView.mini #cvYou{display:none}
 #callView.mini .cv-av{grid-area:av;margin:0}.mini .cv-av:before{display:none}#callView.mini .cv-av svg{width:44px;height:44px}
 #callView.mini b{grid-area:n;font-size:var(--t-callout,16px);justify-self:start}
