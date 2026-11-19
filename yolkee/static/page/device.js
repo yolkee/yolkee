@@ -235,9 +235,10 @@ function callChime(ctx,up){   // a soft two-note chime when a call opens (rising
 function callUI(){const h=$("#hold");document.body.classList.toggle("oncall",CALL.on);h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
   $("#callBtn").hidden=CALL.on||h.hidden;}
 function callView(){const v=document.createElement("div");v.id="callView";v.className="wait";
-  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-av">${yolkee(200)}</div><b>${esc(name())}</b><span id="cvS">Connecting…</span>
-    <div class="cv-cap"><p id="cvMe"></p><p id="cvYou"></p></div><div id="cvJobs"></div>
-    <div class="cv-btns"><button id="cvEnd" aria-label="End Call">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button></div>`;
+  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-band"><div class="cv-av">${yolkee(112)}</div></div><b>${esc(name())}</b>
+    <div class="cv-cap"><p id="cvYou"></p></div><div id="cvJobs"></div>
+    <div class="cv-bar"><div id="cvPill"><span id="cvS">Connecting…</span><span id="cvMe"></span></div>
+    <button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button><button id="cvEnd" aria-label="End Call">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>`;
   document.body.appendChild(v);$("#cvEnd").onclick=callEnd;
   $("#cvMute").onclick=e=>{CV.muted=!CV.muted;e.currentTarget.classList.toggle("on",CV.muted);if(CV.muted&&CV.utt)callDrop();callSay(CV.state);};}
 function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st;
@@ -297,12 +298,13 @@ async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
   if(g!==CV.gen){CV.carry=heard;return;}   // you went on talking: it's all one thing you're saying
   CV.carry="";if(!heard){CV.q=[];callSay("listen");$("#cvS").textContent=CV.lang==="zh"?"没听清，再说一遍":"Didn't catch that. Say it again?";return;}
   $("#cvMe").textContent=heard;
+  S.msgs=[...(S.msgs||[]),{id:-Date.now(),prompt:heard,status:"running",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000}];if(tab()==="chat")renderChat();   // each sentence lands in the chat like a message you typed
   let r;try{r=await post("/api/call/reply",{call:CV.id,text:heard});}catch{await callRejoin();r={say:CV.lang==="zh"?"抱歉，我这边断了一下，你再说一遍？":"Sorry, I lost you for a second. Say that again?"};}
   if(g!==CV.gen||!CALL.on){CV.carry=g!==CV.gen?heard:"";return;}
   $("#cvYou").textContent=r.say;callPlay(callSplit(r.say).map(ttsUrl),g);
   callChat();
   if(r.job){CV.jobs[r.job.id]={...r.job,state:"working"};callChips();}}
-function callChat(){if(S.chatId&&tab()==="chat")setTimeout(()=>{if(CALL.on)loadChat();},800);}   // the chat behind the call keeps up with what is said
+function callChat(){if(S.chatId&&tab()==="chat")loadChat();}   // the chat behind the call keeps up with what is said
 function callSplit(t){return String(t||"").match(/[^。！？!?.]+[。！？!?.]*\s*/g)?.map(x=>x.trim()).filter(Boolean)||[];}
 function ttsUrl(t){return fetch("/api/speak",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({text:t,persona:S.st?.agent?.persona||"calm"})})
   .then(r=>{if(!r.ok)throw new Error("voice");return r.blob();}).then(b=>URL.createObjectURL(b));}

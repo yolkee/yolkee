@@ -90,7 +90,7 @@ class VoiceRoutes:
             say = "嗯，我在听，你再说一遍？" if c["lang"] == "zh" else "Sorry, could you say that again?"
         c["turns"] += [("me", heard), ("you", say)]
         tid = self.core.db.create_task(0, heard, None, "web", "call", c["thread"])   # the call, kept in the chat
-        self.core.db.update_task(tid, status="done", result=say, voice=1)
+        self.core.db.update_task(tid, status="done", result=say)   # your words stay words in the chat, not a "Voice" bubble
         job = None
         if do:
             try:

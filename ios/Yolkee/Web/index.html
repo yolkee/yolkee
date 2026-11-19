@@ -1419,23 +1419,27 @@ body .nav{transition:background-color .5s ease}body.grouped.pt-on .nav{backgroun
 #callView.hear #cvMe{color:var(--label)}#cvMe:empty,#cvYou:empty{display:none}
 #cvJobs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px;max-width:520px}#cvJobs span{font-size:var(--t-footnote);padding:5px 10px;border-radius:var(--r-pill);background:var(--fill2);color:var(--label2)}#cvJobs span.on{color:var(--label)}
 /* On a call you stay in the chat: Yolkee at the top, a small pill of buttons at the side. "Full screen" opens the big call screen. */
-/* A call, like ChatGPT's: a clean screen, Yolkee in the middle moving as you both speak, mute and end at the bottom */
-#callView{justify-content:center;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 110px);gap:0}
-#callView #cvT{position:absolute;top:calc(env(safe-area-inset-top,0px) + 16px);left:0;right:0;text-align:center}
-#callView b{display:none}
-.cv-av{margin:0 0 26px}.cv-av:before{inset:-26px}
+/* A call, like ChatGPT's: you stay in the new chat. Yolkee moves at the top, each sentence lands below as a message, and the bar
+   where you type becomes: what's happening, mute, end. Nothing is drawn over anything else. */
+#callView{background:none;display:block;padding:0;pointer-events:none;touch-action:auto}
+body.oncall #composer,body.oncall #tabs{visibility:hidden}
+body.oncall #msgs{padding-top:calc(env(safe-area-inset-top,0px) + 170px)}
+#callView #cvT,#callView b,#callView .cv-cap,#callView #cvJobs{display:none}
+.cv-band{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 168px);background:linear-gradient(var(--bg) 78%,transparent);display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}
+.cv-av{margin:0}.cv-av:before{inset:-18px;filter:blur(8px)}
 .cv-av svg{transform:scale(calc(1 + var(--lv)*.1));transition:transform .12s}
 #callView.listen .cv-av svg,#callView.hear .cv-av svg{animation:cvBreath 3.6s ease-in-out infinite}
-@keyframes cvBreath{50%{translate:0 -6px}}
+@keyframes cvBreath{50%{translate:0 -5px}}
 #callView.speak .cv-av svg{animation:cvSpeak .9s ease-in-out infinite}
-@keyframes cvSpeak{50%{translate:0 -10px;scale:1.04}}
+@keyframes cvSpeak{50%{translate:0 -8px;scale:1.05}}
 #callView.think .cv-av svg{animation:cvBreath 1.6s ease-in-out infinite}
-#callView .cv-cap{min-height:0;margin-top:14px}#callView #cvYou{font-size:var(--t-body,17px);font-weight:500}
-#callView #cvMute{order:0}#callView #cvEnd{order:1}.cv-av:before{filter:blur(10px)}
-#callView .cv-btns{left:0;right:0;justify-content:center;gap:28px}
-#callView .cv-btns button{width:64px;height:64px}
-#callView #cvMute{background:var(--bg);border:1px solid var(--fill2);box-shadow:0 2px 10px rgba(0,0,0,.08)}
-#callView #cvEnd{background:var(--label);color:var(--bg)}#callView #cvEnd svg{transform:none;width:26px;height:26px}
+.cv-bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;align-items:center;gap:10px;pointer-events:auto}
+#cvPill{flex:1;min-width:0;height:56px;border-radius:28px;background:var(--bg);border:1px solid var(--fill2);box-shadow:0 2px 12px rgba(0,0,0,.06);display:flex;align-items:center;padding:0 20px;color:var(--label2);font-size:var(--t-body,17px);overflow:hidden}
+#cvPill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cvPill #cvMe{display:none;color:var(--label)}
+#callView.hear #cvPill #cvS{display:none}#callView.hear #cvPill #cvMe:not(:empty){display:block}
+.cv-bar button{width:56px;height:56px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;flex:none}.cv-bar svg{width:24px;height:24px}
+#callView #cvMute{background:var(--bg);border:1px solid var(--fill2);color:var(--label)}#callView #cvMute.on{background:var(--label);color:var(--bg)}
+#callView #cvEnd{background:var(--label);color:var(--bg)}#callView #cvEnd svg{transform:none}
 .cv-btns{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 48px);display:flex;gap:44px}
 .cv-btns button{width:72px;height:72px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer}.cv-btns svg{width:30px;height:30px}
 #cvMute{background:var(--fill2);color:var(--label)}#cvMute.on{background:var(--label);color:var(--bg)}#cvEnd{background:var(--red);color:#fff}#cvEnd svg{transform:rotate(135deg)}
@@ -6445,9 +6449,10 @@ function callChime(ctx,up){   // a soft two-note chime when a call opens (rising
 function callUI(){const h=$("#hold");document.body.classList.toggle("oncall",CALL.on);h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
   $("#callBtn").hidden=CALL.on||h.hidden;}
 function callView(){const v=document.createElement("div");v.id="callView";v.className="wait";
-  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-av">${yolkee(200)}</div><b>${esc(name())}</b><span id="cvS">Connecting…</span>
-    <div class="cv-cap"><p id="cvMe"></p><p id="cvYou"></p></div><div id="cvJobs"></div>
-    <div class="cv-btns"><button id="cvEnd" aria-label="End Call">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button></div>`;
+  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-band"><div class="cv-av">${yolkee(112)}</div></div><b>${esc(name())}</b>
+    <div class="cv-cap"><p id="cvYou"></p></div><div id="cvJobs"></div>
+    <div class="cv-bar"><div id="cvPill"><span id="cvS">Connecting…</span><span id="cvMe"></span></div>
+    <button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button><button id="cvEnd" aria-label="End Call">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>`;
   document.body.appendChild(v);$("#cvEnd").onclick=callEnd;
   $("#cvMute").onclick=e=>{CV.muted=!CV.muted;e.currentTarget.classList.toggle("on",CV.muted);if(CV.muted&&CV.utt)callDrop();callSay(CV.state);};}
 function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st;
@@ -6507,12 +6512,13 @@ async function callDone(){CV.utt=false;const g=++CV.gen,f=CV.fill[CV.lang]||[];
   if(g!==CV.gen){CV.carry=heard;return;}   // you went on talking: it's all one thing you're saying
   CV.carry="";if(!heard){CV.q=[];callSay("listen");$("#cvS").textContent=CV.lang==="zh"?"没听清，再说一遍":"Didn't catch that. Say it again?";return;}
   $("#cvMe").textContent=heard;
+  S.msgs=[...(S.msgs||[]),{id:-Date.now(),prompt:heard,status:"running",steps:[],approvals:[],files:[],attachments:[],created_at:Date.now()/1000}];if(tab()==="chat")renderChat();   // each sentence lands in the chat like a message you typed
   let r;try{r=await post("/api/call/reply",{call:CV.id,text:heard});}catch{await callRejoin();r={say:CV.lang==="zh"?"抱歉，我这边断了一下，你再说一遍？":"Sorry, I lost you for a second. Say that again?"};}
   if(g!==CV.gen||!CALL.on){CV.carry=g!==CV.gen?heard:"";return;}
   $("#cvYou").textContent=r.say;callPlay(callSplit(r.say).map(ttsUrl),g);
   callChat();
   if(r.job){CV.jobs[r.job.id]={...r.job,state:"working"};callChips();}}
-function callChat(){if(S.chatId&&tab()==="chat")setTimeout(()=>{if(CALL.on)loadChat();},800);}   // the chat behind the call keeps up with what is said
+function callChat(){if(S.chatId&&tab()==="chat")loadChat();}   // the chat behind the call keeps up with what is said
 function callSplit(t){return String(t||"").match(/[^。！？!?.]+[。！？!?.]*\s*/g)?.map(x=>x.trim()).filter(Boolean)||[];}
 function ttsUrl(t){return fetch("/api/speak",{method:"POST",credentials:"same-origin",headers:{"X-Yolkee":"1","Content-Type":"application/json"},body:JSON.stringify({text:t,persona:S.st?.agent?.persona||"calm"})})
   .then(r=>{if(!r.ok)throw new Error("voice");return r.blob();}).then(b=>URL.createObjectURL(b));}
