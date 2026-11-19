@@ -229,15 +229,18 @@ S.mode="text"; S.voiceTasks=new Set();
    chat meanwhile and Yolkee tells you on the call when it's done (call.py). The words stay in the chat. */
 const CALL={on:false},CV={};
 const FILL={zh:["嗯，"],en:["Mm."]};   // only a soft "mm", and only when the answer is slow: no "okay, okay" on every turn
+function callChime(ctx,up){   // a soft two-note chime when a call opens (rising) and closes (falling), like a real call
+  try{if(!ctx)return;const t=ctx.currentTime,g=ctx.createGain();g.connect(ctx.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);
+    (up?[587,880]:[880,587]).forEach((f,i)=>{const o=ctx.createOscillator();o.type="sine";o.frequency.value=f;o.connect(g);o.start(t+i*.13);o.stop(t+i*.13+.3);});}catch{}}
 function callUI(){const h=$("#hold");document.body.classList.toggle("oncall",CALL.on);h.classList.toggle("oncall",CALL.on);h.querySelector("span").textContent=CALL.on?"End Call":"Tap to Talk";
   $("#callBtn").hidden=CALL.on||h.hidden;}
-function callView(){const v=document.createElement("div");v.id="callView";v.className="wait mini";
-  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-av">${yolkee(132)}</div><b>${esc(name())}</b><span id="cvS">Connecting…</span>
+function callView(){const v=document.createElement("div");v.id="callView";v.className="wait";
+  v.innerHTML=`<span id="cvT">0:00</span><div class="cv-av">${yolkee(200)}</div><b>${esc(name())}</b><span id="cvS">Connecting…</span>
     <div class="cv-cap"><p id="cvMe"></p><p id="cvYou"></p></div><div id="cvJobs"></div>
-    <div class="cv-btns"><button id="cvEnd" aria-label="End Call">${$("#callBtn").innerHTML}</button><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button></div>`;
+    <div class="cv-btns"><button id="cvEnd" aria-label="End Call">${I('<path d="M6 6l12 12M18 6L6 18"/>')}</button><button id="cvMute" aria-label="Mute">${I('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button></div>`;
   document.body.appendChild(v);$("#cvEnd").onclick=callEnd;
   $("#cvMute").onclick=e=>{CV.muted=!CV.muted;e.currentTarget.classList.toggle("on",CV.muted);if(CV.muted&&CV.utt)callDrop();callSay(CV.state);};}
-function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st+" mini";
+function callSay(st){const v=$("#callView");if(!v)return;CV.state=st;v.className=st;
   $("#cvS").textContent=CV.muted?"Muted":{listen:"Listening…",hear:"Listening…",think:"Thinking…",speak:"Speaking… talk to cut in"}[st]||"";
   v.querySelector(".cv-av svg")?.setAttribute("class","yolkee "+{listen:"idle",hear:"idle",think:"typing",speak:"happy"}[st]);}
 function callNext(){}
@@ -245,14 +248,12 @@ async function callStart(){   // every voice tap is a call: its own screen, just
   if(!canVoice())return actionSheet({title:"Voice is off",actions:[{label:"Turn On",fn:()=>flip("voice",true)},{label:"Cancel",style:"cancel"}]});
   if(CALL.on)return;input.blur();CALL.on=true;callUI();unlockSpeech();stopVoice();
   let ctx;try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.();}catch{}
-  if(!inChat()){if(S.chatId)nav("#/chat/"+S.chatId);else nav("#/chat/main");}   // a call is the conversation: you land in it at once, like talking to a person
-  callView();Object.keys(CV).forEach(k=>delete CV[k]);
+  callChime(ctx,true);callView();Object.keys(CV).forEach(k=>delete CV[k]);
   Object.assign(CV,{ctx,buf:[],pre:[],utt:false,fresh:true,chain:Promise.resolve(),gen:0,jobs:{},q:[],floor:.008,loud:0,quiet:0,spoke:0,n:0,lang:/^zh/.test(navigator.language)?"zh":"en",carry:"",t0:Date.now(),fill:{}});
   try{stream=await getMic();}catch{toast(`Allow the microphone to talk to ${name()}.`);return callEnd();}
-  let st;try{st=await post("/api/call/start",{chat_id:S.chatId||S.mainChat||undefined});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
+  let st;try{st=await post("/api/call/start",{});}catch(e){toast(/off/i.test(e.message)?"Voice is off. Turn it on in Profile → Voice.":e.message);return callEnd();}
   if(!CALL.on)return;CV.id=st.call;CV.chat=st.chat_id;if(st.lang)CV.lang=st.lang;
-  if(!S.chatId)setChat(st.chat_id);
-  if(tab()==="chat")history.replaceState(null,"","#/chat/"+(S.chatId||st.chat_id));
+  setChat(st.chat_id);nav("#/chat/"+st.chat_id);   // its own new conversation, ready behind the call: you land in it when you hang up
   try{const src=ctx.createMediaStreamSource(stream),pr=ctx.createScriptProcessor(4096,1,1);src.connect(pr);pr.connect(ctx.destination);
     pr.onaudioprocess=e=>callFrame(e.inputBuffer.getChannelData(0),ctx.sampleRate);CV.pr=pr;CV.src=src;}
   catch{toast("This phone can't do calls here yet.");return callEnd();}
@@ -316,7 +317,7 @@ async function callJobs(){for(const [id,j] of Object.entries(CV.jobs)){if(j.stat
       if(r.say&&CALL.on){$("#cvYou").textContent=r.say;callPlay(callSplit(r.say).map(ttsUrl),-1);callChat();}}}catch{}j.asking=false;}}
 function callChips(){const b=$("#cvJobs");if(b)b.innerHTML=Object.values(CV.jobs).map(j=>`<span class="${j.state==="working"?"on":""}">${j.state==="working"?"Working on: ":"✓ "}${esc(j.title.slice(0,48))}</span>`).join("");}
 function callEnd(){if(!CALL.on)return;CALL.on=false;callCut();clearInterval(CV.tick);clearInterval(CV.poll);
-  try{CV.pr&&(CV.pr.onaudioprocess=null);CV.src?.disconnect();CV.pr?.disconnect();CV.ctx?.close();}catch{}
+  try{CV.pr&&(CV.pr.onaudioprocess=null);CV.src?.disconnect();CV.pr?.disconnect();const cx=CV.ctx;callChime(cx,false);setTimeout(()=>{try{cx?.close();}catch{}},600);}catch{}
   if(CV.id)post("/api/call/end",{call:CV.id}).catch(()=>{});CV.id=null;
   if(rec&&rec.state==="recording"){cancelRec=true;rec.stop();}stopVoice();micRest();$("#callView")?.remove();callUI();if(UPD.last)updShow(UPD.last);if(S.chatId)loadChat();}
 function setMode(m){if(m==="text"&&S.inMode==="voice")setInMode("text");}   // asked to type (Something else, Write a Note): the keyboard, even from voice

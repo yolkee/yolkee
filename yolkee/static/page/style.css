@@ -1385,19 +1385,23 @@ body .nav{transition:background-color .5s ease}body.grouped.pt-on .nav{backgroun
 #callView.hear #cvMe{color:var(--label)}#cvMe:empty,#cvYou:empty{display:none}
 #cvJobs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px;max-width:520px}#cvJobs span{font-size:var(--t-footnote);padding:5px 10px;border-radius:var(--r-pill);background:var(--fill2);color:var(--label2)}#cvJobs span.on{color:var(--label)}
 /* On a call you stay in the chat: Yolkee at the top, a small pill of buttons at the side. "Full screen" opens the big call screen. */
-#cvEnd{order:1}#cvMute{order:0}
-/* A call is just the chat: you stay in it, and this slim bar sits where you type — Yolkee, how it's going, mute, hang up */
-#callView.mini{min-height:64px;box-sizing:border-box;inset:auto 12px calc(env(safe-area-inset-bottom,0px) + 10px) 12px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"av n btns" "av s btns";align-items:center;column-gap:12px;row-gap:0;padding:10px 12px;border-radius:30px;background:var(--bg);border:1px solid var(--fill2);box-shadow:0 8px 28px rgba(0,0,0,.14);touch-action:auto}
-body.oncall #composer,body.oncall #tabs,body.oncall .chips,body.oncall #chips{visibility:hidden}   /* on a call the bar below is the whole bottom of the screen */
-#callView.mini b{color:var(--label)}
-#callView.mini #cvT,#callView.mini #cvJobs,#callView.mini #cvYou{display:none}
-#callView.mini .cv-av{grid-area:av;margin:0}.mini .cv-av:before{display:none}#callView.mini .cv-av svg{width:44px;height:44px}
-#callView.mini b{grid-area:n;font-size:var(--t-callout,16px);justify-self:start}
-#callView.mini #cvS{grid-area:s;font-size:var(--t-footnote);justify-self:start}
-#callView.mini .cv-btns{grid-area:btns;position:static;flex-direction:row;gap:8px;padding:0}
-#callView.mini .cv-btns button{width:44px;height:44px}#callView.mini .cv-btns svg{width:22px;height:22px}
-#callView.mini .cv-cap{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);width:auto;margin:0;min-height:0;display:block;pointer-events:none}
-#callView.mini #cvMe{display:none}#callView.mini.hear #cvMe:not(:empty){display:block;font-size:var(--t-subhead);padding:8px 14px;border-radius:16px;background:var(--bg);border:1px solid var(--fill2);width:fit-content;max-width:100%;margin:0 auto}
+/* A call, like ChatGPT's: a clean screen, Yolkee in the middle moving as you both speak, mute and end at the bottom */
+#callView{justify-content:center;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 110px);gap:0}
+#callView #cvT{position:absolute;top:calc(env(safe-area-inset-top,0px) + 16px);left:0;right:0;text-align:center}
+#callView b{display:none}
+.cv-av{margin:0 0 26px}.cv-av:before{inset:-26px}
+.cv-av svg{transform:scale(calc(1 + var(--lv)*.1));transition:transform .12s}
+#callView.listen .cv-av svg,#callView.hear .cv-av svg{animation:cvBreath 3.6s ease-in-out infinite}
+@keyframes cvBreath{50%{translate:0 -6px}}
+#callView.speak .cv-av svg{animation:cvSpeak .9s ease-in-out infinite}
+@keyframes cvSpeak{50%{translate:0 -10px;scale:1.04}}
+#callView.think .cv-av svg{animation:cvBreath 1.6s ease-in-out infinite}
+#callView .cv-cap{min-height:0;margin-top:14px}#callView #cvYou{font-size:var(--t-body,17px);font-weight:500}
+#callView #cvMute{order:0}#callView #cvEnd{order:1}.cv-av:before{filter:blur(10px)}
+#callView .cv-btns{left:0;right:0;justify-content:center;gap:28px}
+#callView .cv-btns button{width:64px;height:64px}
+#callView #cvMute{background:var(--bg);border:1px solid var(--fill2);box-shadow:0 2px 10px rgba(0,0,0,.08)}
+#callView #cvEnd{background:var(--label);color:var(--bg)}#callView #cvEnd svg{transform:none;width:26px;height:26px}
 .cv-btns{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 48px);display:flex;gap:44px}
 .cv-btns button{width:72px;height:72px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer}.cv-btns svg{width:30px;height:30px}
 #cvMute{background:var(--fill2);color:var(--label)}#cvMute.on{background:var(--label);color:var(--bg)}#cvEnd{background:var(--red);color:#fff}#cvEnd svg{transform:rotate(135deg)}

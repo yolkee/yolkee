@@ -43,7 +43,7 @@ const feed=async(amp,secs)=>{for(let t=0;t<secs;t+=4096/48000){const x=new Float
  jobDone=true;await W(3300);ok(/sunny, 18/.test(txt("#cvYou"))&&/✓ Check tomorrow/.test(txt("#cvJobs")),"when the work is done, Yolkee says what came of it");
  gone=true;await feed(.3,1);await feed(.002,1.2);await W(400);   // the Mac restarted (an update) and forgot the call
  ok(cv()&&n(/call\/start/)===2,"the Mac forgot the call: it starts again by itself, and the call screen stays");
- ok(cv().classList.contains("mini")&&!d.querySelector("#field").closest("#callView"),"you stay in the chat: the call is a small overlay, not a full screen");
+ ok(cv().querySelector(".cv-av svg")&&d.querySelector("#cvEnd"),"the call has Yolkee in the middle and an end button");
  d.querySelector("#cvMute").click();await W(50);ok(/Muted/.test(say()),"Mute");
  d.querySelector("#cvEnd").click();await W(400);
  ok(!cv()&&n(/call\/end/)===1&&!d.querySelector("#field").hidden,"End hangs up, back to typing");
