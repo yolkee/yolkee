@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import switches
+from . import apple, switches
 
 log = logging.getLogger("yolkee.calendar")
 EVERY = 3 * 3600
@@ -101,6 +101,7 @@ def _iso(nsdate) -> str:
     return apple._iso(nsdate)
 
 
+@apple.guarded
 def calendars() -> list[dict]:
     s = _store()
     out = []
@@ -111,6 +112,7 @@ def calendars() -> list[dict]:
     return out
 
 
+@apple.guarded
 def main_calendar(s=None):
     """Your main Apple calendar: the one you picked, else iCloud's default, else the system default."""
     s = s or _store()
@@ -163,6 +165,7 @@ def _recurring(ev) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ tidy plan
+@apple.guarded(limit=120)
 def plan() -> dict:
     """What a tidy-up would do. Nothing changes here."""
     s = _store()
@@ -225,6 +228,7 @@ def _remove(s, ev) -> bool:
     return bool(ok[0] if isinstance(ok, tuple) else ok)
 
 
+@apple.guarded(limit=120)
 def apply_tidy(p: dict) -> str:
     s = _store()
     main = main_calendar(s)
@@ -244,6 +248,7 @@ def apply_tidy(p: dict) -> str:
     return ("Done: " + " and ".join(parts) + ".") if parts else "Nothing needed changing."
 
 
+@apple.guarded
 def decline(p: dict) -> None:
     st = state()
     ids = set(st.get("declined", [])) | {x["id"] for x in p.get("remove", []) + p.get("move", [])}
@@ -252,6 +257,7 @@ def decline(p: dict) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ join links
+@apple.guarded(limit=120)
 def fill_links(days: int = 14) -> int:
     """Meetings without a join link: look for it in your email and add it to the event."""
     if not (switches.get("mail") and switches.get("perm_mail")):
@@ -381,6 +387,7 @@ def already_there(e: dict) -> bool:
     return any(same(x["title"], e["title"]) or x["start"][:16] == e["start"][:16] and not x["all_day"] for x in evs)
 
 
+@apple.guarded
 def _add_quietly(p: dict) -> dict:
     from . import apple
     s = _store()
@@ -390,6 +397,7 @@ def _add_quietly(p: dict) -> dict:
                            str(main.title()) if main is not None else "")
 
 
+@apple.guarded
 def add_from_mail(p: dict) -> str:
     from . import apple
     s = _store()
@@ -446,6 +454,7 @@ def undo(i: int) -> str:
     return f"Undone: {x['title']}."
 
 
+@apple.guarded(limit=120)
 def remove_duplicates(p: dict) -> int:
     """Exact duplicates (same title, same time, one kept): taken out without asking, each one can be put back."""
     s = _store()

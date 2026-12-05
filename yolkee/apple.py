@@ -5,17 +5,76 @@ nothing to link. Recurring meetings are expanded properly. macOS asks once for C
 """
 from __future__ import annotations
 
+import concurrent.futures
+import functools
+import logging
 import threading
 import time
 from datetime import datetime, timedelta
+
+log = logging.getLogger("yolkee.apple")
 
 
 class AppleError(RuntimeError):
     pass
 
 
+# ------------------------------------------------------------------------------------------------ one calendar thread
+# EventKit isn't safe to use from several threads, and one call can hang for good (Calendar's own service stalls).
+# So every call runs on ONE dedicated thread and the caller waits a limited time. If a call overruns, the next ones
+# fail at once with a plain message instead of queueing behind it (which once filled every worker thread and made
+# the whole server answer nothing). The watchdog restarts the service if the stuck call never returns.
+EK_LIMIT = 60
+BUSY = "Your Mac's Calendar isn't answering right now. Yolkee will try again in a minute."
+_ek_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="eventkit")
+_ek_here = threading.local()
+_stuck = {"fut": None, "since": 0.0}
+
+
+def wedged_for() -> float:
+    """Seconds a calendar call has been stuck past its limit (0 when nothing is stuck)."""
+    f = _stuck["fut"]
+    if f is None or f.done():
+        return 0.0
+    return time.time() - _stuck["since"]
+
+
+def guarded(fn=None, *, limit: float = EK_LIMIT):
+    """Run an EventKit-touching function on the calendar thread, waiting at most `limit` seconds."""
+    if fn is None:
+        return lambda f: guarded(f, limit=limit)
+
+    @functools.wraps(fn)
+    def run(*a, **kw):
+        if getattr(_ek_here, "on", False):          # one calendar function using another: already on the thread
+            return fn(*a, **kw)
+        f = _stuck["fut"]
+        if f is not None:
+            if f.done():
+                _stuck["fut"] = None
+            else:
+                raise AppleError(BUSY)
+
+        def work():
+            _ek_here.on = True
+            try:
+                return fn(*a, **kw)
+            finally:
+                _ek_here.on = False
+        fut = _ek_pool.submit(work)
+        try:
+            return fut.result(timeout=limit)
+        except concurrent.futures.TimeoutError:
+            if _stuck["fut"] is None:
+                _stuck["fut"], _stuck["since"] = fut, time.time()
+                log.warning("a calendar call (%s) has not finished after %ss", fn.__name__, int(limit))
+            raise AppleError(BUSY)
+    return run
+
+
 _store = None
 _lock = threading.Lock()
+_granted: set = set()      # kinds macOS has already said yes to: asked once, not on every call
 
 
 def _ek():
@@ -46,6 +105,8 @@ def store(kind: str):
         if _store is None:
             _store = EventKit.EKEventStore.alloc().init()
         s = _store
+    if kind in _granted:
+        return s
     if kind == "events":
         if hasattr(s, "requestFullAccessToEventsWithCompletion_"):
             granted = _wait(s.requestFullAccessToEventsWithCompletion_)[0]
@@ -60,6 +121,7 @@ def store(kind: str):
         what = "Calendars" if kind == "events" else "Reminders"
         raise AppleError(f"Yolkee isn't allowed to use {what} yet. On your Mac: System Settings → Privacy & Security → "
                          f"{what} → turn on Yolkee (Full Access).")
+    _granted.add(kind)
     return s
 
 
@@ -91,12 +153,11 @@ def _hex(cal) -> str:
 
 
 _refreshed = 0.0
-_ek_use = threading.RLock()       # Calendar's store isn't safe to use from several threads at once
 
 
+@guarded
 def list_events(start: str, end: str, query: str = "", limit: int = 300) -> list[dict]:
-    with _ek_use:
-        return _list_events(start, end, query, limit)
+    return _list_events(start, end, query, limit)
 
 
 def _list_events(start: str, end: str, query: str = "", limit: int = 300) -> list[dict]:
@@ -137,6 +198,7 @@ def _list_events(start: str, end: str, query: str = "", limit: int = 300) -> lis
     return out[:limit]
 
 
+@guarded
 def add_event(title: str, start: str, end: str = "", location: str = "", notes: str = "",
               calendar: str = "") -> dict:
     EventKit, _ = _ek()
@@ -165,6 +227,7 @@ def add_event(title: str, start: str, end: str = "", location: str = "", notes: 
             "location": location, "calendar": str(ev.calendar().title()), "id": str(ev.eventIdentifier() or "")}
 
 
+@guarded
 def remove_event(eid: str) -> bool:
     """Take out one event Yolkee itself added (Undo)."""
     s = store("events")
@@ -251,6 +314,7 @@ def describe_changes(changes: list) -> list[dict]:
     return out
 
 
+@guarded(limit=120)
 def apply_changes(changes: list) -> str:
     s = store("events")
     deleted = edited = declined = 0
@@ -314,6 +378,7 @@ def change_from_app(b: dict) -> str:
     return apply_changes(items)
 
 
+@guarded
 def list_reminders(due_before: str = "", include_undated: bool = True) -> list[dict]:
     s = store("reminders")
     end = _ns(_when(due_before)) if due_before else None
@@ -339,6 +404,7 @@ def list_reminders(due_before: str = "", include_undated: bool = True) -> list[d
     return out[:300]
 
 
+@guarded
 def add_place_reminder(title: str, notes: str, lat: float, lon: float, place: str = "Home", radius: float = 150) -> dict:
     """A reminder that goes off on your iPhone when you arrive somewhere (Reminders syncs it through iCloud)."""
     EventKit, Foundation = _ek()
@@ -364,6 +430,7 @@ def add_place_reminder(title: str, notes: str, lat: float, lon: float, place: st
     return {"title": title, "place": place, "list": str(r.calendar().title())}
 
 
+@guarded
 def add_reminder(title: str, due: str = "", list_name: str = "", notes: str = "") -> dict:
     EventKit, Foundation = _ek()
     s = store("reminders")

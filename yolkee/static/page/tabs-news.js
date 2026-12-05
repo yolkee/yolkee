@@ -99,12 +99,13 @@ function applyTabOrder(){
 }
 function drawDrawer(){
   const dr=$("#drawer");if(!dr)return;const t=tab();
-  dr.querySelector(".dr-list").innerHTML=CT.list.map(c=>`<a class="dr-row ${location.hash==="#/t/"+c.id?"on":""}" href="#/t/${c.id}">${I(CT.icons[c.icon]||"")}<span>${esc(c.title)}</span></a>`).join("")+[...phoneRest(),...(S.devm?.on?["dev"]:[])].map(k=>{const ic=document.querySelector(`.tabs .tab[data-tab="${k}"] svg`)||document.querySelector(`[data-nav="${k}"] svg`);
+  dr.querySelector(".dr-list").innerHTML=CT.list.map(c=>`<a class="dr-row ${location.hash==="#/t/"+c.id?"on":""}" href="#/t/${c.id}">${I(CT.icons[c.icon]||"")}<span>${esc(c.title)}</span></a>`).join("")+`<a class="dr-row" href="#" id="drSpace">${I('<path d="M12 5v14M5 12h14"/>')}<span>Create space</span></a>`+[...phoneRest(),...(S.devm?.on?["dev"]:[])].map(k=>{const ic=document.querySelector(`.tabs .tab[data-tab="${k}"] svg`)||document.querySelector(`[data-nav="${k}"] svg`);
     return `<a class="dr-row ${t===k?"on":""}" href="#/${k}">${ic?ic.outerHTML:""}<span>${esc(TAB_LABEL[k]||k)}</span>${k==="inbox"?'<i class="badge" id="drInboxBadge" hidden></i>':k==="dev"?'<i class="badge" id="drDevBadge" hidden></i>':""}</a>`;}).join("");
   const C=(S.chats||[]).slice(0,8), G=(S.groups||[]).slice(0,6);
   const un=C.reduce((n,c)=>n+(unreadOf(c)||0),0);
   dr.querySelector(".dr-chats").innerHTML="";updateBadges();   // conversations: tap Chat in the tab bar again for History (not repeated here)
   dr.querySelectorAll(".dr-row").forEach(a=>a.onclick=()=>closeDrawer());
+  const sp=dr.querySelector("#drSpace");if(sp)sp.onclick=e=>{e.preventDefault();closeDrawer();ctNew(null);};
   try{paintTabDots();}catch{}
 }
 function openDrawer(){

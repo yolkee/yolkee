@@ -24,7 +24,9 @@ const dom=new JSDOM(html,{url:"http://127.0.0.1:8787/#/dev",runScripts:"dangerou
 const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok   ":"Error: ")+m);if(!c)errs.push(m);};
 (async()=>{await W(2800);const d=dom.window.document,w=dom.window;const top=()=>[...d.querySelectorAll(".sheet")].pop();
  let v=d.querySelector("#v-dev");ok(/Your Tabs/.test(v.textContent)&&v.querySelector("#ctNewBtn"),"Developer: Your Tabs, with New Tab");
- v.querySelector("#ctNewBtn").click();await W(200);let sh=top();ok(sh&&/Describe the tab you want/.test(sh.textContent)&&sh.querySelector("#ctMake"),"New Tab: describe it");
+ const sp=d.querySelector("#navCustom #navSpace");ok(sp&&/Create space/.test(sp.textContent),"the sidebar has Create space");
+ sp.click();await W(200);ok(top()&&/Describe the space you want/.test(top().textContent),"…it opens the maker");[...d.querySelectorAll("button")].filter(b=>b.textContent==="Cancel").pop().click();await W(400);
+ v.querySelector("#ctNewBtn").click();await W(200);let sh=top();ok(sh&&/Describe the space you want/.test(sh.textContent)&&sh.querySelector("#ctMake"),"New Space: describe it");
  sh.querySelector("#ctText").value="a plant care tab with a watering checklist";sh.querySelector("#ctMake").click();await W(400);sh=top();
  ok(posts.some(p=>p[1]==="/api/ctabs/draft"&&/plant care/.test(p[2])),"only your words go to make it");
  ok(sh.querySelector(".ct-prev")&&/Plant Care/.test(sh.textContent)&&/Water the fern/.test(sh.textContent)&&/Your steps will show here/.test(sh.textContent),"you see the tab before adding it");
@@ -32,7 +34,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  sh.querySelector("#ctAdd").click();await W(900);v=d.querySelector("#v-ct");
  ok(w.location.hash==="#/t/"+TAB.id&&v&&!v.hidden&&/Plant Care/.test(v.querySelector(".large").textContent),"Add Tab: it opens");
  ok(d.querySelector(`#navCustom a[href="#/t/${TAB.id}"]`),"…and it's in the sidebar");
- w.openDrawer();await W(200);ok([...d.querySelectorAll("#drawer .dr-row")].some(a=>/Plant Care/.test(a.textContent)),"…and in the iPhone drawer");w.closeDrawer();
+ w.openDrawer();await W(200);ok([...d.querySelectorAll("#drawer .dr-row")].some(a=>/Plant Care/.test(a.textContent))&&d.querySelector("#drawer #drSpace"),"…and in the iPhone drawer, with Create space");w.closeDrawer();
  ok(v.querySelector(".large + .ai-ask")&&v.querySelectorAll("[data-ctchk]").length===2&&v.querySelector(".ct-count")&&v.querySelector(".ct-notes").value==="Fern by the window"&&v.querySelector(".cal-ch rect"),"the blocks: ask, checklist, counter, notes, steps chart");
  v.querySelector('[data-ctchk="1|0"]').click();await W(300);ok(posts.some(p=>p[1]===`/api/ctabs/${TAB.id}/state`&&/"kind":"check"/.test(p[2])),"tick: kept on the Mac");
  v.querySelector('[data-ctcnt="2|1"]').click();await W(300);ok(/2/.test(v.querySelector(".ct-count b").textContent)&&d.querySelector(".confetti"),"+ counts; reaching the goal celebrates");

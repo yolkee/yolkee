@@ -32,7 +32,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));const ok=(c,m)=>{console.log((c?"ok
  const touch=(type,x)=>{const e=new w.Event(type,{bubbles:true}),at=[{clientX:x,clientY:300}];Object.defineProperty(e,"touches",{value:type==="touchend"?[]:at});Object.defineProperty(e,"changedTouches",{value:at});d.querySelector("#v-inbox").dispatchEvent(e);};
  ok(!d.querySelector("#drawerBtn")&&!d.querySelector("#navL button"),"no menu button: the top left is the page's");
  touch("touchstart",40);touch("touchend",220);await W(200);ok(d.querySelector("#drawer.open"),"swipe right: the drawer opens");
- const rows=[...d.querySelectorAll("#drawer .dr-list .dr-row")];ok(rows.length===w.eval("phoneRest().length")&&rows.length>=6,"drawer lists the other tabs: "+rows.map(r=>r.textContent).join(","));
+ const rows=[...d.querySelectorAll("#drawer .dr-list .dr-row")].filter(r=>r.id!=="drSpace");   // Create space is the way to make a space, not one of the tabsok(rows.length===w.eval("phoneRest().length")&&rows.length>=6,"drawer lists the other tabs: "+rows.map(r=>r.textContent).join(","));
  ok(!rows.filter(r=>!r.classList.contains("dr-chat")).some(r=>on.includes(r.getAttribute("href").slice(2))),"nothing doubled between bar and drawer");
  ok(["inbox","accounts","tasks"].every(k=>rows.some(r=>r.getAttribute("href")==="#/"+k))&&!rows.some(r=>/#\/(mac|more|memory)$/.test(r.getAttribute("href"))),"Inbox, Tasks and Accounts are in the drawer; no Browser on the phone, no More or Memory page");
  ok(rows[0]&&!/Notes/.test(rows[0].textContent),"Notes doesn't lead the drawer");

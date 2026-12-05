@@ -82,7 +82,9 @@ const ctIcon=(t,sz=29)=>`<span class="icon" style="background:${ctColor(t)};widt
 async function ctLoad(){try{const j=await api("/api/ctabs");CT.list=j.tabs||[];CT.icons=j.icons||{};CT.colors=j.colors||{};}catch{}ctNav();homePinsPaint();return CT.list;}
 function ctNav(){   // your tabs in the Mac's sidebar (and the iPhone drawer reads CT.list)
   const box=$("#navCustom");if(!box)return;
-  box.innerHTML=CT.list.length?`<div class="nav-gap"></div>`+CT.list.map(t=>`<a class="navrow ${location.hash==="#/t/"+t.id?"on":""}" href="#/t/${t.id}" data-nav="t-${t.id}">${I(CT.icons[t.icon]||"")}<span>${esc(t.title)}</span></a>`).join(""):"";
+  box.innerHTML=`<div class="nav-gap"></div>`+CT.list.map(t=>`<a class="navrow ${location.hash==="#/t/"+t.id?"on":""}" href="#/t/${t.id}" data-nav="t-${t.id}">${I(CT.icons[t.icon]||"")}<span>${esc(t.title)}</span></a>`).join("")
+    +`<a class="navrow" href="#" id="navSpace">${I('<path d="M12 5v14M5 12h14"/>')}<span>Create space</span></a>`;   // your spaces, then the way to make one
+  const ns=box.querySelector("#navSpace");if(ns)ns.onclick=e=>{e.preventDefault();ctNew(null);};
   if($("#drawer"))drawDrawer();}
 function ctBlockHTML(t,b,i,v,preview){const ttl=b.title?`<div class="ahs"><h2>${esc(b.title)}</h2></div>`:"";
   if(b.type==="ask"){const ask=q=>askChat(`About my "${t.title}" tab${t.about?` (${t.about})`:""}: ${q}`,q);   // the app's own ask bar
@@ -130,12 +132,12 @@ function ctNew(base){   // say it → see it → add it (with what it reads, in 
   const body=()=>`<div class="ct-new">
       ${draft?`<div class="ct-prev">${ctPageHTML(draft,[],true)}</div>
         <p class="ct-perm">${draft.reads.length?`This tab reads <b>${esc(draft.reads.map(r=>({health:"your health numbers",calendar:"your calendar",food:"your meals",goals:"your goals",mail:"your important emails",news:"your news briefing"})[r]).join(", "))}</b>. Nothing else, and nothing leaves your Mac.`:"This tab reads none of your data."}${draft.when?` On Home: ${CT_WHEN[draft.when]}.`:""}</p>`
-        :`<p class="ct-hint">${base?`What should change in “${esc(base.title)}”?`:"Describe the tab you want. For example: <i>a plant care tab with a daily watering checklist and notes</i>, or <i>track glasses of water and show my steps</i>."}</p>`}
-      <textarea id="ctText" rows="3" placeholder="${draft?"Change something…":"What should the tab do?"}" ${busy?"disabled":""}></textarea>
+        :`<p class="ct-hint">${base?`What should change in “${esc(base.title)}”?`:"Describe the space you want. For example: <i>a plant care space with a daily watering checklist and notes</i>, or <i>track glasses of water and show my steps</i>. You can change it into a small app later."}</p>`}
+      <textarea id="ctText" rows="3" placeholder="${draft?"Change something…":"What should the space do?"}" ${busy?"disabled":""}></textarea>
       ${err?`<p class="ct-err">${esc(err)}</p>`:""}
       <div class="cal-add" style="margin:10px 0 0">${busy?`<button class="pill-btn" disabled><i class="hr-spin"></i> Making it…</button>`
         :`<button class="pill-btn ${draft?"":"fill"}" id="ctMake">${draft?"Change It":"Make It"}</button>${draft?`<button class="pill-btn fill" id="ctAdd">${base?"Save":"Add Tab"}</button>`:""}`}</div></div>`;
-  sheet({title:base?"Change Tab":"New Tab",left:"Cancel",body:body(),onOpen:(sh,close)=>{
+  sheet({title:base?"Change Space":"New Space",left:"Cancel",body:body(),onOpen:(sh,close)=>{
     const draw=()=>{sh.querySelector(".sheet-body").innerHTML=body();bind();};
     const bind=()=>{const m=sh.querySelector("#ctMake");if(m)m.onclick=async()=>{const text=sh.querySelector("#ctText").value.trim();if(!text){sh.querySelector("#ctText").focus();return;}
         busy=true;err="";draw();try{const j=await post("/api/ctabs/draft",{text,base:draft||base||undefined});draft=j.tab;}catch(e){err=e.message;}busy=false;draw();};

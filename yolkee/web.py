@@ -759,13 +759,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         def still(n):
             log.warning("still waiting after %ss: %s %s", n, request.method, _log_path(request.path))
             if n >= 20:
-                try:
-                    import faulthandler
-                    with open(switches.home() / "freeze.log", "a") as fh:
-                        fh.write(f"\n=== {request.path} pending {n}s at {time.strftime('%H:%M:%S')} ===\n")
-                        faulthandler.dump_traceback(file=fh, all_threads=True)
-                except Exception:
-                    pass
+                from . import watchdog
+                watchdog.dump(f"{request.path} pending {n}s")
         timers = [] if request.path in ("/api/stream", "/api/chrome/live") or "/chunk" in request.path or request.path.startswith("/hook/") else \
             [loop.call_later(8, still, 8), loop.call_later(20, still, 20)]
         try:
