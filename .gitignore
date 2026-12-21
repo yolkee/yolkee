@@ -34,3 +34,4 @@ uploads/
 
 # installed by CI (npm install in .github/workflows/ci.yml), never committed
 node_modules/
+dist-release/

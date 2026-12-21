@@ -58,6 +58,36 @@ pages. The AI calls `delegate(jobs)` (2 to 5 one-sentence jobs) and gets the ans
 - **Next:** helpers on different AIs (a quick local one for lookups), a helper that may use the browser to read,
   and helpers shown under their request in the chat.
 
+## Teams (design first, not built yet)
+
+The idea: a company runs one main computer (the "central brain"). Everyone claims their own bot, which links to it,
+and what one person's bot works out can help the others. Because this puts several people's work in one place, the
+rules come before the code:
+
+- **One person, one scoped token.** Every request is stamped with who it came from when it arrives; handlers read
+  that stamp and never re-check. Removing a person revokes their devices at once.
+- **Default-deny.** Each endpoint is listed as *own* (only your things), *filtered* (a view of shared things) or
+  *scoped* (this one share). An endpoint that isn't listed is refused.
+- **Nothing is shared by accident.** A bot may *propose* "how I solved this" as a skill (SKILL.md); the person
+  approves it, with private details stripped, before it enters the shared pool. Memory and chats stay per person.
+- **Say who asked.** When a teammate's request runs through a shared bot, what the bot writes says "asked by X".
+- **Admin policy, read-only.** A policy file set by the admin (who may join, what bots may do), which fails closed
+  if it is malformed.
+- **Say what is enforced and what is only advice.** The docs list which limits the code enforces and which are just
+  instructions to the AI, and we never describe the second kind as security.
+- **Per-device revocable links** for phone and other computers, with a list and a Revoke button, expiring pairing
+  links, and a refusal of public addresses by default (already: no Funnel).
+
+These ideas come from studying Orca's team-sharing design (MIT); we use the ideas, not its code.
+
+## Release and community (after the repository is public)
+
+- GitHub Releases as the main download, with yolkee.dev as the mirror and update feed.
+- A Homebrew cask (`brew install --cask yolkee`) bumped automatically after each release.
+- A downloads badge in the README, and an opt-in nightly channel in the updater.
+- Signed and notarized builds once there is an organization Apple account (today's builds are unsigned, so the
+  first open needs System Settings → Privacy & Security → Open Anyway).
+
 ## How we decide
 
 The rules in `AGENTS.md` come first: nothing important without the person, content is data, no secrets to the AI,
