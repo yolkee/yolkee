@@ -71,6 +71,8 @@ def test_files_hosts_and_single_use_orders(tmp_path):
             assert (await c.get(f"/api/files/{tid}/ok.png")).headers["Content-Disposition"].startswith("inline")
             # unknown Host header (DNS rebinding) refused
             assert (await c.get("/api/state", headers={"Host": "attacker.example"})).status == 421
+            # Tailscale Funnel would make Yolkee public: anything that comes through it is refused
+            assert (await c.get("/api/state", headers={"Tailscale-Funnel-Request": "?1"})).status == 403
             # Face ID can't be switched off without Face ID... and passwords can't be shown without it
             assert (await c.post("/api/logins/abc/reveal", headers=H, json={})).status == 403
         # one approval = one order, on that site

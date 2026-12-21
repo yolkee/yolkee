@@ -64,14 +64,19 @@ misleading text. Read what you approve.
 ## 3. Who can reach your Mac
 
 - The service listens on `127.0.0.1:8787` only. It is never exposed to the internet. Tailscale Serve makes it
-  reachable inside your own tailnet over HTTPS. **Never use `tailscale funnel` with Yolkee.**
+  reachable inside your own tailnet over HTTPS. **Never use `tailscale funnel` with Yolkee:**
+  any request that arrives through Funnel is refused (403).
 - Every device pairs with a one-time code (QR or link, single use, expires in 10 minutes; the code inside a Home
   Screen app's start address lasts one hour). After that it holds an
   HttpOnly, SameSite=Strict session cookie for up to 90 days. You can see and remove devices in Settings.
 - Every change needs a custom request header (CSRF protection), and unknown Host headers are refused (DNS
-  rebinding protection).
-- Optional: set `TAILSCALE_LOGIN` so only your Tailscale identity is accepted.
-- There is no remote shell. The phone can only call Yolkee's own endpoints, never run arbitrary commands.
+  rebinding protection). The exceptions are paths that carry their own secret: the sign-in itself (JSON only),
+  `/node/*`, `/hook/*`, `/internal/*` (this Mac only), `/connect/callback` and the five-minute signed `/f/*` links.
+- Optional: set `TAILSCALE_LOGIN` so only your Tailscale identity is accepted. **Without it, any device on your
+  tailnet, including devices shared into it, can reach the sign-in page**; they are still held back by the one-time
+  code. Set it if you share your tailnet with anyone.
+- There is no remote shell on the Mac itself. The phone can only call Yolkee's own endpoints. (Other computers you
+  join as nodes can run commands only if you turn that on, and each one asks for approval; see the node section.)
 
 ## 4. Face ID and remote control
 
@@ -197,8 +202,10 @@ There is no telemetry.
 
 ## 8. Updates
 
-Releases can be signed with the publisher's Ed25519 key. The app installs an update only if its signature matches
-the public key built into it, it was downloaded over HTTPS, and the zip's SHA-256 matches. Keep the private signing
+Updates are refused unless they are signed with the publisher's Ed25519 key. The app installs one only if the
+signature matches the public key built into it, it was downloaded over HTTPS (a redirect to HTTP is refused), the
+zip's SHA-256 matches, the new app's code signature verifies, and it is newer than the installed version (no
+rollback). Keep the private signing
 key offline; it's never stored in this repository.
 
 ## Security review (October 2026)

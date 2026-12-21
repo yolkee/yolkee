@@ -139,6 +139,8 @@ def install(info: dict, log=lambda m: None) -> None:
         new = next((tmp / "x").glob("**/Yolkee.app"), None)
         if not new:
             raise RuntimeError("The download didn't contain Yolkee.")
+        if subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(new)], capture_output=True).returncode:
+            raise RuntimeError("The new Yolkee's code signature is broken. Nothing was changed.")
         subprocess.run(["/usr/bin/xattr", "-dr", "com.apple.quarantine", str(new)], capture_output=True)
         old = app.with_name("Yolkee (old).app")
         shutil.rmtree(old, ignore_errors=True)

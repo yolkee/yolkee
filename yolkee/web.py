@@ -715,6 +715,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
 
     @web.middleware
     async def security_mw(self, request: web.Request, handler):
+        if "Tailscale-Funnel-Request" in request.headers:   # Funnel makes a port public: never serve it that way
+            return web.json_response({"error": "Yolkee is private to your Tailscale network, not the public internet."}, status=403)
         if not self.host_ok(request):
             return web.json_response({"error": "Unknown host"}, status=421)
         ts_user = request.headers.get("Tailscale-User-Login")

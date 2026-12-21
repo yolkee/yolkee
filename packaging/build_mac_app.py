@@ -100,9 +100,11 @@ def build() -> Path:
     if head:
         (res / "app" / "SOURCE_HEAD").write_text(head + "\n")
     feed = os.environ.get("YOLKEE_UPDATE_FEED", "")       # e.g. https://yoursite.com/yolkee/latest.json
+    key = signing_key()
+    if feed and not key:                                 # a feed without a key ships an app that can never update
+        raise SystemExit("YOLKEE_UPDATE_FEED is set but YOLKEE_SIGNING_KEY isn't: updates must be signed (packaging/make_signing_key.py).")
     if feed:
         (res / "app" / "UPDATE_FEED").write_text(feed + "\n")
-    key = signing_key()
     if key:                                              # updates are accepted only when signed with this key
         import base64
         from cryptography.hazmat.primitives import serialization

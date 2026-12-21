@@ -88,3 +88,14 @@ def test_a_signed_update_reaches_install_as_it_was_signed(tmp_path, monkeypatch)
         raise AssertionError("installed a forged update")
     except RuntimeError as e:
         assert "isn't signed" in str(e)
+
+
+def test_build_refuses_a_feed_without_a_signing_key(monkeypatch):
+    import pytest
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packaging"))
+    import build_mac_app
+    monkeypatch.setenv("YOLKEE_UPDATE_FEED", "https://example.com/latest.json")
+    monkeypatch.delenv("YOLKEE_SIGNING_KEY", raising=False)
+    assert build_mac_app.signing_key() is None
+    src = Path(build_mac_app.__file__).read_text()
+    assert "YOLKEE_UPDATE_FEED is set but YOLKEE_SIGNING_KEY isn't" in src
