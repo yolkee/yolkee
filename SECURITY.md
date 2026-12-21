@@ -238,9 +238,9 @@ pass the Mac's security headers on.
 
 ## Known limits
 
-- Current releases are ad-hoc signed, not signed with an Apple Developer ID or notarized, so macOS asks once before the first
-  open (Privacy & Security → Open Anyway), or you can install from Terminal with `curl -fsSL https://yolkee.dev/install.sh | bash`,
-  which checks the download against the signed update feed's checksum. Developer ID signing and notarization are planned.
+- Releases are signed with the maintainer's Apple Developer ID and notarized by Apple. A build you make yourself without one is
+  ad-hoc signed and needs Privacy & Security → Open Anyway the first time. `curl -fsSL https://yolkee.dev/install.sh | bash`
+  checks the download against the signed update feed's checksum.
 - Prompt injection can't be ruled out completely (section 2). Approvals are the real protection, so read them.
 - Anyone who can use your unlocked Mac can use Yolkee on it.
 - Your AI provider sees what you send it. Pick one you trust, or use a local model.
@@ -253,8 +253,8 @@ pass the Mac's security headers on.
   device without it isn't locked for everyday pages. The iPhone app (ios/) unlocks with Face ID through a key kept
   behind Face ID on the phone.
 - Pages your phone kept for when the Mac is off open without Face ID while the Mac can't be reached.
-- The disk image isn't notarized yet. Updates are checked by Yolkee's own Ed25519 signature, a checksum and the new app's code
-  seal instead (section 8).
+- The disk image is notarized and stapled. Updates are checked as well by Yolkee's own Ed25519 signature, a checksum and the
+  new app's code seal (section 8).
 - Yolkee's own web checks resolve an address, then fetch it; a host that changes its DNS in between isn't caught.
 - Purchase and send buttons are recognised by their labels (mostly English). Approvals by total are the backstop.
 

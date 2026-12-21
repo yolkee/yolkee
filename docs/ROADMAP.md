@@ -85,8 +85,8 @@ These ideas come from studying Orca's team-sharing design (MIT); we use the idea
 - GitHub Releases as the main download, with yolkee.dev as the mirror and update feed.
 - A Homebrew cask (`brew install --cask yolkee`) bumped automatically after each release.
 - A downloads badge in the README, and an opt-in nightly channel in the updater.
-- Signed and notarized builds once there is an organization Apple account (today's builds are unsigned, so the
-  first open needs System Settings → Privacy & Security → Open Anyway).
+- Signing under an organization Apple account (today's builds are signed and notarized with the maintainer's own
+  Developer ID).
 
 ## How we decide
 

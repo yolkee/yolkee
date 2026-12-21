@@ -9,6 +9,8 @@
    For a release, `python3 packaging/release_colors.py` builds one of each colour instead (the website hands out the
    colour you picked: `Yolkee-pink.dmg`, …; Rainbow is `Yolkee.dmg`), each with its own update feed `latest-<colour>.json`
    so a pink Yolkee updates to a pink one. Upload everything in `dist-release/` (each colour's build clears `dist/`).
+   With a Developer ID and `YOLKEE_NOTARY_PROFILE` (and `YOLKEE_NOTARY_KEYCHAIN` when the profile lives in its own keychain
+   file, e.g. for a session without a screen), the same command signs, notarizes and staples every disk image.
    Without a Developer ID, set `YOLKEE_SIGN_ID=-`: every program and the app are sealed with an ad-hoc signature (no
    name or Team ID inside), and the first open needs System Settings → Privacy & Security → Open Anyway. Don't use
    `--unsigned`: it leaves the app with no seal, and the updater's code-signature check would refuse every update.

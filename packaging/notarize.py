@@ -6,6 +6,7 @@ Off until two things are set on the Mac that builds the release (nothing secret 
 
     YOLKEE_SIGN_ID         the certificate's name, e.g. "Developer ID Application: Your Name (TEAMID1234)"
                            (security find-identity -v -p codesigning lists it once it's in your keychain)
+    YOLKEE_NOTARY_KEYCHAIN (optional) the keychain file that holds that profile, if not the login keychain
     YOLKEE_NOTARY_PROFILE  a notarytool keychain profile, made once with
                            xcrun notarytool store-credentials yolkee-notary --apple-id you@example.com --team-id TEAMID1234
                            (it asks for an app-specific password from appleid.apple.com)
@@ -29,6 +30,13 @@ def identity() -> str:
 
 def profile() -> str:
     return os.environ.get("YOLKEE_NOTARY_PROFILE", "").strip()
+
+
+def _kc() -> list[str]:
+    """A separate keychain file for the notary profile (YOLKEE_NOTARY_KEYCHAIN), when the login keychain can't be
+    written from where the build runs (a terminal session without a screen)."""
+    kc = os.environ.get("YOLKEE_NOTARY_KEYCHAIN", "").strip()
+    return ["--keychain", kc] if kc else []
 
 
 def _run(cmd: list[str]) -> None:
@@ -68,14 +76,14 @@ def _submit(dmg: Path, prof: str) -> None:
     """Send it and wait. notarytool exits 0 even when Apple says no, so read the answer, and Apple's reasons if no."""
     import json
     print("  $ xcrun notarytool submit", dmg.name, "(a few minutes)")
-    r = subprocess.run(["xcrun", "notarytool", "submit", str(dmg), "--keychain-profile", prof, "--wait",
+    r = subprocess.run(["xcrun", "notarytool", "submit", str(dmg), "--keychain-profile", prof, *_kc(), "--wait",
                         "--output-format", "json"], capture_output=True, text=True)
     try:
         ans = json.loads(r.stdout)
     except ValueError:
         raise RuntimeError(f"notarytool: {r.stderr.strip() or r.stdout.strip()}")
     if ans.get("status") != "Accepted":
-        log = subprocess.run(["xcrun", "notarytool", "log", ans.get("id", ""), "--keychain-profile", prof],
+        log = subprocess.run(["xcrun", "notarytool", "log", ans.get("id", ""), "--keychain-profile", prof, *_kc()],
                              capture_output=True, text=True).stdout
         try:
             why = "; ".join(f"{i.get('path')}: {i.get('message')}" for i in json.loads(log).get("issues") or [])
