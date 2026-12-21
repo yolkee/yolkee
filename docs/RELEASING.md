@@ -9,8 +9,9 @@
    For a release, `python3 packaging/release_colors.py` builds one of each colour instead (the website hands out the
    colour you picked: `Yolkee-pink.dmg`, …; Rainbow is `Yolkee.dmg`), each with its own update feed `latest-<colour>.json`
    so a pink Yolkee updates to a pink one. Upload everything in `dist-release/` (each colour's build clears `dist/`).
-   Without a Developer ID, pass `--unsigned`: the build is ad-hoc signed (no name or Team ID inside), and the first
-   open needs System Settings → Privacy & Security → Open Anyway.
+   Without a Developer ID, set `YOLKEE_SIGN_ID=-`: every program and the app are sealed with an ad-hoc signature (no
+   name or Team ID inside), and the first open needs System Settings → Privacy & Security → Open Anyway. Don't use
+   `--unsigned`: it leaves the app with no seal, and the updater's code-signature check would refuse every update.
    With a Developer ID set up (below), this also signs the app, has Apple notarize the disk image and staples the
    ticket, so a download opens with one click. Without it you get an ad-hoc signed build (fine for testing).
 3. Sign the update with your offline key. Yolkee installs an update only if the signature matches the public key
