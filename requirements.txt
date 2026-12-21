@@ -1,5 +1,5 @@
 python-telegram-bot>=21.6,<23
-mcp>=1.2,<2
+mcp>=2.3.0,<3
 aiohttp>=3.9,<4
 qrcode>=7.4
 certifi>=2024.2
