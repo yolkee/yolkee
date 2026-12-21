@@ -30,6 +30,7 @@ async function loadSettings(){
   try{ [S.setup,S.ai,S.dev,S.perms]=await Promise.all([api("/api/setup"),api("/api/ai"),api("/api/devices"),api("/api/perms").catch(()=>null),PUSH.refresh()]); S.here=S.dev.here;
     store.set("yolkee.settings",JSON.stringify([S.setup,S.ai,S.dev,S.perms])); if($("#setBox"))renderSettings(); loadState();
     api("/api/macs").then(m=>{const had=(S.macs?.mains||[]).length;S.macs=m;if((m.mains||[]).length!==had&&$("#setBox"))renderSettings();}).catch(()=>{});   // another main Mac? say so
+    api("/api/tailscale/lock").then(t=>{const was=JSON.stringify(S.tslock||{});S.tslock=t;if(JSON.stringify(t)!==was&&$("#setBox"))renderSettings();}).catch(()=>{});
     api("/api/nodes").then(n=>{const was=JSON.stringify(S.nodes||[]);S.nodes=n.nodes||[];if(JSON.stringify(S.nodes)!==was&&$("#setBox"))renderSettings();}).catch(()=>{}); }   // computers that share files: listed under Devices
   catch(e){el.innerHTML=`${failHTML(e)}`;failBind(el,()=>loadSettings());}
 }
@@ -216,6 +217,7 @@ function renderSettings(){
         ${(S.nodes||[]).map(n=>nodeCanShow(n)
           ?`<div class="row tap devrow" data-node="${esc(n.id)}" role="button">${ico("mac")}<span class="txt"><b>${esc(n.name)}</b><small>${esc(nodeFact(n))}</small></span><button class="pill-btn" data-nshow="${esc(n.id)}">Show Screen</button></div>`
           :`<button class="row tap devrow" data-node="${esc(n.id)}">${ico("mac")}<span class="txt"><b>${esc(n.name)}</b><small>${esc(nodeFact(n))}</small></span>${CHEV}</button>`).join("")}
+        ${D.here&&linkDone&&S.tslock?.available?`<div class="row">${ico("link")}<span class="txt"><b>Only my Tailscale account</b><small>${S.tslock.env?"Set by TAILSCALE_LOGIN":S.tslock.on?`Only ${esc(S.tslock.login)} can open Yolkee, even if someone shares a device into your Tailscale`:"Anyone on your Tailscale network can open the sign-in page. Turn this on if you share it."}</small></span>${SW("ts:lock",S.tslock.on||S.tslock.env,S.tslock.env)}</div>`:""}
         ${linkDone?`<button class="row tap add-row" id="addDevice"><span class="txt"><b style="color:var(--tint)">Add a Device…</b></span>${CHEV}</button>`:""}
       </div></div>
 
@@ -459,6 +461,7 @@ async function localAiSheet(keys){
     }});
 }
 async function flip(name,on,box){
+  if(name==="ts:lock"){try{S.tslock=await post("/api/tailscale/lock",{on});}catch(e){box.checked=!on;toast(e.message);}return;}
   if(name==="dev:loc") return LOC.set(on,box);
   if(name==="dev:push") return PUSH.set(on,box);
   if(name==="dev:face") return FACE.set(on,box);

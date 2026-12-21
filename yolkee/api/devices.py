@@ -21,7 +21,27 @@ class DeviceRoutes:
     async def macs_view(self, request: web.Request) -> web.Response:
         """This Mac's part (main, window, new), the main Mac if it's a window, and your other Macs with Yolkee."""
         from .. import macs
-        return web.json_response({**await asyncio.to_thread(macs.view, self.core.db), "here": self.on_mac(request)})
+        force = request.query.get("fresh") == "1"                 # "Check again" after installing or signing in to Tailscale
+        return web.json_response({**await asyncio.to_thread(macs.view, self.core.db, force), "here": self.on_mac(request)})
+
+    async def tailscale_lock_view(self, request: web.Request) -> web.Response:
+        """Whether only your own Tailscale account may open Yolkee, and which account that is."""
+        from .. import macs, switches
+        login = await asyncio.to_thread(macs.self_login)
+        return web.json_response({"on": bool(switches.get("tailscale_lock")), "login": login, "available": bool(login),
+                                  "env": bool(self.cfg.tailscale_login), "here": self.on_mac(request)})
+
+    async def tailscale_lock_set(self, request: web.Request) -> web.Response:
+        """Only on this Mac itself: a phone or another computer can't change who may reach the main Mac."""
+        from .. import macs, switches
+        if not self.on_mac(request):
+            return web.json_response({"error": "Change this on the Mac itself."}, status=403)
+        on = bool((await request.json()).get("on"))
+        if on and not await asyncio.to_thread(macs.self_login):
+            return web.json_response({"error": "Sign in to Tailscale on this Mac first."}, status=400)
+        switches.put("tailscale_lock", on)
+        self._ts_login_at = 0.0                                    # the next request sees the new rule
+        return await self.tailscale_lock_view(request)
 
     async def macs_window(self, request: web.Request) -> web.Response:
         """On this Mac only, before it's set up: open the main Mac's Yolkee from now on."""

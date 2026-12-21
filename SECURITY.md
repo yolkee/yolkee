@@ -72,9 +72,13 @@ misleading text. Read what you approve.
 - Every change needs a custom request header (CSRF protection), and unknown Host headers are refused (DNS
   rebinding protection). The exceptions are paths that carry their own secret: the sign-in itself (JSON only),
   `/node/*`, `/hook/*`, `/internal/*` (this Mac only), `/connect/callback` and the five-minute signed `/f/*` links.
-- Optional: set `TAILSCALE_LOGIN` so only your Tailscale identity is accepted. **Without it, any device on your
-  tailnet, including devices shared into it, can reach the sign-in page**; they are still held back by the one-time
-  code. Set it if you share your tailnet with anyone.
+- Optional, and worth turning on if you share your tailnet with anyone: **Settings → Devices → Only my Tailscale account**
+  (or `TAILSCALE_LOGIN`). Then only devices signed in to your own Tailscale account are accepted; devices shared into
+  your tailnet are refused before they see the sign-in page. It can only be switched on or off on the main Mac itself.
+  **Without it, any device on your tailnet, including devices shared into it, can reach the sign-in page**; they are
+  still held back by the one-time code. Switched on while Tailscale has no account, nobody gets in from outside.
+- A new computer that can't find your main Mac asks "Already use Yolkee on another computer?" instead of quietly setting
+  itself up as a second main Mac, and walks you through installing Tailscale and signing in.
 - There is no remote shell on the Mac itself. The phone can only call Yolkee's own endpoints. (Other computers you
   join as nodes can run commands only if you turn that on, and each one asks for approval; see the node section.)
 

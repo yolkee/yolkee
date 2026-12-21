@@ -50,6 +50,26 @@ function windowDraw(M){const el=$("#v-start");el.hidden=false;const m=M.main||{}
       <button class="linkbtn" id="wnOwn">Set up this Mac as its own instead</button></div>`;
   $("#wnOwn").onclick=async()=>{if(!confirm(`Set up this Mac as its own Yolkee? Then two Macs would each read your mail. Usually one main Mac is best.`))return;
     try{await post("/api/macs/own",{});S.st.mac_role="new";ST.macs=undefined;ST.own=true;startGo(0);}catch(e){toast(e.message);}};}
+// Nothing found on Tailscale. Don't quietly become a second main Mac: ask, then help this Mac reach the main one.
+function connectAsk(M){
+  startShell("",{mascot:"happy",title:"Already use Yolkee on another computer?",
+    sub:"Then this one just opens it: the same chats and memory, nothing copied. If this is your first, set it up here.",primary:"Yes, connect to it",skip:false});
+  $(".st-foot").insertAdjacentHTML("beforeend",'<button class="linkbtn" id="cnNo">No, this is my first Yolkee</button>');
+  $("#cnNo").onclick=()=>{ST.own=true;startDraw();};
+  $("#stGo").onclick=()=>connectHelp(M);}
+function connectHelp(M,msg){const T=M.tailscale||{};
+  const s=!T.installed?["Install Tailscale","It's free. It's how your own computers find each other, privately."]
+    :!T.running?["Open Tailscale and sign in","Use the same account as on your main Mac."]
+    :["Your main Mac isn't visible yet","Is it on and awake, and signed in to the same Tailscale account?"];
+  startShell(`<div class="section"><div class="list"><div class="row"><span class="txt"><b>${esc(s[0])}</b><small>${esc(s[1])}</small></span></div></div>
+    ${!T.installed?'<p class="st-note"><a href="https://tailscale.com/download" target="_blank" rel="noopener">Get Tailscale</a>, sign in, then tap Check again.</p>':""}</div>`,
+    {mascot:T.running?"sleep":"idle",title:"Connect to your main Yolkee",sub:"Your main Mac and this one need the same Tailscale account.",primary:"Check again",skip:false});
+  if(msg)$("#stMsg").textContent=msg;
+  $(".st-foot").insertAdjacentHTML("beforeend",'<button class="linkbtn" id="cnOwn">Set up this Mac as its own instead</button>');
+  $("#cnOwn").onclick=()=>{ST.own=true;startDraw();};
+  $("#stGo").onclick=async()=>{$("#stGo").disabled=true;
+    try{const M2=await api("/api/macs?fresh=1");ST.macs=M2;if((M2.mains||[])[0]){startDraw();return;}connectHelp(M2,"Not found yet. Check that your main Mac is on and awake.");}
+    catch(e){$("#stGo").disabled=false;$("#stMsg").textContent=e.message;}};}
 async function startDraw(){
   const step=ST.steps[ST.i], el=$("#v-start"); el.hidden=false;
   const P=S.start||{};
@@ -64,6 +84,7 @@ async function startDraw(){
       $("#stGo").onclick=async()=>{$("#stGo").disabled=true;try{const j=await post("/api/macs/window",{url:m.url});S.st.mac_role="window";ST.macs={...M,role:"window",main:j.main};windowDraw(ST.macs);}
         catch(e){$("#stGo").disabled=false;$("#stMsg").textContent=e.message;}};
       return;}}
+  if(step==="hello"&&!ST.own){const M=ST.macs;if(M&&M.here&&M.role==="new"&&!(M.mains||[])[0]&&M.tailscale)return connectAsk(M);}
   if(step==="hello"){
     startShell(`<input class="st-name" id="stYou" placeholder="Your name" autocomplete="given-name" value="${esc(P.name||S.youName||"")}">`,
       {mascot:"happy",title:`Hi, I'm ${P.agent||name()}`,sub:"What should I call you?",skip:false});

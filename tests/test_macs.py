@@ -26,7 +26,7 @@ def test_only_your_own_macs_that_are_on(home):
 
 
 def test_finding_the_main_mac_and_becoming_a_window(home, monkeypatch):
-    monkeypatch.setattr(macs, "_ts_status", lambda: ST)
+    monkeypatch.setattr(macs, "_ts_status", lambda max_age=0: ST)
     monkeypatch.setattr(macs, "_ping", lambda dns: {"role": "main", "mac": "Mac Studio"})
     monkeypatch.setattr(start, "done", lambda db: False)
     v = macs.view(None)

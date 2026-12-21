@@ -125,6 +125,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         r.add_post("/api/switch", self.flip)
         r.add_get("/api/devices", self.devices)
         r.add_get("/api/macs", self.macs_view)
+        r.add_get("/api/tailscale/lock", self.tailscale_lock_view)
+        r.add_post("/api/tailscale/lock", self.tailscale_lock_set)
         r.add_post("/api/macs/window", self.macs_window)
         r.add_post("/api/macs/own", self.macs_own)
         r.add_get("/api/perms", self.perms_status)
@@ -663,6 +665,23 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
                     cache.pop(kk, None)
             cache.pop(k, None)
 
+    _ts_login_at = 0.0
+    _ts_login_v = ""
+
+    def ts_login(self) -> str:
+        """The one Tailscale account allowed in, or "" for any device on your network. TAILSCALE_LOGIN wins; otherwise
+        the "Only my Tailscale account" switch uses the account this Mac is signed in to. Switched on but not signed in
+        to Tailscale: nobody gets in from outside (the Mac itself always can)."""
+        if self.cfg.tailscale_login:
+            return self.cfg.tailscale_login
+        if not switches.get("tailscale_lock"):
+            return ""
+        if time.time() - self._ts_login_at > 60:
+            from . import macs
+            self._ts_login_v = macs.self_login() or "-no-tailscale-account-"
+            self._ts_login_at = time.time()
+        return self._ts_login_v
+
     def _idle(self) -> bool:
         """Nothing is running or waiting for you: the only time Yolkee may restart itself."""
         return not any(r["status"] in ("queued", "running", "awaiting_approval") for r in self.core.db.recent_tasks(50))
@@ -745,7 +764,8 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         if not self.host_ok(request):
             return web.json_response({"error": "Unknown host"}, status=421)
         ts_user = request.headers.get("Tailscale-User-Login")
-        if self.cfg.tailscale_login and not self.on_mac(request) and (not ts_user or ts_user.lower() != self.cfg.tailscale_login.lower()):
+        only = self.ts_login()
+        if only and not self.on_mac(request) and (not ts_user or ts_user.lower() != only.lower()):
             return web.json_response({"error": "This Tailscale account isn't allowed."}, status=403)
         if request.path == "/chrome/link":                 # the Yolkee extension in your Chrome (checks its key itself)
             if request.remote not in ("127.0.0.1", "::1") or "X-Forwarded-For" in request.headers or \

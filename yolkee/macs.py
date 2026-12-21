@@ -51,16 +51,41 @@ def model() -> str:
     return drive.model()
 
 
-def _ts_status() -> dict:
+_ts_cache: dict = {"at": 0.0, "st": {}}
+
+
+def _ts_status(max_age: float = 0) -> dict:
+    """Tailscale's own view of your devices. max_age: a copy up to that many seconds old is fine."""
     from . import setup_check
     ts = setup_check.tailscale_bin()
     if not ts:
         return {}
+    if max_age and time.time() - _ts_cache["at"] < max_age:
+        return _ts_cache["st"]
     try:
         out = subprocess.run([ts, "status", "--json"], capture_output=True, text=True, timeout=8).stdout
-        return json.loads(out[out.index("{"):]) if "{" in out else {}
+        st = json.loads(out[out.index("{"):]) if "{" in out else {}
     except (OSError, subprocess.SubprocessError, ValueError):
-        return {}
+        st = {}
+    _ts_cache.update(at=time.time(), st=st)
+    return st
+
+
+def self_login(st: dict | None = None) -> str:
+    """The Tailscale account this Mac is signed in to (its login name), or "" if Tailscale is off or signed out."""
+    st = _ts_status(max_age=60) if st is None else st
+    uid = (st.get("Self") or {}).get("UserID")
+    user = (st.get("User") or {}).get(str(uid)) or {}
+    return str(user.get("LoginName") or "")
+
+
+def tailscale(st: dict | None = None) -> dict:
+    """For the first-run page: is Tailscale here, and is it signed in and running? {"installed", "running"}"""
+    from . import setup_check
+    if not setup_check.tailscale_bin():
+        return {"installed": False, "running": False}
+    st = _ts_status(max_age=10) if st is None else st
+    return {"installed": True, "running": st.get("BackendState") == "Running"}
 
 
 def peers(st: dict | None = None) -> list[dict]:
@@ -119,10 +144,10 @@ def stop_window() -> None:
     _path().unlink(missing_ok=True)
 
 
-def view(db) -> dict:
-    """For the page: what this Mac is, the main Mac if it's a window, and your other Macs."""
+def view(db, force: bool = False) -> dict:
+    """For the page: what this Mac is, the main Mac if it's a window, your other Macs, and whether Tailscale is ready."""
     r = role(db)
-    out = {"role": r, "mac": model(), "others": find()}
+    out = {"role": r, "mac": model(), "others": find(force), "tailscale": tailscale()}
     if r == "window":
         rf = role_file()
         out["main"] = {"url": rf["main_url"], "name": rf.get("main_name", ""),
