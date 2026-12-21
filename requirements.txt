@@ -7,7 +7,7 @@ pillow>=10
 cryptography>=42,<49        # 49+ has no wheels for Intel Macs
 opencc-python-reimplemented>=0.1.7
 pyobjc-framework-EventKit>=10; sys_platform == "darwin"
-pyobjc-framework-Security>=10; sys_platform == "darwin"
+pyobjc-framework-Security>=13.1; sys_platform == "darwin"
 pyobjc-framework-Contacts>=10; sys_platform == "darwin"
 pyobjc-framework-LocalAuthentication>=10; sys_platform == "darwin"
 pyobjc-framework-MapKit>=10; sys_platform == "darwin"
