@@ -538,6 +538,7 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
         self._later(5, lambda: (self.money_loop()))
         self._later(8, lambda: (self._otp_watch()))
         self._later(60, lambda: (self._dev_auto()))
+        self._later(120, lambda: (self._update_loop()))
         from . import evals as _evals                      # test the model on this Mac when idle, once per model
         self._later(33, lambda: (_evals.loop(self.core)))
         from . import practice as _practice                # …and let it practise on real requests, doing nothing
@@ -661,6 +662,30 @@ class WebFrontend(PrefsRoutes, TaskRoutes, SetupRoutes, LiveRoutes, DevRoutes, M
                 for kk in [x for x in cache if x.startswith(k[:-1])]:
                     cache.pop(kk, None)
             cache.pop(k, None)
+
+    def _idle(self) -> bool:
+        """Nothing is running or waiting for you: the only time Yolkee may restart itself."""
+        return not any(r["status"] in ("queued", "running", "awaiting_approval") for r in self.core.db.recent_tasks(50))
+
+    async def _update_loop(self) -> None:
+        """Look for a new version every few hours (not only when a window is open). In Automatic mode, install it when
+        nothing is running; otherwise the Updates row and a dot on the tab tell you, and you tap."""
+        from . import updater
+        while True:
+            wait = 6 * 3600
+            try:
+                if updater.mode() != "off" and updater.feed_url():
+                    info = await asyncio.to_thread(updater.check)
+                    if info["available"] and updater.mode() == "auto":
+                        if self._idle():
+                            log.info("installing Yolkee %s", info["latest"])
+                            await asyncio.to_thread(updater.install, info, lambda m: None)
+                            return
+                        wait = 1800                                  # busy: try again soon
+            except Exception as e:
+                log.info("update check: %s", e)
+                wait = 1800
+            await asyncio.sleep(wait)
 
     def _later(self, delay: float, make) -> None:
         """Start a background job `delay` seconds after setup is finished. Until then nothing touches Mail, Calendar,

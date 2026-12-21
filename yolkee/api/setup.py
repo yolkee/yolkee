@@ -252,7 +252,7 @@ class SetupRoutes:
     async def update_check(self, request: web.Request) -> web.Response:
         from .. import updater
         try:
-            info = await asyncio.to_thread(updater.check)
+            info = await asyncio.to_thread(updater.check, request.query.get("now") == "1")   # now=1: you asked, skip the waiting period
         except Exception as e:
             return web.json_response({"current": updater.current(), "error": "Couldn't check for updates right now.",
                                       "configured": bool(updater.feed_url())})

@@ -45,10 +45,44 @@ class _HttpsOnly(urllib.request.HTTPRedirectHandler):
 _open = urllib.request.build_opener(_HttpsOnly).open
 
 
+BASE_FIELDS = ("version", "url", "sha256", "notes")
+SIGNED_EXTRAS = ("released", "min_version", "min_macos", "channel")   # covered by the signature when the feed has them
+
+
 def payload_bytes(info: dict) -> bytes:
-    """What the release signature covers."""
-    return json.dumps({k: info.get(k, "") for k in ("version", "url", "sha256", "notes")},
-                      sort_keys=True, separators=(",", ":")).encode()
+    """What the release signature covers. A field that was signed can't be removed or changed without breaking it."""
+    d = {k: info.get(k, "") for k in BASE_FIELDS}
+    d.update({k: str(info[k]) for k in SIGNED_EXTRAS if k in info})
+    return json.dumps(d, sort_keys=True, separators=(",", ":")).encode()
+
+
+def mode() -> str:
+    """off: never check on its own. notify (default): look now and then, tell you, you tap. auto: install when idle."""
+    from . import switches
+    m = switches.get("update_mode")
+    return m if m in ("off", "notify", "auto") else "notify"
+
+
+def delay_days() -> int:
+    """A release must have been public this many days before it's offered (0 = at once). A required update ignores it."""
+    from . import switches
+    try:
+        return max(0, min(30, int(switches.get("update_delay_days") or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def macos() -> str:
+    import platform
+    return platform.mac_ver()[0] or "99"
+
+
+def _when(s: str) -> float:
+    from datetime import datetime, timezone
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00")).astimezone(timezone.utc).timestamp()
+    except ValueError:
+        return 0.0
 
 
 def verify(info: dict) -> bool:
@@ -94,8 +128,10 @@ def _stage() -> str:
     return str(d)
 
 
-def check() -> dict:
-    out = {"current": current(), "latest": None, "available": False, "notes": "",
+def check(ignore_delay: bool = False) -> dict:
+    """ignore_delay: you asked for it yourself (Settings → Updates), so the waiting period doesn't apply."""
+    out = {"current": current(), "latest": None, "available": False, "notes": "", "delayed": False, "required": False,
+           "unsupported": False, "mode": mode(), "delay_days": delay_days(),
            "configured": bool(feed_url() and public_key())}
     if not out["configured"]:
         return out
@@ -107,7 +143,15 @@ def check() -> dict:
         raise RuntimeError("The update isn't signed by Yolkee's publisher, so it was ignored.")
     out.update(latest=str(info.get("version", "")), notes=str(info.get("notes", ""))[:1000],
                url=str(info.get("url", "")), sha256=str(info.get("sha256", "")).lower(), signed=info)   # as it was signed
-    out["available"] = bool(out["latest"]) and out["current"] != "dev" and _v(out["latest"]) > _v(out["current"])
+    newer = bool(out["latest"]) and out["current"] != "dev" and _v(out["latest"]) > _v(out["current"])
+    minv, minmac = str(info.get("min_version", "")), str(info.get("min_macos", ""))
+    out["required"] = bool(newer and minv and _v(out["current"]) < _v(minv))      # an old build that must update
+    out["unsupported"] = bool(newer and minmac and _v(macos()) < _v(minmac))     # this Mac is too old: keep this build
+    out["min_macos"] = minmac
+    due = _when(info.get("released", "")) + out["delay_days"] * 86400
+    out["delayed"] = bool(newer and not ignore_delay and not out["required"] and due > time.time())
+    out["available_at"] = due if out["delayed"] else 0
+    out["available"] = newer and not out["delayed"] and not out["unsupported"]
     return out
 
 
@@ -122,6 +166,8 @@ def install(info: dict, log=lambda m: None) -> None:
         raise RuntimeError("The update isn't signed by Yolkee's publisher. Nothing was changed.")
     if not app.is_dir() or app.suffix != ".app":
         raise RuntimeError("Couldn't find Yolkee in Applications.")
+    if info.get("min_macos") and _v(macos()) < _v(str(info["min_macos"])):
+        raise RuntimeError(f"This update needs macOS {info['min_macos']} or newer. Nothing was changed.")
     tmp = Path(tempfile.mkdtemp(prefix="yolkee-update-", dir=_stage()))   # where nothing sandboxed can reach it
     try:
         log("Downloading…")

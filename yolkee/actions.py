@@ -476,7 +476,7 @@ class Actions:
     # ------------------------------------------------------------------ updates
     async def do_update(self, job: Job, _):
         from . import updater
-        info = await asyncio.to_thread(updater.check)
+        info = await asyncio.to_thread(updater.check, True)       # you tapped Update Now: no waiting period
         if not info["available"]:
             job.message = "You're up to date."
             return

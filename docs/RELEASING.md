@@ -8,11 +8,28 @@
    ```
    For a release, `python3 packaging/release_colors.py` builds one of each colour instead (the website hands out the
    colour you picked: `Yolkee-pink.dmg`, …; Rainbow is `Yolkee.dmg`), each with its own update feed `latest-<colour>.json`
-   so a pink Yolkee updates to a pink one. Upload everything in `dist/`.
+   so a pink Yolkee updates to a pink one. Upload everything in `dist-release/` (each colour's build clears `dist/`).
+   Without a Developer ID, pass `--unsigned`: the build is ad-hoc signed (no name or Team ID inside), and the first
+   open needs System Settings → Privacy & Security → Open Anyway.
    With a Developer ID set up (below), this also signs the app, has Apple notarize the disk image and staples the
    ticket, so a download opens with one click. Without it you get an ad-hoc signed build (fine for testing).
 3. Sign the update with your offline key. Yolkee installs an update only if the signature matches the public key
    built into it, it came over HTTPS, and the checksum matches.
+   Build with `YOLKEE_SIGNING_KEY` (an Ed25519 key kept outside every repository; a build with an update feed but no
+   key stops), `YOLKEE_UPDATE_FEED` and `YOLKEE_DOWNLOAD_URL`. Each feed also carries, all inside the signature:
+   `released` (the time of the build), `min_macos` (a Mac older than this keeps its current version) and `channel`.
+   Set `YOLKEE_MIN_VERSION` to make older builds update (a security fix): it skips every waiting period.
+
+How installed copies behave (Settings → Updates; `yolkee/updater.py`):
+
+- **Ask me** (default): Yolkee looks for a new version every few hours, even with no window open, and a dot on the
+  tab tells you. **Automatic** installs it when nothing is running or waiting for you, then restarts; if it is busy it
+  tries again in half an hour. **Off** never looks on its own.
+- A release can wait `update_delay_days` (0–30, default 0) after `released` before it is offered, so a bad release
+  can be pulled first. Tapping Update Now yourself, or a `min_version` update, skips the wait.
+- Before replacing the app it checks the HTTPS download, the SHA-256, the signature on the feed, the new app's code
+  signature, and that the version is newer (no rollback).
+
 4. Use it yourself for a few days before publishing. Then publish the release notes and the signed files.
 5. If something is wrong, pull the release; installed copies won't update to anything that isn't signed.
 

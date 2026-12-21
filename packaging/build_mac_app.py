@@ -169,7 +169,11 @@ def build() -> Path:
     import json
     dl = os.environ.get("YOLKEE_DOWNLOAD_URL", "https://example.com/yolkee/Yolkee-mac.zip").replace("Yolkee-mac.zip", out.name)
     info = {"version": VERSION, "url": dl, "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
-            "notes": os.environ.get("YOLKEE_NOTES", "")}
+            "notes": os.environ.get("YOLKEE_NOTES", ""),
+            "released": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "min_macos": "12.0", "channel": os.environ.get("YOLKEE_CHANNEL", "stable")}   # all signed with the rest
+    if os.environ.get("YOLKEE_MIN_VERSION"):             # older builds must update (security fix): skips the waiting period
+        info["min_version"] = os.environ["YOLKEE_MIN_VERSION"]
     key = signing_key()
     if key:
         import base64

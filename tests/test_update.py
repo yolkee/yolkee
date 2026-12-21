@@ -99,3 +99,79 @@ def test_build_refuses_a_feed_without_a_signing_key(monkeypatch):
     assert build_mac_app.signing_key() is None
     src = Path(build_mac_app.__file__).read_text()
     assert "YOLKEE_UPDATE_FEED is set but YOLKEE_SIGNING_KEY isn't" in src
+
+
+def _signed_feed(monkeypatch, tmp_path, **extra):
+    """A signed feed at version 0.9.0 (installed: 0.5.0), with the given extra signed fields."""
+    import base64
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path))
+    key = Ed25519PrivateKey.generate()
+    pub = base64.b64encode(key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
+    monkeypatch.setattr(updater, "current", lambda: "0.5.0")
+    monkeypatch.setattr(updater, "feed_url", lambda: "https://example.com/latest.json")
+    monkeypatch.setattr(updater, "public_key", lambda: pub)
+    feed = {"version": "0.9.0", "url": "https://example.com/Yolkee-mac.zip", "sha256": "a" * 64, "notes": "", **extra}
+    feed["sig"] = base64.b64encode(key.sign(updater.payload_bytes(feed))).decode()
+    monkeypatch.setattr(updater, "_open", lambda req, timeout=0: R(json.dumps(feed).encode()))
+    return feed
+
+
+def _iso(delta_days):
+    import datetime
+    return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=delta_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_signed_extras_cannot_be_stripped_or_changed(monkeypatch, tmp_path):
+    feed = _signed_feed(monkeypatch, tmp_path, min_version="0.8.0", released=_iso(-1))
+    assert updater.verify(feed)
+    for k in ("min_version", "released"):                 # removing or editing a signed field breaks the signature
+        f = dict(feed)
+        f.pop(k)
+        assert not updater.verify(f)
+        f = dict(feed, **{k: "0.0.1" if k == "min_version" else _iso(-30)})
+        assert not updater.verify(f)
+    old = {"version": "1", "url": "https://x/y.zip", "sha256": "b" * 64, "notes": "n"}      # a feed from before the extras
+    assert json.loads(updater.payload_bytes(old)) == old
+
+
+def test_update_mode_defaults_and_delay(monkeypatch, tmp_path):
+    from yolkee import switches
+    _signed_feed(monkeypatch, tmp_path, released=_iso(0))
+    assert updater.mode() == "notify" and updater.delay_days() == 0
+    assert updater.check()["available"]                     # no delay set: offered at once
+    switches.put("update_delay_days", 3)
+    c = updater.check()
+    assert c["delayed"] and not c["available"] and c["available_at"] > 0      # public less than 3 days: not offered yet
+    assert updater.check(ignore_delay=True)["available"]    # you asked for it yourself
+    switches.put("update_mode", "bogus")
+    assert updater.mode() == "notify"
+
+
+def test_a_required_update_skips_the_waiting_period(monkeypatch, tmp_path):
+    from yolkee import switches
+    _signed_feed(monkeypatch, tmp_path, released=_iso(0), min_version="0.8.0")
+    switches.put("update_delay_days", 7)
+    c = updater.check()
+    assert c["required"] and c["available"] and not c["delayed"]
+    _signed_feed(monkeypatch, tmp_path, released=_iso(0), min_version="0.4.0")   # this build is still allowed to wait
+    c = updater.check()
+    assert not c["required"] and c["delayed"] and not c["available"]
+
+
+def test_an_update_this_mac_is_too_old_for_is_not_offered(monkeypatch, tmp_path):
+    _signed_feed(monkeypatch, tmp_path, min_macos="14.0")
+    monkeypatch.setattr(updater, "macos", lambda: "12.7.4")
+    c = updater.check()
+    assert c["unsupported"] and not c["available"] and c["min_macos"] == "14.0"
+    monkeypatch.setattr(updater, "macos", lambda: "14.1")
+    assert updater.check()["available"]
+    monkeypatch.setattr(updater, "macos", lambda: "12.7.4")
+    (tmp_path / "Yolkee.app").mkdir()
+    monkeypatch.setenv("YOLKEE_APP", str(tmp_path / "Yolkee.app"))
+    try:
+        updater.install(updater.check()["signed"])
+        raise AssertionError("must refuse on a Mac that is too old")
+    except RuntimeError as e:
+        assert "macOS 14.0" in str(e)

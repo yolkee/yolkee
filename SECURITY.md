@@ -205,7 +205,10 @@ There is no telemetry.
 Updates are refused unless they are signed with the publisher's Ed25519 key. The app installs one only if the
 signature matches the public key built into it, it was downloaded over HTTPS (a redirect to HTTP is refused), the
 zip's SHA-256 matches, the new app's code signature verifies, and it is newer than the installed version (no
-rollback). Keep the private signing
+rollback).
+The signature also covers the release time, the minimum macOS and the minimum version, so none of them can be
+removed or changed in transit. Settings → Updates can switch checking off, or install automatically only while
+nothing is running. Keep the private signing
 key offline; it's never stored in this repository.
 
 ## Security review (October 2026)

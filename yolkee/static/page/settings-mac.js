@@ -66,8 +66,9 @@ function allowAllSheet(){
 async function updateFlow(){
   const sub=$("#updSub")||{textContent:""};   // the sheet may have closed while it checks
   try{
-    if(!S.upd?.available){sub.textContent="Checking…";S.upd=await api("/api/update");
+    if(!S.upd?.available){sub.textContent="Checking…";S.upd=await api("/api/update?now=1");
       if(S.upd.error){sub.textContent=S.upd.error;return;}
+      if(S.upd.unsupported){sub.textContent=`Version ${S.upd.latest} needs macOS ${S.upd.min_macos}. This Mac stays on ${S.upd.current}.`;return;}
       if(!S.upd.configured){sub.textContent="No updates yet.";return;}
       if(!S.upd.available){sub.textContent="You're up to date.";return;}
       renderSettings();return updateFlow();}
@@ -268,6 +269,9 @@ function renderSettings(){
   if(next&&next.status==="ok"){S.adding=null;S.signinStarted=false;}
 }
 // how often Yolkee tells you what it found in your mail and elsewhere (speakup.py)
+const UPD_FOOT={notify:"Yolkee looks for a new version now and then and tells you. You tap to update.",
+  auto:"New versions install by themselves when nothing is running, then Yolkee restarts. Your chats, memory and sign-ins stay.",
+  off:"Yolkee never looks on its own. You can still check yourself below."};
 const SPEAK_FOOT={fewer:"Only what can't wait: a new sign-in, an alert you set up, a flight change.",
   normal:"What can't wait at once; the rest together, a few times a day.",more:"Each thing as soon as it's found.",
   off:"Never on its own. It's all still on Home."};
@@ -290,6 +294,8 @@ async function dailySheet(){
       <div class="seg" style="margin:8px 16px 10px">${[["driving","Drive"],["transit","Transit"],["walking","Walk"]].map(([k,l])=>`<button data-mode="${k}" class="${d.travel_mode===k?"on":""}">${l}</button>`).join("")}</div></div></div>
     <div class="section"><h3>Speak up</h3><div class="seg" style="margin:0 16px 6px">${[["fewer","Fewer"],["normal","Normal"],["more","More"],["off","Off"]].map(([k,l])=>`<button data-speak="${k}" class="${(d.speak_up||"normal")===k?"on":""}">${l}</button>`).join("")}</div>
       <p class="foot" id="speakFoot" style="margin:0 16px 10px">${esc(SPEAK_FOOT[d.speak_up||"normal"])}</p></div>
+    <div class="section"><h3>Updates</h3><div class="seg" style="margin:0 16px 6px">${[["notify","Ask me"],["auto","Automatic"],["off","Off"]].map(([k,l])=>`<button data-updmode="${k}" class="${(d.update_mode||"notify")===k?"on":""}">${l}</button>`).join("")}</div>
+      <p class="foot" id="updFoot" style="margin:0 16px 10px">${esc(UPD_FOOT[d.update_mode||"notify"])}</p></div>
     <div class="section"><h3>Keep track</h3><div class="list">
       <div class="row"><span class="txt"><b>No-reply follow-ups</b></span>${sw("followups",d.followups)}</div>
       <div class="row"><span class="txt"><b>Waiting on me</b></span>${sw("on_you",d.on_you)}</div>
@@ -305,6 +311,8 @@ async function dailySheet(){
       el.querySelectorAll("[data-dk]").forEach(c=>c.onchange=()=>save({[c.dataset.dk]:c.checked}));
       el.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{el.querySelectorAll("[data-speak]").forEach(x=>x.classList.toggle("on",x===b));
         el.querySelector("#speakFoot").textContent=SPEAK_FOOT[b.dataset.speak];save({speak_up:b.dataset.speak});});
+      el.querySelectorAll("[data-updmode]").forEach(b=>b.onclick=()=>{el.querySelectorAll("[data-updmode]").forEach(x=>x.classList.toggle("on",x===b));
+        el.querySelector("#updFoot").textContent=UPD_FOOT[b.dataset.updmode];save({update_mode:b.dataset.updmode});});
       el.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{el.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x===b));save({travel_mode:b.dataset.mode});});
       el.querySelectorAll("[data-unit]").forEach(b=>b.onclick=()=>{el.querySelectorAll("[data-unit]").forEach(x=>x.classList.toggle("on",x===b));save({temp_unit:b.dataset.unit}).then(()=>loadHome());});}});
 }

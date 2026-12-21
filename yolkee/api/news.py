@@ -250,7 +250,7 @@ class NewsRoutes:
     # ------------------------------------------------------------------ daily briefs and alerts: settings
     async def daily_view(self, request: web.Request) -> web.Response:
         from .. import daily
-        keys = ("brief_morning", "brief_evening", "weekly_money", "leave_alerts", "travel_mode", "followups", "on_you", "packages", "weather_city", "temp_unit", "speak_up")
+        keys = ("brief_morning", "brief_evening", "weekly_money", "leave_alerts", "travel_mode", "followups", "on_you", "packages", "weather_city", "temp_unit", "speak_up", "update_mode", "update_delay_days")
         out = {k: switches.get(k) for k in keys}
         out["city_guess"] = daily.city(self.core.identity)
         return web.json_response(out)
@@ -270,6 +270,13 @@ class NewsRoutes:
             switches.put("temp_unit", b["temp_unit"])
         if b.get("speak_up") in ("fewer", "normal", "more", "off"):           # how often Yolkee speaks up (speakup.py)
             switches.put("speak_up", b["speak_up"])
+        if b.get("update_mode") in ("off", "notify", "auto"):                  # how Yolkee updates itself (updater.py)
+            switches.put("update_mode", b["update_mode"])
+        if "update_delay_days" in b:
+            try:
+                switches.put("update_delay_days", max(0, min(30, int(b["update_delay_days"]))))
+            except (TypeError, ValueError):
+                return web.json_response({"error": "Use a number of days from 0 to 30."}, status=400)
         if b.get("travel_mode") in ("driving", "transit", "walking"):
             switches.put("travel_mode", b["travel_mode"])
         if "weather_city" in b:
