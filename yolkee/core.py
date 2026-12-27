@@ -661,6 +661,8 @@ class Core:
             from . import connectors, nodes
             try:
                 if str(p.get("app", "")).startswith("node:"):           # a command on another computer (nodes.py)
+                    if not nodes.card_matches(p):
+                        raise ValueError("This older card didn't show the whole command or folder. Ask for a new one.")
                     out = await nodes.HUB.call(p["app"][5:], "run", p.get("arguments") or {}, timeout=330)
                 else:
                     out = await asyncio.to_thread(connectors.call, p["app"], p["tool"], p.get("arguments") or {})
