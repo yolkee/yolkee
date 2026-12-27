@@ -186,7 +186,8 @@ def do(c: dict, op: str, args: dict) -> str:
         p = _inside(c, args.get("path", ""))
         if not p.is_file():
             raise FileNotFoundError(f"{p} isn't a file.")
-        data = p.read_bytes()[:MAX_READ]
+        with p.open("rb") as f:
+            data = f.read(MAX_READ)
         if b"\x00" in data[:4096]:
             return f"{p} is a binary file ({p.stat().st_size} bytes); it can't be shown as text."
         return data.decode("utf-8", errors="replace")

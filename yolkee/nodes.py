@@ -212,11 +212,24 @@ def run_card(nid: str, command: str, folder: str = "") -> dict:
     name = known().get(nid, {}).get("name", nid)
     live = HUB.live.get(nid)
     boxed = bool(live) and "sandbox" in live["hello"]["caps"]
-    rows = [["Computer", name + (" (sandbox: no network)" if boxed else "")], ["Command", command[:600]]] \
-        + ([["Folder", folder[:200]]] if folder else [])
+    rows = [["Computer", f"{name} ({nid})" + (" (sandbox: no network)" if boxed else "")], ["Command", command]] \
+        + ([["Folder", folder]] if folder else [])
     return {"app": f"node:{nid}", "app_name": name, "color": "#636366", "tool": "run", "action": "Run a command",
             "about": "Runs on that computer, as its user.", "rows": rows,
             "arguments": {"command": command, "folder": folder}}
+
+
+def card_matches(card: dict) -> bool:
+    """Older cards may have hidden part of the command or folder; never run those after an update."""
+    args = card.get("arguments") or {}
+    rows = card.get("rows") or []
+    target = f"{card.get('app_name', '')} ({str(card.get('app', ''))[5:]})"
+    return (isinstance(args, dict) and isinstance(rows, list)
+            and [r for r in rows if isinstance(r, list) and len(r) == 2 and r[0] == "Computer"] in
+            ([["Computer", target]], [["Computer", target + " (sandbox: no network)"]])
+            and [r for r in rows if isinstance(r, list) and len(r) == 2 and r[0] == "Command"] == [["Command", args.get("command")]]
+            and [r for r in rows if isinstance(r, list) and len(r) == 2 and r[0] == "Folder"] ==
+            ([["Folder", args.get("folder")]] if args.get("folder") else []))
 
 
 # ---------------------------------------------------------------------------------------------- the gateway's routes

@@ -15,6 +15,50 @@ from yolkee.core import Core  # noqa: E402
 from yolkee.web import WebFrontend  # noqa: E402
 
 
+def test_node_card_shows_every_character_and_old_hidden_cards_cannot_run(tmp_path, monkeypatch):
+    monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))
+    command = "echo " + "x" * 610 + " end"
+    folder = "/" + "y" * 210
+    card = nodes.run_card("office", command, folder)
+    assert dict(card["rows"])["Command"] == command
+    assert dict(card["rows"])["Folder"] == folder
+
+    async def go():
+        core = Core(make_cfg(tmp_path))
+        tid = core.db.create_task(1, "x")
+        old = dict(card, rows=[["Computer", "office"], ["Command", command[:600]], ["Folder", folder[:200]]])
+        aid, h = core.db.create_approval(tid, "app_action", old)
+        calls = []
+        async def call(*args, **kwargs):
+            calls.append(args)
+            return "done"
+        monkeypatch.setattr(nodes.HUB, "call", call)
+        ok, _ = await core.approve(aid, h)
+        assert not ok and not calls
+        aid, h = core.db.create_approval(tid, "app_action", card)
+        assert not (await core.approve(aid, "0" * 64))[0] and not calls
+        assert (await core.approve(aid, h))[0]
+        assert calls[0][2] == card["arguments"]
+    run(go())
+
+
+def test_node_reads_only_the_allowed_prefix(tmp_path, monkeypatch):
+    f = tmp_path / "large.txt"
+    f.write_bytes(b"a" * (node.MAX_READ + 100))
+    original = Path.open
+    reads = []
+    class Reader:
+        def __init__(self, wrapped): self.wrapped = wrapped
+        def __enter__(self): self.wrapped.__enter__(); return self
+        def __exit__(self, *args): return self.wrapped.__exit__(*args)
+        def read(self, size=-1): reads.append(size); return self.wrapped.read(size)
+    def tracked(path, *args, **kwargs):
+        return Reader(original(path, *args, **kwargs)) if path == f else original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "open", tracked)
+    assert len(node.do({"shares": [str(tmp_path)]}, "fs.read", {"path": str(f)})) == node.MAX_READ
+    assert reads == [node.MAX_READ]
+
+
 def test_a_computer_joins_shares_a_folder_and_runs_only_what_you_allow(tmp_path, monkeypatch):
     monkeypatch.setenv("YOLKEE_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(node, "HOME", tmp_path / "node")
@@ -56,7 +100,7 @@ def test_a_computer_joins_shares_a_folder_and_runs_only_what_you_allow(tmp_path,
             j = await ask("run_card", node="office-pc", command=f"{sys.executable} -c \"print('hi from node')\"", task_id=tid)
             assert "NOTHING has happened" in j["result"]
             a = core.db.approvals_for_task(tid, "pending")[0]
-            assert json.loads(a["payload"])["rows"][0] == ["Computer", "Office PC"]
+            assert json.loads(a["payload"])["rows"][0] == ["Computer", "Office PC (office-pc)"]
             ok, msg = await core.approve(a["id"], a["hash"])
             assert ok and "hi from node" in core.db.get_approval(a["id"])["result"]
             assert "run" in (tmp_path / "node" / "activity.log").read_text()     # the node keeps its own record
